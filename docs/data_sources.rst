@@ -773,6 +773,30 @@ disability and deprivation quintile.
     $ bolster nisra highest-qualification --topic participation
     $ bolster nisra highest-qualification --topic level-2-3 --breakdown Deprivation
 
+Census 2021 Health and Disability
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Census 2021 (census day 21 March 2021) long-term health problem or disability and general
+health, from the NISRA PxStat cubes ``C21008``, ``C21007``, ``C21010`` and ``C21009``. The
+measures are self-reported and cover all ages unless the by-age tables are used. Levels:
+``ni``, ``hsct``, ``lgd`` and ``dea`` (no DEA cube exists for the by-age-and-sex tables, and
+none of these tables is published at SOA). Joins use the published code columns, so
+district ``area_code`` values (``N09...``) match the other NISRA district modules.
+
+.. code-block:: python
+
+    from bolster.data_sources.nisra import census_health
+
+    disability = census_health.get_disability(level="lgd")
+    by_age_sex = census_health.get_disability(level="lgd", by_age_sex=True)
+    health = census_health.get_general_health(level="dea")
+    adults = census_health.share_limited(level="lgd", age_min=16)
+
+.. code-block:: console
+
+    $ bolster nisra census-health --level lgd
+    $ bolster nisra census-health --level lgd --by-age-sex
+
 Tourism — Occupancy
 ~~~~~~~~~~~~~~~~~~~
 
