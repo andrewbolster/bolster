@@ -13,6 +13,11 @@ Domains:
     - Living Environment
     - Crime and Disorder
 
+Caveat:
+    The health and employment domains are built partly from benefit and health
+    data, so they are coupled with benefit uptake. Deprivation is a correlate
+    of need, not an independent explanation of it. NIMDM is the 2017 edition.
+
 Data Source:
     Publication page: https://www.nisra.gov.uk/publications/nimdm17-soa-level-results
     Direct file: https://www.nisra.gov.uk/files/nisra/publications/NIMDM17_SOAresults.xls
@@ -57,6 +62,24 @@ _COLUMN_MAP = {
     "Living Environment Domain Rank (where 1 is most deprived)": "living_environment_rank",
     "Crime and Disorder Domain Rank (where 1 is most deprived)": "crime_disorder_rank",
 }
+
+_EXPECTED_SOA_COUNT = 890
+
+_EXPECTED_LGDS = frozenset(
+    {
+        "Antrim and Newtownabbey",
+        "Ards and North Down",
+        "Armagh City, Banbridge and Craigavon",
+        "Belfast",
+        "Causeway Coast and Glens",
+        "Derry City and Strabane",
+        "Fermanagh and Omagh",
+        "Lisburn and Castlereagh",
+        "Mid and East Antrim",
+        "Mid Ulster",
+        "Newry, Mourne and Down",
+    }
+)
 
 _RANK_COLUMNS = [
     "mdm_rank",
@@ -157,3 +180,99 @@ def validate_data(df: pd.DataFrame) -> bool:
             raise NISRAValidationError(f"{col} should be (near-)unique ranks, got {ranks.nunique()} unique values")
 
     return True
+
+
+def summarise_by_lgd(df: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Summarise NIMDM 2017 deprivation ranks by Local Government District.
+
+    Rank 1 is the most deprived SOA, so the most-deprived 10% and 20% are the
+    SOAs with ``mdm_rank`` <= 10% and 20% of the number of SOAs present
+    (89 and 178 for the 890 NI SOAs; the cut-offs are derived from the data).
+
+    The health and employment domains are built partly from benefit and health
+    data, so they are coupled with benefit uptake. Treat deprivation as a
+    correlate of need, not an independent explanation of it. NIMDM is the 2017
+    edition.
+
+    Args:
+        df: SOA-level data as returned by :func:`get_latest_data`. Fetched if
+            omitted.
+
+    Returns:
+        One row per district (11), sorted by district name, with columns:
+        lgd, soa_count, n_most_deprived_10pct, share_most_deprived_10pct,
+        n_most_deprived_20pct, share_most_deprived_20pct, mean_mdm_rank,
+        median_mdm_rank and a ``mean_<domain>_rank`` column for each domain
+        rank column. Shares are fractions of the district's SOAs (0-1).
+
+    Raises:
+        NISRAValidationError: If columns are missing, the data does not have
+            890 unique SOAs, or a district name is missing or unexpected.
+
+    Example:
+        >>> import pandas as pd
+        >>> ranks = list(range(1, 891))
+        >>> lgds = sorted(_EXPECTED_LGDS)
+        >>> df = pd.DataFrame({
+        ...     "soa_code": [f"95AA{i:04d}" for i in ranks],
+        ...     "lgd": [lgds[i % 11] for i in range(890)],
+        ...     **{col: ranks for col in _RANK_COLUMNS},
+        ... })
+        >>> int(summarise_by_lgd(df)["soa_count"].sum())
+        890
+    """
+    if df is None:
+        df = get_latest_data()
+
+    required = {"soa_code", "lgd", *_RANK_COLUMNS}
+    missing = required - set(df.columns)
+    if missing:
+        raise NISRAValidationError(f"Missing required columns: {sorted(missing)}")
+
+    n_soa = len(df)
+    if n_soa != _EXPECTED_SOA_COUNT or df["soa_code"].nunique() != _EXPECTED_SOA_COUNT:
+        raise NISRAValidationError(
+            f"Expected {_EXPECTED_SOA_COUNT} unique SOAs, got {n_soa} rows and {df['soa_code'].nunique()} unique codes"
+        )
+
+    if df["lgd"].isna().any():
+        raise NISRAValidationError(f"{int(df['lgd'].isna().sum())} SOAs have no district name")
+    found = set(df["lgd"])
+    if found != _EXPECTED_LGDS:
+        raise NISRAValidationError(
+            f"District names differ from the 11 expected: unexpected={sorted(found - _EXPECTED_LGDS)}, "
+            f"missing={sorted(_EXPECTED_LGDS - found)}"
+        )
+    if df["mdm_rank"].isna().any():
+        raise NISRAValidationError("mdm_rank has missing values")
+
+    cut_10 = n_soa // 10
+    cut_20 = n_soa // 5
+    work = df[["lgd", *_RANK_COLUMNS]].astype(dict.fromkeys(_RANK_COLUMNS, float))
+    work["_top10"] = work["mdm_rank"] <= cut_10
+    work["_top20"] = work["mdm_rank"] <= cut_20
+    grouped = work.groupby("lgd")
+    out = pd.DataFrame(
+        {
+            "soa_count": grouped.size(),
+            "n_most_deprived_10pct": grouped["_top10"].sum().astype(int),
+            "n_most_deprived_20pct": grouped["_top20"].sum().astype(int),
+            "mean_mdm_rank": grouped["mdm_rank"].mean(),
+            "median_mdm_rank": grouped["mdm_rank"].median(),
+        }
+    )
+    out["share_most_deprived_10pct"] = out["n_most_deprived_10pct"] / out["soa_count"]
+    out["share_most_deprived_20pct"] = out["n_most_deprived_20pct"] / out["soa_count"]
+    for c in _RANK_COLUMNS[1:]:
+        out[f"mean_{c}"] = grouped[c].mean()
+    cols = [
+        "soa_count",
+        "n_most_deprived_10pct",
+        "share_most_deprived_10pct",
+        "n_most_deprived_20pct",
+        "share_most_deprived_20pct",
+        "mean_mdm_rank",
+        "median_mdm_rank",
+        *[f"mean_{c}" for c in _RANK_COLUMNS[1:]],
+    ]
+    return out[cols].reset_index().sort_values("lgd").reset_index(drop=True)

@@ -135,7 +135,7 @@ People and society:
 [`population_projections`](https://bolster.readthedocs.io/en/latest/data_sources.html#population-projections),
 [`baby_names`](https://bolster.readthedocs.io/en/latest/data_sources.html#baby-names),
 [`registrar_general`](https://bolster.readthedocs.io/en/latest/data_sources.html#registrar-general-quarterly-tables),
-[`deprivation`](https://bolster.readthedocs.io/en/latest/data_sources.html#deprivation-nimdm-2017),
+[`deprivation`](https://bolster.readthedocs.io/en/latest/data_sources.html#deprivation-nimdm-2017) (incl. `summarise_by_lgd`),
 [`wellbeing`](https://bolster.readthedocs.io/en/latest/data_sources.html#wellbeing),
 [`public_confidence`](https://bolster.readthedocs.io/en/latest/data_sources.html#public-confidence-in-official-statistics),
 [`racial_equality_indicators`](https://bolster.readthedocs.io/en/latest/data_sources.html#racial-equality-indicators),

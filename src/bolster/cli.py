@@ -9015,6 +9015,91 @@ def nisra_deprivation_cmd(lgd, output_format, force_refresh, save):
         raise click.Abort() from e
 
 
+@nisra.command(name="deprivation-lgd")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["table", "csv", "json"], case_sensitive=False),
+    default="table",
+    help="Output format (default: table)",
+)
+@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
+@click.option("--save", help="Save data to file (specify filename)")
+def nisra_deprivation_lgd_cmd(output_format, force_refresh, save):
+    """NIMDM 2017 deprivation summarised by Local Government District.
+
+    One row per district: SOA count, number and share of SOAs in the
+    most-deprived 10% and 20% of NI SOAs, mean/median MDM rank and mean
+    domain ranks. Rank 1 is the most deprived.
+
+    Examples:
+        Show the district summary::
+
+            bolster nisra deprivation-lgd
+
+        Save to file::
+
+            bolster nisra deprivation-lgd --save deprivation_lgd.csv
+
+    Data Notes:
+        - Health and employment domains are built partly from benefit and
+          health data, so they are coupled with benefit uptake; treat
+          deprivation as a correlate of need, not an independent explanation
+        - NIMDM is the 2017 edition
+
+    Note:
+        Source: https://www.nisra.gov.uk/publications/nimdm17-soa-level-results
+    """
+    console = Console()
+
+    try:
+        with console.status("[bold green]Downloading NIMDM deprivation data..."):
+            data = nisra_deprivation.summarise_by_lgd(nisra_deprivation.get_latest_data(force_refresh=force_refresh))
+
+        if save:
+            try:
+                if output_format == "json" or save.endswith(".json"):
+                    data.to_json(save, orient="records", indent=2)
+                else:
+                    data.to_csv(save, index=False)
+                console.print(f"[green]Saved to: {save}[/green]")
+                return
+            except PermissionError:
+                console.print(f"[red]Error: Permission denied writing to {save}[/red]")
+                return
+            except Exception as e:
+                console.print(f"[red]Error saving file: {e}[/red]")
+                return
+
+        if output_format == "json":
+            click.echo(data.to_json(orient="records", indent=2))
+        elif output_format == "csv":
+            click.echo(data.to_csv(index=False), nl=False)
+        else:
+            from rich.table import Table
+
+            rich_table = Table(title="NIMDM 2017 Deprivation by Local Government District")
+            for col in ["lgd", "soa_count", "share_most_deprived_10pct", "share_most_deprived_20pct", "mean_mdm_rank"]:
+                rich_table.add_column(col, style="white")
+            for _, row in data.iterrows():
+                rich_table.add_row(
+                    row["lgd"],
+                    str(row["soa_count"]),
+                    f"{row['share_most_deprived_10pct']:.1%}",
+                    f"{row['share_most_deprived_20pct']:.1%}",
+                    f"{row['mean_mdm_rank']:.0f}",
+                )
+            console.print(rich_table)
+            console.print("[dim]Use --format csv for the median and domain mean ranks[/dim]")
+
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
+        console.print("\n[yellow]Troubleshooting:[/yellow]")
+        console.print("   - Check your internet connection")
+        console.print("   - Try again with --force-refresh to bypass cache")
+        raise click.Abort() from e
+
+
 @nisra.command(name="disease-prevalence")
 @click.option("--register", default=None, help="Filter by register name (case-insensitive substring match)")
 @click.option(
