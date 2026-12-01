@@ -2026,6 +2026,53 @@ skips it and lists it in ``frame.attrs["skipped_tables"]``.
 
 ----
 
+Communities — Personal Independence Payment
+-------------------------------------------
+
+Quarterly statistics on Personal Independence Payment (PIP) in Northern Ireland
+from the Department for Communities (releases in February, May, August and
+November). The module returns claims in payment by local government district
+(``get_claims_by_lgd``) and by age band and sex (``get_claims_by_age_sex``), and
+the monthly registrations, clearances, award rates and claims by level of award
+(``get_monthly_flows``, ``get_award_levels``). ``history`` joins one snapshot
+table across every release into a single time series.
+
+Counts are rounded to the nearest 10, and suppressed cells (``-``, ``*``,
+``[x]`` and similar) become ``NaN``; an unrecognised cell raises an error. The
+district frame keeps the name as published (``district``) next to the NISRA
+spelling (``lgd_name``), and an unknown name raises. The ``Not Listed`` row (claims
+with no district) has no ``lgd_name``.
+
+Table numbers change between releases (the district table is Table 25 in the 2023
+workbooks and Table 9 from February 2024), so tables are found by title, and a
+release that lacks a table raises an error naming that release rather than being
+skipped. District and age tables share one layout from the February 2023 release,
+which is where ``history`` starts; the November 2021 to November 2022 workbooks
+have no district table.
+
+.. code-block:: python
+
+    from bolster.data_sources.dfc import personal_independence_payment as pip
+
+    latest = pip.find_latest_publication()
+    by_district = pip.get_claims_by_lgd()
+    by_age = pip.get_claims_by_age_sex(release="2025-08")
+    flows = pip.get_monthly_flows()
+    levels = pip.get_award_levels()
+
+    # District claims at every release since February 2023
+    series = pip.history("lgd")
+
+.. code-block:: console
+
+    $ bolster dfc pip
+    $ bolster dfc pip --table age-sex --release 2025-08
+    $ bolster dfc pip --table lgd --history --save pip_lgd.csv
+    $ bolster dfc pip --table flows
+    $ bolster dfc pip --list-releases
+
+----
+
 Justice — PPS Statistical Bulletin
 ----------------------------------
 

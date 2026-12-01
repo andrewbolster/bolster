@@ -10612,6 +10612,144 @@ def dfc_vacancies_cmd(dimension, release, list_releases, output_format, force_re
         raise click.Abort() from e
 
 
+@dfc.command(name="pip")
+@click.option(
+    "--table",
+    type=click.Choice(["lgd", "age-sex", "flows", "award-levels"], case_sensitive=False),
+    default="lgd",
+    show_default=True,
+    help=(
+        "lgd: claims in payment by local government district; age-sex: by age band and sex; "
+        "flows: monthly registrations, clearances and award rates; award-levels: monthly claims by level of award"
+    ),
+)
+@click.option("--release", help="Release as YYYY-MM (default: latest)")
+@click.option(
+    "--history",
+    "show_history",
+    is_flag=True,
+    help="lgd and age-sex only: every release from --since (default 2023-02) as one time series",
+)
+@click.option("--since", help="With --history: first release as YYYY-MM")
+@click.option("--list-releases", is_flag=True, help="List the available releases and exit")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
+@click.option("--save", help="Save data to file (specify filename)")
+@click.option("--summary", is_flag=True, help="Show a summary instead of the full data")
+def dfc_pip_cmd(table, release, show_history, since, list_releases, output_format, force_refresh, save, summary):
+    """Personal Independence Payment (PIP) statistics from the Department for Communities.
+
+    Claims in payment (rounded to 10; suppressed cells are blank) by local government
+    district or by age band and sex, and monthly registrations, clearances, award rates
+    and award levels. Tables are found by title, so older releases work where they carry
+    the table.
+
+    Examples:
+        Claims by district in the latest release::
+
+            bolster dfc pip
+
+        Claims by age band and sex, one release::
+
+            bolster dfc pip --table age-sex --release 2025-08
+
+        District claims across every release since February 2023::
+
+            bolster dfc pip --table lgd --history --save pip_lgd.csv
+
+        Monthly registrations, clearances and award rates::
+
+            bolster dfc pip --table flows
+
+    Source:
+        https://www.communities-ni.gov.uk/articles/personal-independence-payment-statistics
+    """
+    from rich.console import Console
+
+    from bolster.data_sources.dfc import personal_independence_payment as pip
+
+    console = Console()
+    table = table.lower()
+
+    if list_releases:
+        try:
+            for publication in pip.list_publications(force_refresh=force_refresh):
+                console.print(f"   {publication['release']}  {publication['url']}")
+        except pip.PIPDataError as e:
+            console.print(f"[bold red]Error:[/bold red] {e}", style="red")
+            raise click.Abort() from e
+        return
+
+    if show_history and table not in ("lgd", "age-sex"):
+        raise click.UsageError("--history applies to the lgd and age-sex tables only")
+    if since and not show_history:
+        raise click.UsageError("--since needs --history")
+    if show_history and release:
+        raise click.UsageError("--history walks every release; use --since/--history, not --release")
+
+    try:
+        with console.status(f"[bold green]Downloading PIP statistics ({table})..."):
+            if show_history:
+                df = pip.history(table.replace("-", "_"), since=since, force_refresh=force_refresh)  # type: ignore[arg-type]
+            elif table == "lgd":
+                df = pip.get_claims_by_lgd(release, force_refresh=force_refresh)
+            elif table == "age-sex":
+                df = pip.get_claims_by_age_sex(release, force_refresh=force_refresh)
+            elif table == "flows":
+                df = pip.get_monthly_flows(release, force_refresh=force_refresh)
+            else:
+                df = pip.get_award_levels(release, force_refresh=force_refresh)
+
+        console.print("[green]PIP statistics retrieved successfully[/green]")
+        console.print(f"[cyan]Table: {table} | Rows: {len(df)}[/cyan]")
+
+        if summary:
+            console.print("\n[bold]Summary:[/bold]")
+            console.print(f"   Rows: {len(df):,}")
+            for column in ("release", "as_at", "month"):
+                if column in df.columns:
+                    console.print(f"   {column}: {df[column].min()} to {df[column].max()}")
+            if not save:
+                return
+
+        if save:
+            try:
+                if output_format == "json" or save.endswith(".json"):
+                    df.astype(str).to_json(save, orient="records", indent=2)
+                else:
+                    df.to_csv(save, index=False)
+                console.print(f"[green]Saved to: {save}[/green]")
+                return
+            except PermissionError:
+                console.print(f"[red]Error: Permission denied writing to {save}[/red]")
+                return
+            except Exception as e:
+                console.print(f"[red]Error saving file: {e}[/red]")
+                return
+
+        if output_format == "json":
+            click.echo(df.astype(str).to_json(orient="records", indent=2))
+        else:
+            # Not console.print: rich wraps at the terminal width, which corrupts
+            # the CSV when the output is piped.
+            click.echo(df.to_csv(index=False), nl=False)
+
+    except click.Abort:
+        raise
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
+        console.print("\n[yellow]Troubleshooting:[/yellow]")
+        console.print("   - Check your internet connection")
+        console.print("   - Try again with --force-refresh to bypass cache")
+        raise click.Abort() from e
+
+
 @dfc.command(name="young-people")
 @click.option(
     "--topic",
