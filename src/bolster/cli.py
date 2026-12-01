@@ -10753,6 +10753,106 @@ def dfc_young_people_cmd(
         raise click.Abort() from e
 
 
+@dfc.command(name="benefit-durations")
+@click.option(
+    "--benefit", help="Benefit key, such as pension-credit (use --list). Required except with --extract-dates."
+)
+@click.option(
+    "--dataset",
+    type=click.Choice(["duration", "esa-age", "esa-phase", "retained", "extract-dates"], case_sensitive=False),
+    default="duration",
+    show_default=True,
+    help="duration: quarterly claimants by duration. esa-age/esa-phase: ESA snapshots. "
+    "retained: cohort retention (Carer's Allowance only). extract-dates: claimants at each extract date",
+)
+@click.option("--release", help="Release as YYYY-MM, such as 2026-08 (default: latest)")
+@click.option("--list", "list_only", is_flag=True, help="List the benefits and their tables, then exit")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
+@click.option("--save", help="Save data to file (specify filename)")
+def dfc_benefit_durations_cmd(benefit, dataset, release, list_only, output_format, force_refresh, save):
+    """How long benefit claimants have been claiming, and claimants by extract date.
+
+    Reads the Department for Communities Benefit Statistics Summary workbooks (duration
+    of claim, quarterly, five years) and the provisional claimants-by-extract-date workbook.
+    Counts are rounded to 10 (summary) or 100 (extract dates). The "Under 3 months" band
+    is undercounted because claims enter payment after the claim start date.
+
+    Examples:
+        List benefits and which tables they have::
+
+            bolster dfc benefit-durations --list
+
+        Pension Credit claimants by duration of claim::
+
+            bolster dfc benefit-durations --benefit pension-credit
+
+        ESA claimants by age band and duration::
+
+            bolster dfc benefit-durations --dataset esa-age
+
+        Carer's Allowance retention from 3-6 months to 1-2 years::
+
+            bolster dfc benefit-durations --benefit carers-allowance --dataset retained
+
+        PIP claims in payment at each extract date::
+
+            bolster dfc benefit-durations --dataset extract-dates --benefit pip
+
+    Source:
+        https://www.communities-ni.gov.uk/articles/benefits-statistics-summary
+    """
+    from rich.console import Console
+
+    from bolster.data_sources.dfc import benefit_statistics_summary as bss
+
+    console = Console()
+    try:
+        if list_only:
+            click.echo(bss.list_benefits().to_csv(index=False), nl=False)
+            return
+
+        dataset = dataset.lower()
+        if dataset in ("duration", "retained") and not benefit:
+            raise click.UsageError("--benefit is required for this dataset (see --list)")
+
+        with console.status("[bold green]Downloading benefit statistics..."):
+            if dataset == "duration":
+                df = bss.get_duration_of_claim(benefit, release=release, force_refresh=force_refresh)
+            elif dataset == "retained":
+                df = bss.retained_share(benefit, release=release, force_refresh=force_refresh)
+            elif dataset == "extract-dates":
+                df = bss.get_claimants_by_extract_date(benefit, force_refresh=force_refresh)
+            else:
+                df = bss.get_esa_duration_snapshot(
+                    by=dataset.removeprefix("esa-"), release=release, force_refresh=force_refresh
+                )
+
+        if save:
+            if output_format == "json" or save.endswith(".json"):
+                df.to_json(save, orient="records", indent=2, date_format="iso")
+            else:
+                df.to_csv(save, index=False)
+            console.print(f"[green]Saved {len(df)} rows to: {save}[/green]")
+        elif output_format == "json":
+            click.echo(df.to_json(orient="records", indent=2, date_format="iso"))
+        else:
+            # Not console.print: rich wraps at the terminal width, which corrupts piped CSV.
+            click.echo(df.to_csv(index=False), nl=False)
+
+    except click.UsageError:
+        raise
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
+        raise click.Abort() from e
+
+
 _GAMBLING_DATASETS = ("licences", "industry")
 
 

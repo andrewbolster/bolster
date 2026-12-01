@@ -1965,6 +1965,44 @@ recognised raises an error instead of returning a partial frame.
 
 ----
 
+Communities — Benefit Duration of Claim
+---------------------------------------
+
+How long Northern Ireland benefit claimants have been on the benefit, from the Department for
+Communities Benefit Statistics Summary, plus claimants at each extract date from the provisional
+extract-date workbook (every benefit, including PIP).
+
+``get_duration_of_claim`` returns a quarterly five-year series for Carer's Allowance, DLA, Pension
+Credit, Income Support and Jobseeker's Allowance, with ``band_order`` and ``lower_bound_months``.
+``get_esa_duration_snapshot`` returns the ESA single-month tables by age or phase. Tables are
+located by title, because their numbers differ between benefits and releases, and a workbook
+without the table raises an error naming the release. Counts are rounded to 10 and suppressed
+cells are ``NaN``. The ``Under 3 months`` band is only about 34% (Pension Credit) to 48%
+(Carer's Allowance) of the ``3-6 months`` band, since claims enter payment after the claim start
+date, so ``retained_share`` measures cohort retention from the 3-6 month band and accepts only
+Carer's Allowance (DLA and Jobseeker's Allowance are closed to new claims; Pension Credit exceeds
+100%).
+
+.. code-block:: python
+
+    from bolster.data_sources.dfc import benefit_statistics_summary as bss
+
+    bss.list_benefits()
+    pc = bss.get_duration_of_claim("pension-credit")
+    esa = bss.get_esa_duration_snapshot(by="phase")
+    carers_retention = bss.retained_share("carers-allowance")
+    extract = bss.get_claimants_by_extract_date("pip")
+
+.. code-block:: console
+
+    $ bolster dfc benefit-durations --list
+    $ bolster dfc benefit-durations --benefit pension-credit
+    $ bolster dfc benefit-durations --dataset esa-age
+    $ bolster dfc benefit-durations --benefit carers-allowance --dataset retained
+    $ bolster dfc benefit-durations --dataset extract-dates --benefit pip
+
+----
+
 Communities — Young People: Culture, Arts, Heritage and Sport
 -------------------------------------------------------------
 
