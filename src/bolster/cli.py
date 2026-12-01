@@ -2835,6 +2835,43 @@ def nisra_labour_market_cmd(dimension, table_deprecated, output_format, force_re
         raise click.Abort() from e
 
 
+@nisra.command(name="lgd-boundaries")
+@click.option(
+    "--output", "-o", type=click.Path(dir_okay=False, writable=True), help="Write GeoJSON to FILE (default: stdout)"
+)
+@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
+def nisra_lgd_boundaries_cmd(output, force_refresh):
+    """NI local government district boundaries as GeoJSON.
+
+    Eleven features with properties ``code`` (N09000001..N09000011) and ``name``,
+    in WGS84, from the ONS Open Geography December 2024 boundaries (BUC).
+
+    Examples:
+        Print GeoJSON::
+
+            bolster nisra lgd-boundaries
+
+        Save to file::
+
+            bolster nisra lgd-boundaries --output lgd.geojson
+    """
+    import json
+
+    from .utils.geography import LGDBoundaryError, get_lgd_boundaries
+
+    try:
+        geojson = get_lgd_boundaries(force_refresh=force_refresh)
+    except LGDBoundaryError as e:
+        raise click.ClickException(str(e)) from e
+
+    text = json.dumps(geojson)
+    if output:
+        Path(output).write_text(text)
+        click.echo(f"Saved {len(geojson['features'])} districts to {output}", err=True)
+    else:
+        click.echo(text)
+
+
 @nisra.command(name="business-register")
 @click.option(
     "--level",
