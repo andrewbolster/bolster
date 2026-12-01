@@ -60,9 +60,9 @@ AGE_SEX_LEVELS = ("ni", "hsct", "lgd")
 AGE_BAND_MIN: dict[int, int] = {1: 0, 2: 16, 3: 25, 4: 35, 5: 45, 6: 55, 7: 65, 8: 75}
 
 _DISABILITY_STEM = "C21008"
-_DISABILITY_AGE_SEX_STEM = "C21010"
+_DISABILITY_BY_AGE_STEM = "C21010"
 _HEALTH_STEM = "C21007"
-_HEALTH_AGE_SEX_STEM = "C21009"
+_HEALTH_BY_AGE_STEM = "C21009"
 
 _LIMITED_A_LOT = 1
 _LIMITED_A_LITTLE = 2
@@ -144,7 +144,7 @@ def get_disability(level: str = "lgd", by_age_sex: bool = False) -> pd.DataFrame
         ValueError: Unknown level, or ``by_age_sex`` at a level with no cube.
         PxStatError: The matrix is missing, empty or has unexpected columns.
     """
-    stem = _DISABILITY_AGE_SEX_STEM if by_age_sex else _DISABILITY_STEM
+    stem = _DISABILITY_BY_AGE_STEM if by_age_sex else _DISABILITY_STEM
     return _fetch(stem, level, "DISABILITY", by_age_sex)
 
 
@@ -160,7 +160,7 @@ def get_general_health(level: str = "lgd", by_age_sex: bool = False) -> pd.DataF
         ValueError: Unknown level, or ``by_age_sex`` at a level with no cube.
         PxStatError: The matrix is missing, empty or has unexpected columns.
     """
-    stem = _HEALTH_AGE_SEX_STEM if by_age_sex else _HEALTH_STEM
+    stem = _HEALTH_BY_AGE_STEM if by_age_sex else _HEALTH_STEM
     return _fetch(stem, level, "GENERAL_HEALTH", by_age_sex)
 
 
