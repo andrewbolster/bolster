@@ -203,6 +203,14 @@ them instead of re-implementing the year walk.
 | `fuzzy_match(query, candidates, n=5, cutoff=0.6)` (`utils.fuzzy`) | Rank candidate strings against a query (stdlib `difflib`, no extra dependency); a substring match scores `1.0`. Returns `(candidate, score)` pairs, best first |
 | `snapshot_db_path(name)`, `append_snapshot(db_path, table, df)`, `read_snapshots(db_path, table, ...)` (`utils.snapshots`) | Append DataFrames from a repeatedly-polled live feed to a sqlite store under `~/.cache/bolster/snapshots/<name>.db`. For feeds with no historical API; used by `translink.lateness` |
 
+### NI local government districts (`utils/geography.py`)
+
+| Function | Purpose |
+|----------|---------|
+| `lgd_code(name)`, `lgd_name(code, short=False)`, `LGDS` | The 11 districts (`N09000001`..`N09000011`); name matching ignores case/punctuation and treats `&` as `and`; unknown input raises `UnknownLGDError`. Use instead of a per-module map |
+| `get_lgd_boundaries()` | Cached GeoJSON FeatureCollection (properties `code`, `name`) from the ONS Dec 2024 BUC service; raises `LGDBoundaryError` rather than substituting another source |
+| `plot_lgd_choropleth(values)` | Plotly choropleth from `{district: value}` |
+
 ### Pinned fallbacks (`utils/fallback.py`)
 
 A module never substitutes a different release for the one it could not find. If it keeps a pinned earlier
