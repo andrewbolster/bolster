@@ -139,6 +139,7 @@ People and society:
 [`wellbeing`](https://bolster.readthedocs.io/en/latest/data_sources.html#wellbeing),
 [`public_confidence`](https://bolster.readthedocs.io/en/latest/data_sources.html#public-confidence-in-official-statistics),
 [`racial_equality_indicators`](https://bolster.readthedocs.io/en/latest/data_sources.html#racial-equality-indicators),
+[`pxstat`](https://bolster.readthedocs.io/en/latest/data_sources.html#pxstat-matrix-discovery),
 [`respect_index`](https://bolster.readthedocs.io/en/latest/data_sources.html#respect-index),
 [`drug_related_deaths`](https://bolster.readthedocs.io/en/latest/data_sources.html#drug-related-deaths),
 [`armed_forces_veterans`](https://bolster.readthedocs.io/en/latest/data_sources.html#census-2021-uk-armed-forces-veterans)
@@ -150,6 +151,7 @@ Economy and labour:
 [`nics_pay`](https://bolster.readthedocs.io/en/latest/data_sources.html#ni-civil-service-pay-statistics),
 [`quarterly_employment_survey`](https://bolster.readthedocs.io/en/latest/data_sources.html#quarterly-employment-survey),
 [`public_expenditure`](https://bolster.readthedocs.io/en/latest/data_sources.html#public-expenditure),
+[`economic_trade_statistics`](https://bolster.readthedocs.io/en/latest/data_sources.html#economic-trade-statistics-niets),
 [`material_footprint`](https://bolster.readthedocs.io/en/latest/data_sources.html#material-footprint),
 [`composite_index`](https://bolster.readthedocs.io/en/latest/data_sources.html#composite-economic-index-nicei),
 [`index_of_production`](https://bolster.readthedocs.io/en/latest/data_sources.html#index-of-production-services),
