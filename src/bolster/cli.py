@@ -79,6 +79,7 @@ from .data_sources.nisra import planning_statistics as nisra_planning
 from .data_sources.nisra import population as nisra_population
 from .data_sources.nisra import population_projections as nisra_projections
 from .data_sources.nisra import public_confidence as nisra_public_confidence
+from .data_sources.nisra import pxstat as nisra_pxstat
 from .data_sources.nisra import racial_equality_indicators as nisra_racial_equality
 from .data_sources.nisra import registrar_general as nisra_registrar_general
 from .data_sources.nisra import respect_index as nisra_respect_index
@@ -10349,6 +10350,96 @@ def nisra_armed_forces_veterans_cmd(table, list_tables, geography, output_format
         console.print("   - Check your internet connection")
         console.print("   - Try again with --force-refresh to bypass cache")
         raise click.Abort() from e
+
+
+@nisra.command(name="pxstat-search")
+@click.argument("pattern")
+@click.option(
+    "--geography",
+    type=click.Choice(list(nisra_pxstat.GEOGRAPHIES), case_sensitive=False),
+    default=None,
+    help="Only matrices whose code ends in this geography suffix.",
+)
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--force-refresh", is_flag=True, help="Re-download the matrix catalogue instead of using the cache")
+def nisra_pxstat_search_cmd(pattern, geography, output_format, force_refresh):
+    r"""Search the NISRA PxStat catalogue for matrices.
+
+    \b
+    PATTERN is a case-insensitive regular expression matched against each
+    matrix's label and code. Output is one row per matrix: code, label and
+    geography suffix (LGD, DEA, SOA, HSCT, NI or other).
+
+    Examples:
+        Find business inquiry matrices::
+
+            bolster nisra pxstat-search "business inquiry"
+
+        Only the Local Government District breakdowns::
+
+            bolster nisra pxstat-search "apprentice" --geography LGD
+
+    Source:
+        NISRA PxStat: https://data.nisra.gov.uk/
+    """
+    try:
+        data = nisra_pxstat.search_matrices(pattern, geography=geography, force_refresh=force_refresh)
+    except (ValueError, nisra_pxstat.PxStatError) as e:
+        raise click.ClickException(str(e)) from e
+
+    if output_format == "json":
+        click.echo(data.to_json(orient="records", indent=2))
+    else:
+        click.echo(data.to_csv(index=False), nl=False)
+
+
+@nisra.command(name="pxstat-describe")
+@click.argument("matrix")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format for the category listing (default: csv)",
+)
+def nisra_pxstat_describe_cmd(matrix, output_format):
+    r"""Describe one NISRA PxStat matrix.
+
+    \b
+    Prints the title, last-updated date, row count and period range to
+    stderr, then one row per dimension category (dimension, dimension_label,
+    role, code, label) to stdout. Category labels can change letter case
+    between re-publications, so key analyses on the codes.
+
+    Examples:
+        Describe weekly deaths::
+
+            bolster nisra pxstat-describe WDTHS
+
+    Source:
+        NISRA PxStat: https://data.nisra.gov.uk/
+    """
+    try:
+        info = nisra_pxstat.describe(matrix)
+    except nisra_pxstat.PxStatError as e:
+        raise click.ClickException(str(e)) from e
+
+    click.echo(f"{info.matrix}: {info.label}", err=True)
+    click.echo(
+        f"Updated: {info.updated:%Y-%m-%d} | Rows: {info.rows} | "
+        f"Periods ({info.period_dimension}): {info.period_first} to {info.period_last}",
+        err=True,
+    )
+    if output_format == "json":
+        click.echo(info.dimensions.to_json(orient="records", indent=2))
+    else:
+        click.echo(info.dimensions.to_csv(index=False), nl=False)
 
 
 @nisra.command(name="highest-qualification")
