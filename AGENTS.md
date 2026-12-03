@@ -217,6 +217,14 @@ plus the Click command tree), not from a hand-kept keyword list, so a new module
 
 A matcher is a triage aid: confirm a `covered` or `possible overlap` result against the module before dropping a candidate.
 
+### NI local government districts (`utils/geography.py`)
+
+| Function | Purpose |
+|----------|---------|
+| `lgd_code(name)`, `lgd_name(code, short=False)`, `LGDS` | The 11 districts (`N09000001`..`N09000011`); name matching ignores case/punctuation and treats `&` as `and`; unknown input raises `UnknownLGDError`. Use instead of a per-module map |
+| `get_lgd_boundaries()` | Cached GeoJSON FeatureCollection (properties `code`, `name`) from the ONS Dec 2024 BUC service; raises `LGDBoundaryError` rather than substituting another source |
+| `plot_lgd_choropleth(values)` | Plotly choropleth from `{district: value}` |
+
 ### Pinned fallbacks (`utils/fallback.py`)
 
 A module never substitutes a different release for the one it could not find. If it keeps a pinned earlier

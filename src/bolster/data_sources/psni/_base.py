@@ -27,6 +27,7 @@ import logging
 from pathlib import Path
 
 from bolster.utils.cache import CachedDownloader, DownloadError
+from bolster.utils.geography import lgd_code
 
 logger = logging.getLogger(__name__)
 
@@ -82,18 +83,22 @@ class PSNIDataStaleError(PSNIDataError):
 # Policing Districts map 1:1 to Local Government Districts (LGDs) established 2015
 # This enables cross-comparison with other NISRA datasets
 
+# Keys are the spellings PSNI publishes; codes come from the shared lookup.
 LGD_CODES = {
-    "Antrim & Newtownabbey": "N09000001",
-    "Ards & North Down": "N09000011",
-    "Armagh City Banbridge & Craigavon": "N09000002",
-    "Belfast City": "N09000003",
-    "Causeway Coast & Glens": "N09000004",
-    "Derry City & Strabane": "N09000005",
-    "Fermanagh & Omagh": "N09000006",
-    "Lisburn & Castlereagh City": "N09000007",
-    "Mid & East Antrim": "N09000008",
-    "Mid Ulster": "N09000009",
-    "Newry Mourne & Down": "N09000010",
+    name: lgd_code(name)
+    for name in (
+        "Antrim & Newtownabbey",
+        "Ards & North Down",
+        "Armagh City Banbridge & Craigavon",
+        "Belfast City",
+        "Causeway Coast & Glens",
+        "Derry City & Strabane",
+        "Fermanagh & Omagh",
+        "Lisburn & Castlereagh City",
+        "Mid & East Antrim",
+        "Mid Ulster",
+        "Newry Mourne & Down",
+    )
 }
 
 # NUTS3 regional codes for aggregation (NUTS 2021 classification)
