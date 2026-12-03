@@ -13,6 +13,7 @@ import pytest
 
 from bolster.data_sources.nisra import housing_bulletin as hb
 from bolster.data_sources.nisra._base import NISRADataNotFoundError, NISRAValidationError
+from bolster.utils.fallback import FallbackWarning
 
 _QUARTERS = {"Apr-Jun", "Jul-Sep", "Oct-Dec", "Jan-Mar"}
 
@@ -176,9 +177,18 @@ class TestTableDispatch:
 
 @pytest.mark.network
 class TestTableDispatchLive:
-    @pytest.mark.parametrize("table", hb.list_tables())
+    @pytest.mark.parametrize("table", [t for t in hb.list_tables() if t != "stock"])
     def test_every_table_returns_valid_data(self, table):
         df = hb.get_latest_data(table=table)
+        assert hb.validate_data(df) is True
+
+    def test_stock_table_raises_on_current_edition(self):
+        with pytest.raises(NISRADataNotFoundError, match="removed from the bulletin"):
+            hb.get_latest_data(table="stock")
+
+    def test_stock_table_served_from_pinned_edition_with_fallback(self):
+        with pytest.warns(FallbackWarning):
+            df = hb.get_latest_data(table="stock", allow_fallback=True)
         assert hb.validate_data(df) is True
 
 
@@ -325,10 +335,25 @@ class TestSocialHousingSupply:
 class TestDwellingStock:
     @pytest.fixture(scope="class")
     def stock(self):
-        return hb.get_dwelling_stock_by_tenure()
+        with pytest.warns(FallbackWarning):
+            return hb.get_dwelling_stock_by_tenure(allow_fallback=True)
+
+    def test_current_edition_raises_clear_error(self):
+        latest = hb.get_latest_publication_url()
+        with pytest.raises(NISRADataNotFoundError) as excinfo:
+            hb.get_dwelling_stock_by_tenure()
+        message = str(excinfo.value)
+        assert "removed from the bulletin from the Jul-Sep 2026 edition" in message
+        assert "Table 1.2a" in message
+        assert "northern-ireland-housing-statistics" in message
+        assert latest.rsplit("/", 1)[-1] in message
+
+    def test_served_from_pinned_edition(self, stock):
+        assert stock.attrs["fallback"]["served"] == hb._PINNED_EDITION
+        assert set(stock["fallback_used"]) == {True}
 
     def test_columns(self, stock):
-        assert set(stock.columns) == {
+        assert set(stock.columns) - {"fallback_used", "requested_period", "served_period"} == {
             "lgd",
             "total_stock",
             "occupied_stock",
@@ -617,7 +642,8 @@ class TestCrossValidation:
 
     @pytest.fixture(scope="class")
     def bulletin_stock(self):
-        return hb.get_dwelling_stock_by_tenure()
+        with pytest.warns(FallbackWarning):
+            return hb.get_dwelling_stock_by_tenure(allow_fallback=True)
 
     @pytest.fixture(scope="class")
     def lps_stock(self):

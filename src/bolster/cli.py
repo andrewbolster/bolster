@@ -80,6 +80,7 @@ from .data_sources.nisra import planning_statistics as nisra_planning
 from .data_sources.nisra import population as nisra_population
 from .data_sources.nisra import population_projections as nisra_projections
 from .data_sources.nisra import public_confidence as nisra_public_confidence
+from .data_sources.nisra import pxstat as nisra_pxstat
 from .data_sources.nisra import racial_equality_indicators as nisra_racial_equality
 from .data_sources.nisra import registrar_general as nisra_registrar_general
 from .data_sources.nisra import respect_index as nisra_respect_index
@@ -2347,6 +2348,173 @@ def nisra_drug_related_deaths_cmd(dimension, output_format, force_refresh, save)
         raise click.Abort() from e
 
 
+@nisra.command(name="economic-trade-statistics")
+@click.option(
+    "--table",
+    type=click.Choice(["partner", "industry", "sic2", "size-band", "lgd"], case_sensitive=False),
+    default="industry",
+    show_default=True,
+    help="Which cut to retrieve (see below).",
+)
+@click.option("--year", default="latest", show_default=True, help="A year, 'latest' (newest year), or 'all'.")
+@click.option(
+    "--flow",
+    type=click.Choice(["sales", "purchases"], case_sensitive=False),
+    default=None,
+    help="Sales or purchases (default: both).",
+)
+@click.option(
+    "--destination",
+    default=None,
+    help="Trade partner code: ALL, NI, GB, IE, REU, ROW, EXTERN, EXPORT (sales only) or IMPORT (purchases only). "
+    "Default: all codes. Not available for --table partner.",
+)
+@click.option(
+    "--transaction",
+    type=click.Choice(["goods", "services", "all"], case_sensitive=False),
+    default=None,
+    help="Goods, services or all transactions (default: all three). Only for --table industry and size-band.",
+)
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["table", "csv", "json"], case_sensitive=False),
+    default="table",
+    show_default=True,
+    help="Output format.",
+)
+@click.option("--save", help="Save data to file (specify filename)")
+def nisra_economic_trade_statistics_cmd(table, year, flow, destination, transaction, output_format, save):
+    r"""NISRA Northern Ireland Economic Trade Statistics (NIETS).
+
+    \b
+    Annual estimates of sales by, and purchases of, Northern Ireland businesses
+    by trade partner, in GBP millions, with 95% confidence intervals and
+    coefficients of variation. Formerly the Broad Economy Sales and Exports
+    Statistics (BESES). Suppressed cells are empty, never imputed.
+
+    \b
+    Tables:
+        partner     Country of the trade partner outside the UK (NIETS01)
+        industry    Destination, goods/services and 17 industry sections (NIETS02, 15 MB)
+        sic2        Destination and SIC 2007 two-digit divisions (NIETS03, 19 MB)
+        size-band   Destination, goods/services and employment size band (NIETS04)
+        lgd         Destination and Local Government District (NIETS05)
+
+    The 11 districts in the lgd table do not add up to the NI total.
+
+    Examples:
+        Latest year of all-industry sales by destination::
+
+            bolster nisra economic-trade-statistics --flow sales --format csv
+
+        Exports by industry section::
+
+            bolster nisra economic-trade-statistics --flow sales --destination EXPORT --transaction all
+
+        Sales by district across all years, saved to a file::
+
+            bolster nisra economic-trade-statistics --table lgd --year all --flow sales --destination ALL --save lgd.csv
+
+    Source:
+        https://www.nisra.gov.uk/statistics/business-statistics/broad-economy-sales-and-exports-statistics
+    """
+    from rich.table import Table
+
+    from bolster.data_sources.nisra import economic_trade_statistics as niets
+
+    key = table.lower().replace("-", "_")
+    getters = {
+        "partner": niets.get_by_partner,
+        "industry": niets.get_by_industry,
+        "sic2": niets.get_by_sic2,
+        "size_band": niets.get_by_size_band,
+        "lgd": niets.get_by_lgd,
+    }
+    year_arg: int | str | None
+    if year.lower() == "latest":
+        year_arg = "latest"
+    elif year.lower() == "all":
+        year_arg = None
+    else:
+        try:
+            year_arg = int(year)
+        except ValueError as e:
+            raise click.BadParameter("must be a year, 'latest' or 'all'", param_hint="--year") from e
+
+    kwargs: dict[str, str | int | None] = {"year": year_arg, "flow": flow}
+    if destination is not None:
+        if key == "partner":
+            raise click.UsageError("--destination is not available for --table partner (it has no destination code)")
+        kwargs["destination"] = destination
+    if transaction is not None:
+        if key not in ("industry", "size_band"):
+            raise click.UsageError("--transaction is only available for --table industry and size-band")
+        kwargs["transaction"] = transaction
+
+    console = Console()
+    try:
+        with console.status(f"[bold green]Downloading NISRA economic trade statistics ({table})..."):
+            data = getters[key](**kwargs)
+    except ValueError as e:
+        raise click.UsageError(str(e)) from e
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
+        console.print("\n[yellow]Troubleshooting:[/yellow]")
+        console.print("   - Check your internet connection")
+        console.print("   - Visit the NISRA website to verify data availability")
+        raise click.Abort() from e
+
+    console.print(f"[green]Economic trade statistics ({table}) retrieved successfully[/green]")
+    console.print(f"[cyan]Rows: {len(data)}[/cyan]")
+    if not data.empty:
+        years = sorted(data["year"].unique())
+        console.print(f"[dim]Years: {years[0]}" + (f" - {years[-1]}" if len(years) > 1 else "") + "[/dim]")
+        suppressed = int(data["value_gbp_m"].isna().sum())
+        console.print(f"[dim]Suppressed (empty) values: {suppressed} of {len(data)}[/dim]")
+
+    if save:
+        try:
+            if output_format == "json" or save.endswith(".json"):
+                data.to_json(save, orient="records", indent=2)
+            else:
+                data.to_csv(save, index=False)
+            console.print(f"[green]Saved to: {save}[/green]")
+        except PermissionError:
+            console.print(f"[red]Error: Permission denied writing to {save}[/red]")
+        except Exception as e:
+            console.print(f"[red]Error saving file: {e}[/red]")
+        return
+
+    if output_format == "table":
+        # The table is a summary that fits a terminal; csv and json carry every column.
+        summary_columns = {
+            "partner": ["year", "flow", "country", "value_gbp_m", "cv_pct"],
+            "industry": ["year", "flow", "transaction", "destination", "industry_code", "value_gbp_m", "cv_pct"],
+            "sic2": ["year", "flow", "destination", "sic2_code", "value_gbp_m", "cv_pct"],
+            "size_band": ["year", "flow", "transaction", "destination", "size_band", "value_gbp_m", "cv_pct"],
+            "lgd": ["year", "flow", "destination", "lgd", "value_gbp_m", "cv_pct"],
+        }[key]
+        shown = data[[c for c in summary_columns if c in data.columns]]
+        rich_table = Table(title=f"Economic trade statistics - {table}", show_header=True, header_style="bold cyan")
+        for col in shown.columns:
+            rich_table.add_column(str(col), justify="right" if col in ("value_gbp_m", "cv_pct") else "left")
+        for _, row in shown.head(50).iterrows():
+            rich_table.add_row(
+                *["" if pd.isna(v) else (f"{v:,.2f}" if isinstance(v, float) else str(v)) for v in row.values]
+            )
+        console.print(rich_table)
+        if len(data) > 50:
+            console.print(f"\n[yellow]Showing first 50 of {len(data)} rows; narrow with --flow/--destination[/yellow]")
+        console.print(
+            "[dim]Summary view: use --format csv or json for confidence intervals, labels and business counts.[/dim]"
+        )
+    elif output_format == "csv":
+        click.echo(data.to_csv(index=False))
+    else:
+        click.echo(data.to_json(orient="records", indent=2))
+
+
 @nisra.command(name="school-leavers")
 @click.option(
     "--dimension",
@@ -2834,6 +3002,43 @@ def nisra_labour_market_cmd(dimension, table_deprecated, output_format, force_re
         console.print("   • Try again with --force-refresh to bypass cache")
         console.print("   • Visit NISRA website to verify data availability")
         raise click.Abort() from e
+
+
+@nisra.command(name="lgd-boundaries")
+@click.option(
+    "--output", "-o", type=click.Path(dir_okay=False, writable=True), help="Write GeoJSON to FILE (default: stdout)"
+)
+@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
+def nisra_lgd_boundaries_cmd(output, force_refresh):
+    """NI local government district boundaries as GeoJSON.
+
+    Eleven features with properties ``code`` (N09000001..N09000011) and ``name``,
+    in WGS84, from the ONS Open Geography December 2024 boundaries (BUC).
+
+    Examples:
+        Print GeoJSON::
+
+            bolster nisra lgd-boundaries
+
+        Save to file::
+
+            bolster nisra lgd-boundaries --output lgd.geojson
+    """
+    import json
+
+    from .utils.geography import LGDBoundaryError, get_lgd_boundaries
+
+    try:
+        geojson = get_lgd_boundaries(force_refresh=force_refresh)
+    except LGDBoundaryError as e:
+        raise click.ClickException(str(e)) from e
+
+    text = json.dumps(geojson)
+    if output:
+        Path(output).write_text(text)
+        click.echo(f"Saved {len(geojson['features'])} districts to {output}", err=True)
+    else:
+        click.echo(text)
 
 
 @nisra.command(name="business-register")
@@ -10173,6 +10378,96 @@ def nisra_census_health_cmd(level, by_age_sex, measure, output_format, save):
     except Exception as e:
         console.print(f"[red]Error: {e}[/red]")
         raise click.ClickException(str(e)) from e
+
+
+@nisra.command(name="pxstat-search")
+@click.argument("pattern")
+@click.option(
+    "--geography",
+    type=click.Choice(list(nisra_pxstat.GEOGRAPHIES), case_sensitive=False),
+    default=None,
+    help="Only matrices whose code ends in this geography suffix.",
+)
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--force-refresh", is_flag=True, help="Re-download the matrix catalogue instead of using the cache")
+def nisra_pxstat_search_cmd(pattern, geography, output_format, force_refresh):
+    r"""Search the NISRA PxStat catalogue for matrices.
+
+    \b
+    PATTERN is a case-insensitive regular expression matched against each
+    matrix's label and code. Output is one row per matrix: code, label and
+    geography suffix (LGD, DEA, SOA, HSCT, NI or other).
+
+    Examples:
+        Find business inquiry matrices::
+
+            bolster nisra pxstat-search "business inquiry"
+
+        Only the Local Government District breakdowns::
+
+            bolster nisra pxstat-search "apprentice" --geography LGD
+
+    Source:
+        NISRA PxStat: https://data.nisra.gov.uk/
+    """
+    try:
+        data = nisra_pxstat.search_matrices(pattern, geography=geography, force_refresh=force_refresh)
+    except (ValueError, nisra_pxstat.PxStatError) as e:
+        raise click.ClickException(str(e)) from e
+
+    if output_format == "json":
+        click.echo(data.to_json(orient="records", indent=2))
+    else:
+        click.echo(data.to_csv(index=False), nl=False)
+
+
+@nisra.command(name="pxstat-describe")
+@click.argument("matrix")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format for the category listing (default: csv)",
+)
+def nisra_pxstat_describe_cmd(matrix, output_format):
+    r"""Describe one NISRA PxStat matrix.
+
+    \b
+    Prints the title, last-updated date, row count and period range to
+    stderr, then one row per dimension category (dimension, dimension_label,
+    role, code, label) to stdout. Category labels can change letter case
+    between re-publications, so key analyses on the codes.
+
+    Examples:
+        Describe weekly deaths::
+
+            bolster nisra pxstat-describe WDTHS
+
+    Source:
+        NISRA PxStat: https://data.nisra.gov.uk/
+    """
+    try:
+        info = nisra_pxstat.describe(matrix)
+    except nisra_pxstat.PxStatError as e:
+        raise click.ClickException(str(e)) from e
+
+    click.echo(f"{info.matrix}: {info.label}", err=True)
+    click.echo(
+        f"Updated: {info.updated:%Y-%m-%d} | Rows: {info.rows} | "
+        f"Periods ({info.period_dimension}): {info.period_first} to {info.period_last}",
+        err=True,
+    )
+    if output_format == "json":
+        click.echo(info.dimensions.to_json(orient="records", indent=2))
+    else:
+        click.echo(info.dimensions.to_csv(index=False), nl=False)
 
 
 @nisra.command(name="highest-qualification")
