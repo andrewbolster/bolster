@@ -509,7 +509,8 @@ LGD-level series lives in :mod:`bolster.data_sources.nisra.homelessness`.
 
     from bolster.data_sources.nisra import housing_bulletin
 
-    stock = housing_bulletin.get_dwelling_stock_by_tenure()
+    # Table 1.3 is no longer in the latest bulletin; allow_fallback=True serves the pinned Jan-Mar 2026 edition
+    stock = housing_bulletin.get_dwelling_stock_by_tenure(allow_fallback=True)
     starts = housing_bulletin.get_social_housing_starts()
     sales = housing_bulletin.get_new_dwelling_sales()
 
