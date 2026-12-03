@@ -15,6 +15,7 @@ import pandas as pd
 import pytest
 
 from bolster.data_sources.translink import lateness
+from bolster.data_sources.translink import vehicles as vehicles_module
 from bolster.data_sources.translink._base import TranslinkDataNotFoundError
 from bolster.data_sources.translink.departures import (
     _extract_line,
@@ -321,10 +322,16 @@ class TestGetLiveVehiclesFiltered:
             pytest.skip("No Metro vehicles in feed")
         assert all(df["operator"] == "MET")
 
-    def test_operator_alias(self):
-        # TM and MET should return the same Metro vehicles
+    def test_operator_alias(self, monkeypatch):
+        # TM and MET should return the same Metro vehicles. The live feed refreshes
+        # continuously, so fetch it once and serve that one snapshot to both calls;
+        # fetching twice made the row counts differ intermittently.
+        snapshot = vehicles_module._fetch_vmi()
+        monkeypatch.setattr(vehicles_module, "_fetch_vmi", lambda: snapshot)
         df_tm = get_live_vehicles(operator="TM")
         df_met = get_live_vehicles(operator="MET")
+        if df_tm.empty and df_met.empty:
+            pytest.skip("No Metro vehicles in feed")
         assert len(df_tm) == len(df_met)
 
 

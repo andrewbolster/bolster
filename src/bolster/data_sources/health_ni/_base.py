@@ -38,6 +38,7 @@ from bolster.data_sources.nisra._base import (
 )
 from bolster.utils.excel import parse_sheet
 from bolster.utils.text import month_number
+from bolster.utils.timestamps import as_timestamp
 from bolster.utils.web import session
 
 logger = logging.getLogger(__name__)
@@ -163,9 +164,9 @@ def parse_period_column(text: str) -> pd.Timestamp | None:
     """
     label = strip_note_refs(text)
     if re.fullmatch(r"\d{4}", label):
-        return pd.Timestamp(year=int(label), month=3, day=31)  # ty: ignore[invalid-return-type]  # pandas types Timestamp() as Timestamp | NaTType
+        return as_timestamp(pd.Timestamp(year=int(label), month=3, day=31))
     if _DATE_COLUMN_RE.match(label):
-        return pd.Timestamp(label)  # ty: ignore[invalid-return-type]  # pandas types Timestamp() as Timestamp | NaTType
+        return as_timestamp(pd.Timestamp(label))
     return None
 
 
