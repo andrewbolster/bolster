@@ -1,5 +1,10 @@
 # Changelog
 
+## \[0.11.22\] - 2026-12-03
+
+- feat(annual-business-inquiry): add NI Annual Business Inquiry (turnover, purchases, GVA by industry) (#2363)
+- fix(companies_house): raise a clear error when the bulk download page has no data link (#2365)
+
 ## \[0.11.21\] - 2026-11-22
 
 - fix: raise instead of silently substituting hard-coded releases; add explicit allow_fallback opt-in (#2339)
