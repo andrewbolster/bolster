@@ -105,6 +105,32 @@ Hate-motivated crime in general is held in the separate ``HATE*`` PxStat cubes.
     $ bolster nisra racial-equality --list
     $ bolster nisra racial-equality --indicator prejudice --year 2025
 
+PxStat Matrix Discovery
+~~~~~~~~~~~~~~~~~~~~~~~
+
+Find a matrix code in the NISRA PxStat catalogue (about 1,300 matrices) and inspect it
+before reading it with :func:`~bolster.data_sources.nisra.pxstat.read_dataset`.
+:func:`~bolster.data_sources.nisra.pxstat.search_matrices` matches a regex against
+matrix labels and codes and tags each match with its geography suffix (``LGD``, ``DEA``,
+``SOA``, ``HSCT``, ``NI`` or ``other``); the catalogue is cached for 24 hours.
+:func:`~bolster.data_sources.nisra.pxstat.describe` returns the dimensions with their
+category codes and labels, the period range, row count and last-updated date from the
+metadata endpoint, without downloading the table. Category labels change letter case
+between re-publications, so key analyses on the code columns.
+
+.. code-block:: python
+
+    from bolster.data_sources.nisra import pxstat
+
+    pxstat.search_matrices("business inquiry", geography="LGD")
+    info = pxstat.describe("WDTHS")
+    info.rows, info.period_first, info.period_last, info.dimensions
+
+.. code-block:: console
+
+    $ bolster nisra pxstat-search "business inquiry" --geography LGD
+    $ bolster nisra pxstat-describe WDTHS
+
 Respect Index
 ~~~~~~~~~~~~~
 

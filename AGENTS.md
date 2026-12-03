@@ -265,7 +265,7 @@ df = read_dataset("WDTHS")  # Returns tidy DataFrame, UTF-8 BOM handled automati
 
 API endpoint: `https://ws-data.nisra.gov.uk/public/api.restful/PxStat.Data.Cube_API.ReadDataset/{MATRIX}/CSV/1.0/en`
 
-Discover available matrices at `https://data.nisra.gov.uk/` — 1116 datasets as of 2026-06.
+Discover available matrices with `search_matrices(pattern, geography=None)` (regex over label and code; catalogue cached 24h) and inspect one with `describe(matrix)` (dimensions, codes, period range, rows, last updated); CLI: `bolster nisra pxstat-search` / `pxstat-describe`. Key analyses on code columns, not labels: label case drifts between re-publications.
 
 **Prefer PxStat over Excel scraping** for any new NISRA module. Only fall back to Excel scraping when:
 
