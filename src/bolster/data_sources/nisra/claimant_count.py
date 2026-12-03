@@ -30,6 +30,7 @@ import logging
 import pandas as pd
 
 from bolster.data_sources.nisra.pxstat import read_dataset
+from bolster.utils.timestamps import as_timestamp
 
 logger = logging.getLogger(__name__)
 
@@ -53,7 +54,7 @@ def _parse_month(month_str: str) -> pd.Timestamp:
         Timestamp('2024-03-01 00:00:00')
     """
     year, month = month_str.split("M")
-    return pd.Timestamp(int(year), int(month), 1)  # ty: ignore[invalid-return-type]  # pandas types Timestamp() as Timestamp | NaTType
+    return as_timestamp(pd.Timestamp(int(year), int(month), 1))
 
 
 def _pivot_geo(df_raw: pd.DataFrame, geo_col: str, geo_name_col: str) -> pd.DataFrame:

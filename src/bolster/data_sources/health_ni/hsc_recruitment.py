@@ -51,6 +51,8 @@ import logging
 
 import pandas as pd
 
+from bolster.utils.timestamps import as_timestamp
+
 from ._base import (
     NISRADataNotFoundError,
     NISRAValidationError,
@@ -110,7 +112,7 @@ def find_publication(period: str | pd.Timestamp | None = None) -> pd.Series:
     if period is None:
         return publications.iloc[0]
 
-    wanted = pd.Timestamp(period).to_period("M").to_timestamp()  # ty: ignore[unresolved-attribute]  # pandas types Timestamp() as Timestamp | NaTType
+    wanted = as_timestamp(pd.Timestamp(period)).to_period("M").to_timestamp()
     matched = publications[publications.period == wanted]
     if matched.empty:
         available = ", ".join(publications.period.dt.strftime("%B %Y"))
