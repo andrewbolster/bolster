@@ -47,6 +47,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from bolster.utils.timestamps import as_timestamp
+
 from ._base import (
     PSNIDataNotFoundError,
     PSNIValidationError,
@@ -251,7 +253,7 @@ def _parse_month(label: str) -> pd.Timestamp | None:
 
     month = _MONTH_FIXES.get(match.group(1), match.group(1))
     try:
-        return pd.Timestamp(f"{month} {match.group(2)}")  # ty: ignore[invalid-return-type]  # pandas types Timestamp() as Timestamp | NaTType
+        return as_timestamp(pd.Timestamp(f"{month} {match.group(2)}"))
     except ValueError:
         return None
 
