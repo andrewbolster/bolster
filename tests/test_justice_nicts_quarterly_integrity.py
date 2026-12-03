@@ -269,6 +269,63 @@ class TestTwoLabelSheets:
         assert list(two_label.columns) == list(three_label.columns)
 
 
+class TestMalformedPeriodHeaders:
+    """Period headers that fail the period format are repaired loudly or raise."""
+
+    @staticmethod
+    def _rows(*periods):
+        return [
+            ["Title"],
+            [],
+            ["Category", "Subcategory", *periods],
+            ["Appeals", "Received", *[str(i + 1) for i in range(len(periods))]],
+        ]
+
+    def test_unambiguous_typo_repaired_with_both_warnings(self, caplog):
+        rows = self._rows("2025 Total", "2026 Q1", "2026 Q2", "2026 Q23")
+        with (
+            pytest.warns(UserWarning, match="'2026 Q23' -> '2026 Q3'"),
+            caplog.at_level("WARNING", logger=nicts_quarterly.logger.name),
+        ):
+            df = nicts_quarterly._parse_sheet("court_of_appeal_civil", rows)
+        assert list(df["period"]) == ["2025 Total", "2026 Q1", "2026 Q2", "2026 Q3"]
+        assert list(df["quarter"]) == [pd.NA, 1, 2, 3]
+        assert list(df["value"]) == [1.0, 2.0, 3.0, 4.0]
+        assert any("court_of_appeal_civil" in r.message and "2026 Q23" in r.message for r in caplog.records)
+
+    def test_year_rollover_repair(self):
+        rows = self._rows("2025 Q3", "2025 Q4", "2026 Q11")
+        with pytest.warns(UserWarning, match="'2026 Q1'"):
+            df = nicts_quarterly._parse_sheet("crown_court", rows)
+        assert list(df["period"]) == ["2025 Q3", "2025 Q4", "2026 Q1"]
+
+    def test_strict_raises_instead_of_repairing(self):
+        rows = self._rows("2026 Q1", "2026 Q2", "2026 Q23")
+        with pytest.raises(nicts_quarterly.NICTSHeaderError, match="court_of_appeal_civil.*2026 Q23"):
+            nicts_quarterly._parse_sheet("court_of_appeal_civil", rows, strict=True)
+
+    @pytest.mark.parametrize(
+        "bad",
+        ["Q3 2026", "2026 Q9", "2026 Q24", "2027 Q23", "garbage"],
+        ids=["reversed", "no-such-quarter", "wrong-digit", "wrong-year", "text"],
+    )
+    def test_ambiguous_header_raises(self, bad):
+        rows = self._rows("2026 Q1", "2026 Q2", bad)
+        with pytest.raises(nicts_quarterly.NICTSHeaderError, match=f"crown_court.*{bad}"):
+            nicts_quarterly._parse_sheet("crown_court", rows)
+
+    def test_malformed_header_after_annual_total_raises(self):
+        """No preceding quarter means the position does not determine the period."""
+        rows = self._rows("2025 Total", "2026 Q23")
+        with pytest.raises(nicts_quarterly.NICTSHeaderError):
+            nicts_quarterly._parse_sheet("crown_court", rows)
+
+    def test_blank_header_cells_are_not_periods(self):
+        rows = self._rows("2026 Q1", "", "2026 Q2")
+        df = nicts_quarterly._parse_sheet("crown_court", rows)
+        assert list(df["period"]) == ["2026 Q1", "2026 Q2"]
+
+
 class TestValueParsing:
     """Unit tests for the cell value parser - no network calls needed."""
 

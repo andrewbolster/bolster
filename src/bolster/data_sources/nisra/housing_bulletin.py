@@ -11,6 +11,15 @@ Data is published quarterly, roughly two months after each quarter ends.
 Note: This data is **not** available in the NISRA PxStat API. It is published
 directly by DfC as an OpenDocument Spreadsheet (``.ods``) tables workbook.
 
+Note: Table 1.3 (dwelling stock by tenure and district) is no longer in the
+latest bulletin; its content is in Table 1.2a of the annual Northern Ireland
+Housing Statistics
+(https://www.communities-ni.gov.uk/articles/northern-ireland-housing-statistics),
+which this module does not read. :func:`get_dwelling_stock_by_tenure` raises
+:class:`NISRADataNotFoundError` against the latest bulletin and serves the
+pinned Jan-Mar 2026 bulletin, which still carries the table, only with
+``allow_fallback=True``.
+
 Note: The bulletin also contains homelessness tables (2.4–2.7). Those are
 deliberately **not** parsed here — the richer, LGD-level homelessness series is
 already available via :mod:`bolster.data_sources.nisra.homelessness`.
@@ -26,8 +35,8 @@ Coverage:
 
 Example:
     >>> from bolster.data_sources.nisra import housing_bulletin
-    >>> df = housing_bulletin.get_dwelling_stock_by_tenure()
-    >>> 'Northern Ireland' in df['lgd'].values
+    >>> df = housing_bulletin.get_social_housing_starts()
+    >>> 'starts' in df.columns
     True
 """
 
@@ -57,6 +66,7 @@ _HUB_URL = f"{_SITE_ROOT}/articles/northern-ireland-housing-bulletin"
 # Pinned edition, served only with allow_fallback=True.
 _FALLBACK_URL = f"{_SITE_ROOT}/system/files/2026-05/ni-housing-bulletin-jan-mar26-tables_0.ods"
 _PINNED_EDITION = "Jan-Mar 2026 bulletin"
+_ANNUAL_STATS_URL = f"{_SITE_ROOT}/articles/northern-ireland-housing-statistics"
 
 _SHEET_STARTS = "T1_1"
 _SHEET_COMPLETIONS = "T1_2"
@@ -146,10 +156,15 @@ def get_latest_publication_url(allow_fallback: bool = False) -> str:
     return _resolve_publication_url(allow_fallback).url
 
 
+def _open_workbook(file_path: str | Path) -> pd.ExcelFile:
+    """Open the bulletin workbook with the engine its extension implies."""
+    engine = "odf" if str(file_path).lower().endswith(".ods") else "openpyxl"
+    return pd.ExcelFile(file_path, engine=engine)
+
+
 def _load_sheet(file_path: str | Path, sheet: str) -> pd.DataFrame:
     """Read one sheet of the bulletin workbook with no header inference."""
-    engine = "odf" if str(file_path).lower().endswith(".ods") else "openpyxl"
-    return parse_sheet(pd.ExcelFile(file_path, engine=engine), sheet, header=None)
+    return parse_sheet(_open_workbook(file_path), sheet, header=None)
 
 
 def _clean_number(value: object) -> float | None:
@@ -430,12 +445,17 @@ def get_social_housing_completions(force_refresh: bool = False, allow_fallback: 
 def get_dwelling_stock_by_tenure(force_refresh: bool = False, allow_fallback: bool = False) -> pd.DataFrame:
     """Estimated dwelling stock by tenure and district (table 1.3).
 
+    The latest bulletin no longer carries table 1.3; its content is in Table 1.2a of the
+    annual Northern Ireland Housing Statistics, which this module does not read. Only the
+    pinned Jan-Mar 2026 bulletin, served with ``allow_fallback=True``, still has it.
+
     Args:
         force_refresh: If ``True``, bypass the local cache and re-download.
         allow_fallback: If ``True``, serve the pinned Jan-Mar 2026 bulletin when the latest one
-            cannot be found; the result is then marked (``fallback_used``, ``requested_period`` and
-            ``served_period`` columns, ``df.attrs["fallback"]``, a
-            :class:`~bolster.utils.fallback.FallbackWarning`). If ``False`` (default), raise.
+            cannot be found or does not contain table 1.3; the result is then marked
+            (``fallback_used``, ``requested_period`` and ``served_period`` columns,
+            ``df.attrs["fallback"]``, a :class:`~bolster.utils.fallback.FallbackWarning`).
+            If ``False`` (default), raise.
 
     Returns:
         DataFrame with one row per LGD plus a ``'Northern Ireland'`` total, and
@@ -443,13 +463,34 @@ def get_dwelling_stock_by_tenure(force_refresh: bool = False, allow_fallback: bo
         **private_rented**, **social_rented**, **rent_free** (all float dwelling
         counts).
 
+    Raises:
+        NISRADataNotFoundError: If the resolved bulletin has no table 1.3 and
+            ``allow_fallback`` is ``False``.
+
     Example:
-        >>> df = get_dwelling_stock_by_tenure()
+        >>> df = get_dwelling_stock_by_tenure(allow_fallback=True)
         >>> len(df)
         12
     """
     source = _download(force_refresh, allow_fallback)
-    raw = _load_sheet(source.path, _SHEET_STOCK)
+    workbook = _open_workbook(source.path)
+    if _SHEET_STOCK not in workbook.sheet_names:
+        reason = (
+            f"table 1.3 ({_SHEET_STOCK}) is not in the {source.edition} bulletin ({source.url}); "
+            f"the table was removed from the bulletin from the Jul-Sep 2026 edition and its content is in "
+            f"Table 1.2a of the annual Northern Ireland Housing Statistics ({_ANNUAL_STATS_URL})"
+        )
+        if not allow_fallback:
+            raise NISRADataNotFoundError(f"{reason}; pass allow_fallback=True to use the pinned {_PINNED_EDITION}")
+        source = _Source(
+            download_file(_FALLBACK_URL, cache_ttl_hours=24 * 7, force_refresh=force_refresh),
+            reason,
+            _FALLBACK_URL,
+        )
+        workbook = _open_workbook(source.path)
+        if _SHEET_STOCK not in workbook.sheet_names:
+            raise NISRADataNotFoundError(f"The pinned {_PINNED_EDITION} has no table 1.3 ({_SHEET_STOCK}) either")
+    raw = parse_sheet(workbook, _SHEET_STOCK, header=None)
     return _finish(
         _parse_lgd_table(
             raw,
@@ -797,7 +838,7 @@ def get_latest_data(table: str = "stock", force_refresh: bool = False, allow_fal
         NISRADataNotFoundError: If ``table`` is not a known table name.
 
     Example:
-        >>> df = get_latest_data('stock')
+        >>> df = get_latest_data('stock', allow_fallback=True)
         >>> 'lgd' in df.columns
         True
     """
@@ -812,13 +853,19 @@ class _Source(NamedTuple):
 
     path: str | Path
     fallback_reason: str | None
+    url: str
+
+    @property
+    def edition(self) -> str:
+        """Workbook filename of the resolved edition, e.g. ``ni-housing-bulletin-jul-sep26-tables.ODS``."""
+        return self.url.rsplit("/", 1)[-1]
 
 
 def _download(force_refresh: bool = False, allow_fallback: bool = False) -> _Source:
     """Download the latest bulletin workbook, caching for a week."""
     resolved = _resolve_publication_url(allow_fallback)
     path = download_file(resolved.url, cache_ttl_hours=24 * 7, force_refresh=force_refresh)
-    return _Source(path, resolved.fallback_reason)
+    return _Source(path, resolved.fallback_reason, resolved.url)
 
 
 def _finish(df: pd.DataFrame, source: _Source) -> pd.DataFrame:
@@ -849,7 +896,7 @@ def validate_data(df: pd.DataFrame, required_columns: set[str] | None = None) ->
         NISRAValidationError: If any check fails.
 
     Example:
-        >>> df = get_dwelling_stock_by_tenure()
+        >>> df = get_dwelling_stock_by_tenure(allow_fallback=True)
         >>> validate_data(df, {'lgd', 'total_stock'})
         True
     """
