@@ -1,5 +1,11 @@
 # Changelog
 
+## \[0.12.1\] - 2026-12-03
+
+- fix: satisfy ty 0.0.107 on NaT-typed timestamps and make the Translink alias test deterministic (#2382)
+- feat(annual-business-inquiry): add NI Annual Business Inquiry (turnover, purchases, GVA by industry) (#2363)
+- fix(companies_house): raise a clear error when the bulk download page has no data link (#2365)
+
 ## \[0.12.0\] - 2026-12-03
 
 - feat(utils): add shared LGD lookup and boundary geometry (#2373)
