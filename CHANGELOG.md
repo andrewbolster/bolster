@@ -1,5 +1,9 @@
 # Changelog
 
+## \[0.11.22\] - 2026-12-03
+
+- fix: restore a green main (NICTS header typo, removed housing stock table) (#2379)
+
 ## \[0.11.21\] - 2026-11-22
 
 - fix: raise instead of silently substituting hard-coded releases; add explicit allow_fallback opt-in (#2339)
