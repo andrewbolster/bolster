@@ -60,6 +60,8 @@ from collections.abc import Set as AbstractSet
 
 import pandas as pd
 
+from bolster.utils.timestamps import as_timestamp
+
 from ._base import (
     GOVUK_CONTENT_API_URL,
     GOVUK_SEARCH_API_URL,
@@ -398,7 +400,7 @@ def _parse_quarter_period(label: str) -> pd.Timestamp | None:
     quarter, fy_start = int(match.group(1)), int(match.group(2))
     month, day = _QUARTER_END[quarter]
     year = fy_start if quarter != 4 else fy_start + 1
-    return pd.Timestamp(year=year, month=month, day=day)  # ty: ignore[invalid-return-type]  # pandas types Timestamp() as Timestamp | NaTType
+    return as_timestamp(pd.Timestamp(year=year, month=month, day=day))
 
 
 def parse_quarterly_patients_by_practice(workbook: pd.ExcelFile) -> pd.DataFrame:
