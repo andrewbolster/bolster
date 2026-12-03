@@ -1,5 +1,11 @@
 # Changelog
 
+## \[0.12.0\] - 2026-12-03
+
+- feat(utils): add shared LGD lookup and boundary geometry (#2373)
+- feat(nisra): add PxStat matrix discovery helpers (search_matrices, describe) (#2372)
+- feat(economic-trade-statistics): add NI Economic Trade Statistics (NIETS) (#2364)
+
 ## \[0.11.21\] - 2026-11-22
 
 - fix: raise instead of silently substituting hard-coded releases; add explicit allow_fallback opt-in (#2339)
