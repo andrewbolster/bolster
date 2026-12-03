@@ -75,6 +75,7 @@ from bs4 import Tag  # noqa: TC002 (used inside `cast(...)`, evaluated at runtim
 from bolster.utils.cache import CachedDownloader, bind_download_file
 from bolster.utils.excel import parse_sheet
 from bolster.utils.text import MONTH_TOKEN_PATTERN, month_number
+from bolster.utils.timestamps import as_timestamp
 from bolster.utils.web import fetch_soup, scrape_file_links
 
 logger = logging.getLogger(__name__)
@@ -251,7 +252,7 @@ def _parse_quarter(value: object) -> pd.Timestamp | None:
     if pd.isna(stamp):
         return None
 
-    return stamp + pd.offsets.MonthEnd(0)  # ty: ignore[invalid-return-type]  # pandas types Timestamp() as Timestamp | NaTType
+    return as_timestamp(stamp + pd.offsets.MonthEnd(0))
 
 
 def _parse_value(value: object) -> float | None:

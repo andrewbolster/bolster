@@ -50,6 +50,7 @@ import logging
 import pandas as pd
 
 from bolster.data_sources.nisra.pxstat import read_dataset
+from bolster.utils.timestamps import as_timestamp
 
 logger = logging.getLogger(__name__)
 
@@ -86,7 +87,7 @@ def _parse_tlist_month(tlist: str) -> pd.Timestamp:
         pandas Timestamp for the first day of that month.
     """
     year, month = tlist.split("M")
-    return pd.Timestamp(year=int(year), month=int(month), day=1)  # ty: ignore[invalid-return-type]  # pandas types Timestamp() as Timestamp | NaTType
+    return as_timestamp(pd.Timestamp(year=int(year), month=int(month), day=1))
 
 
 def _pivot_hsct(matrix: str, stat_within: str, stat_over: str) -> pd.DataFrame:
