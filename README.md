@@ -244,6 +244,7 @@ Every data source has a matching CLI command:
 bolster nisra deaths                        # latest weekly deaths
 bolster nisra claimant-count --breakdown lgd
 bolster nisra composite-index
+bolster nisra lgd-boundaries --output lgd.geojson  # 11 NI district boundaries
 bolster health-ni disease-prevalence --level gp
 bolster psni stop-and-search
 bolster translink departures "Europa Buscentre"
@@ -266,6 +267,7 @@ Bolster also includes general-purpose helpers used internally:
 - **`memoize()`** — instance method cache with hit/miss tracking
 - **`get_recursively()`** / **`flatten_dict()`** — nested dict navigation
 - **`CachedDownloader`** — disk-cached HTTP download with TTL
+- **`lgd_code()`** / **`lgd_name()`** / **`get_lgd_boundaries()`** — NI local government district lookup (`bolster.utils.geography`) and GeoJSON boundaries
 - **`session`** — shared `requests.Session` with retry/jitter logic
 
 ```python

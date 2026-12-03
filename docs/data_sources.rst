@@ -1,5 +1,5 @@
 Data Sources
-============
+=====
 
 Bolster provides standardised access to a range of Northern Ireland and UK
 government data sources.  Each module follows the same conventions:
@@ -489,6 +489,25 @@ Business Register above, which counts registered businesses.
 .. code-block:: console
 
     $ bolster nisra annual-business-inquiry --level sic2 --measure gva
+
+Local Government District Boundaries
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Shared lookup of the 11 NI local government districts (code, canonical name, short
+name) and their boundaries as GeoJSON from the ONS Open Geography
+``Local_Authority_Districts_December_2024_Boundaries_UK_BUC`` service.
+
+.. code-block:: python
+
+    from bolster.utils.geography import get_lgd_boundaries, lgd_code, lgd_name
+
+    lgd_code("Newry, Mourne & Down")  # 'N09000010'
+    lgd_name("N09000003")  # 'Belfast'
+    geojson = get_lgd_boundaries()  # FeatureCollection, properties: code, name
+
+.. code-block:: console
+
+    $ bolster nisra lgd-boundaries --output lgd.geojson
 
 Planning Statistics
 ~~~~~~~~~~~~~~~~~~~
