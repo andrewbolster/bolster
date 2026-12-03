@@ -51,6 +51,7 @@ Example:
 
 import logging
 import re
+import warnings
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -75,6 +76,10 @@ _NON_DATA_SHEETS = {"cover_sheet", "contents", "notes"}
 # Period column headers look like "2024 Total" or "2025 Q1"
 _PERIOD_RE = re.compile(r"^(\d{4})\s+(Total|Q[1-4])$")
 
+# A period header that is not a valid period but still reads as a quarter of a
+# year, e.g. "2026 Q23" (a quarter digit with stray extra digits)
+_MALFORMED_QUARTER_RE = re.compile(r"^(\d{4})\s+Q(\d+)$")
+
 # Bulletin filenames encode their reporting quarter as a month range, with each
 # month a full name or an abbreviation ("july-to-september", "jul-to-sep")
 _MONTH = rf"(?<![a-z])({MONTH_TOKEN_PATTERN})(?![a-z])"
@@ -91,6 +96,12 @@ _downloader = CachedDownloader("nicts_quarterly", timeout=60)
 
 class NICTSDataError(Exception):
     """Base exception for NICTS quarterly figures errors."""
+
+    pass
+
+
+class NICTSHeaderError(NICTSDataError):
+    """Raised when a period column header is malformed and cannot be repaired unambiguously."""
 
     pass
 
@@ -155,7 +166,65 @@ def _parse_period(label: str) -> tuple[int, int | None] | None:
     return year, None if marker == "Total" else int(marker[1])
 
 
-def _parse_sheet(court: str, rows: list[list[str]]) -> pd.DataFrame:
+def _next_quarter(year: int, quarter: int) -> tuple[int, int]:
+    """Return the quarter that follows ``(year, quarter)``.
+
+    Example:
+        >>> _next_quarter(2026, 2)
+        (2026, 3)
+        >>> _next_quarter(2025, 4)
+        (2026, 1)
+    """
+    return (year, quarter + 1) if quarter < 4 else (year + 1, 1)
+
+
+def _repair_period_header(
+    court: str, col_idx: int, cell: str, previous: tuple[int, int | None] | None, strict: bool
+) -> tuple[str, tuple[int, int | None]]:
+    """Resolve a period header cell that does not match the period format.
+
+    A cell is repaired only when the period is determined by its position: the
+    preceding header cell is a quarter, the expected period is the quarter that
+    follows it, and the malformed text names the same year as ``Q`` followed by
+    digits that include the expected quarter digit (``"2026 Q23"`` after
+    ``"2026 Q2"`` becomes ``"2026 Q3"``). Every repair is reported through both
+    :mod:`logging` and :func:`warnings.warn`.
+
+    Args:
+        court: Normalised court key, used in messages.
+        col_idx: Zero-based column index of the header cell.
+        cell: Raw header cell text.
+        previous: Parsed period of the preceding header cell, if any.
+        strict: If True, never repair; raise instead.
+
+    Returns:
+        Tuple of (repaired label, parsed period).
+
+    Raises:
+        NICTSHeaderError: If ``strict`` is True or the repair is ambiguous.
+    """
+    where = f"sheet {court!r}, column {col_idx}, header cell {cell!r}"
+    if strict:
+        raise NICTSHeaderError(f"Malformed period header in {where} (strict mode does not repair headers)")
+
+    malformed = _MALFORMED_QUARTER_RE.match(cell.strip())
+    if previous is None or previous[1] is None or malformed is None:
+        raise NICTSHeaderError(f"Malformed period header in {where}: cannot determine the intended period")
+
+    year, quarter = _next_quarter(previous[0], previous[1])
+    if int(malformed.group(1)) != year or str(quarter) not in malformed.group(2):
+        raise NICTSHeaderError(
+            f"Malformed period header in {where}: not consistent with the expected period {year} Q{quarter}"
+        )
+
+    label = f"{year} Q{quarter}"
+    message = f"Repaired malformed period header in sheet {court!r}, column {col_idx}: {cell!r} -> {label!r}"
+    logger.warning(message)
+    warnings.warn(message, UserWarning, stacklevel=2)
+    return label, (year, quarter)
+
+
+def _parse_sheet(court: str, rows: list[list[str]], strict: bool = False) -> pd.DataFrame:
     """Reshape one court worksheet into tidy long format.
 
     Each sheet has two or three label columns followed by the shared period
@@ -165,10 +234,16 @@ def _parse_sheet(court: str, rows: list[list[str]]) -> pd.DataFrame:
     Args:
         court: Normalised court key.
         rows: Raw text rows from :func:`_sheet_rows`.
+        strict: If True, any malformed period header raises; otherwise an
+            unambiguous malformed header is repaired with a warning.
 
     Returns:
         DataFrame with columns court, category, subcategory, detail, period,
         year, quarter, value. Empty if no header row is found.
+
+    Raises:
+        NICTSHeaderError: If a non-blank header cell after the first period
+            column is not a valid period and cannot be repaired unambiguously.
     """
     header_idx = None
     for idx, row in enumerate(rows[:10]):
@@ -180,9 +255,19 @@ def _parse_sheet(court: str, rows: list[list[str]]) -> pd.DataFrame:
         return pd.DataFrame()
 
     header = rows[header_idx]
-    periods = [(col_idx, cell.strip(), _parse_period(cell)) for col_idx, cell in enumerate(header)]
-    periods = [(col_idx, label, parsed) for col_idx, label, parsed in periods if parsed]
-    n_labels = periods[0][0]
+    n_labels = next(col_idx for col_idx, cell in enumerate(header) if _parse_period(cell))
+    periods: list[tuple[int, str, tuple[int, int | None]]] = []
+    previous: tuple[int, int | None] | None = None
+    for col_idx in range(n_labels, len(header)):
+        cell = header[col_idx]
+        if not cell.strip():
+            continue
+        parsed = _parse_period(cell)
+        label = cell.strip()
+        if parsed is None:
+            label, parsed = _repair_period_header(court, col_idx, cell, previous, strict)
+        periods.append((col_idx, label, parsed))
+        previous = parsed
 
     records = []
     for row in rows[header_idx + 1 :]:
@@ -192,7 +277,6 @@ def _parse_sheet(court: str, rows: list[list[str]]) -> pd.DataFrame:
         labels += [""] * (3 - len(labels))
 
         for col_idx, label, parsed in periods:
-            assert parsed is not None  # periods was filtered to only parsed entries, above
             year, quarter = parsed
             records.append(
                 {
@@ -287,11 +371,15 @@ def find_latest_publication(base_url: str = PUBLICATION_URL) -> dict:
 download_file = bind_download_file(_downloader, NICTSDataNotFoundError, _CACHE_TTL_HOURS)
 
 
-def parse_data(file_path: Path) -> pd.DataFrame:
+def parse_data(file_path: Path, strict: bool = False) -> pd.DataFrame:
     """Parse every court worksheet from a bulletin into one tidy frame.
 
     Args:
         file_path: Path to the ODS bulletin file.
+        strict: If True, a malformed period header raises
+            :class:`NICTSHeaderError`. If False, a header whose period is
+            unambiguous from its position is repaired with a logged warning
+            and a :class:`UserWarning`; any other malformed header still raises.
 
     Returns:
         DataFrame with columns court, category, subcategory, detail, period,
@@ -299,6 +387,7 @@ def parse_data(file_path: Path) -> pd.DataFrame:
 
     Raises:
         NICTSDataError: If the workbook contains no parseable court data.
+        NICTSHeaderError: If a period header is malformed and not repaired.
     """
     doc = load_ods(str(Path(file_path)))
 
@@ -307,7 +396,7 @@ def parse_data(file_path: Path) -> pd.DataFrame:
         court = _normalise_sheet_name(table.getAttribute("name") or "")
         if not court or court in _NON_DATA_SHEETS:
             continue
-        frame = _parse_sheet(court, _sheet_rows(table))
+        frame = _parse_sheet(court, _sheet_rows(table), strict=strict)
         if not frame.empty:
             frames.append(frame)
 
@@ -317,13 +406,15 @@ def parse_data(file_path: Path) -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True)
 
 
-def get_latest_data(court: str = "all", force_refresh: bool = False) -> pd.DataFrame:
+def get_latest_data(court: str = "all", force_refresh: bool = False, strict: bool = False) -> pd.DataFrame:
     """Download and parse the latest quarterly bulletin.
 
     Args:
         court: Court key to return (see :func:`list_courts`), or ``"all"`` for
             every court in one frame.
         force_refresh: If True, bypass the cache and download fresh data.
+        strict: If True, raise on any malformed period header instead of
+            repairing unambiguous ones (see :func:`parse_data`).
 
     Returns:
         Tidy DataFrame with columns court, category, subcategory, detail,
@@ -338,7 +429,7 @@ def get_latest_data(court: str = "all", force_refresh: bool = False) -> pd.DataF
         True
     """
     latest = find_latest_publication()
-    df = parse_data(download_file(latest["url"], force_refresh=force_refresh))
+    df = parse_data(download_file(latest["url"], force_refresh=force_refresh), strict=strict)
 
     if court == "all":
         return df
@@ -350,11 +441,12 @@ def get_latest_data(court: str = "all", force_refresh: bool = False) -> pd.DataF
     return df[df["court"] == court].reset_index(drop=True)
 
 
-def list_courts(force_refresh: bool = False) -> list[str]:
+def list_courts(force_refresh: bool = False, strict: bool = False) -> list[str]:
     """List the court keys available in the latest bulletin.
 
     Args:
         force_refresh: If True, bypass the cache and download fresh data.
+        strict: If True, raise on any malformed period header instead of repairing.
 
     Returns:
         Sorted list of court keys.
@@ -363,14 +455,15 @@ def list_courts(force_refresh: bool = False) -> list[str]:
         >>> "crown_court" in list_courts()
         True
     """
-    return sorted(get_latest_data(force_refresh=force_refresh)["court"].unique())
+    return sorted(get_latest_data(force_refresh=force_refresh, strict=strict)["court"].unique())
 
 
-def get_crown_court(force_refresh: bool = False) -> pd.DataFrame:
+def get_crown_court(force_refresh: bool = False, strict: bool = False) -> pd.DataFrame:
     """Get Crown Court business (Table 6).
 
     Args:
         force_refresh: If True, bypass the cache and download fresh data.
+        strict: If True, raise on any malformed period header instead of repairing.
 
     Returns:
         Tidy DataFrame of Crown Court receipts, disposals, and waiting times at
@@ -381,14 +474,15 @@ def get_crown_court(force_refresh: bool = False) -> pd.DataFrame:
         >>> "Received" in set(df["subcategory"])
         True
     """
-    return get_latest_data("crown_court", force_refresh=force_refresh)
+    return get_latest_data("crown_court", force_refresh=force_refresh, strict=strict)
 
 
-def get_magistrates_courts(force_refresh: bool = False) -> pd.DataFrame:
+def get_magistrates_courts(force_refresh: bool = False, strict: bool = False) -> pd.DataFrame:
     """Get Magistrates' Courts business (Table 8).
 
     Args:
         force_refresh: If True, bypass the cache and download fresh data.
+        strict: If True, raise on any malformed period header instead of repairing.
 
     Returns:
         Tidy DataFrame of Magistrates' Court criminal and civil business.
@@ -398,14 +492,15 @@ def get_magistrates_courts(force_refresh: bool = False) -> pd.DataFrame:
         >>> set(df["court"]) == {"magistrates_courts"}
         True
     """
-    return get_latest_data("magistrates_courts", force_refresh=force_refresh)
+    return get_latest_data("magistrates_courts", force_refresh=force_refresh, strict=strict)
 
 
-def get_county_court(force_refresh: bool = False) -> pd.DataFrame:
+def get_county_court(force_refresh: bool = False, strict: bool = False) -> pd.DataFrame:
     """Get County Court business (Table 7).
 
     Args:
         force_refresh: If True, bypass the cache and download fresh data.
+        strict: If True, raise on any malformed period header instead of repairing.
 
     Returns:
         Tidy DataFrame of County Court civil, family, and appeal business.
@@ -415,10 +510,10 @@ def get_county_court(force_refresh: bool = False) -> pd.DataFrame:
         >>> set(df["court"]) == {"county_court"}
         True
     """
-    return get_latest_data("county_court", force_refresh=force_refresh)
+    return get_latest_data("county_court", force_refresh=force_refresh, strict=strict)
 
 
-def get_sitting_days(force_refresh: bool = False) -> pd.DataFrame:
+def get_sitting_days(force_refresh: bool = False, strict: bool = False) -> pd.DataFrame:
     """Get judicial sitting days and average sitting times (Table 10).
 
     Sitting *times* are reported as durations and are returned in fractional
@@ -426,6 +521,7 @@ def get_sitting_days(force_refresh: bool = False) -> pd.DataFrame:
 
     Args:
         force_refresh: If True, bypass the cache and download fresh data.
+        strict: If True, raise on any malformed period header instead of repairing.
 
     Returns:
         Tidy DataFrame of sitting days and times by judge level and court type.
@@ -435,7 +531,7 @@ def get_sitting_days(force_refresh: bool = False) -> pd.DataFrame:
         >>> "Total Sitting Days" in set(df["category"])
         True
     """
-    return get_latest_data("judge_court_sitting_days", force_refresh=force_refresh)
+    return get_latest_data("judge_court_sitting_days", force_refresh=force_refresh, strict=strict)
 
 
 def validate_data(df: pd.DataFrame, min_records: int = 1000) -> bool:
