@@ -139,6 +139,7 @@ People and society:
 [`wellbeing`](https://bolster.readthedocs.io/en/latest/data_sources.html#wellbeing),
 [`public_confidence`](https://bolster.readthedocs.io/en/latest/data_sources.html#public-confidence-in-official-statistics),
 [`racial_equality_indicators`](https://bolster.readthedocs.io/en/latest/data_sources.html#racial-equality-indicators),
+[`pxstat`](https://bolster.readthedocs.io/en/latest/data_sources.html#pxstat-matrix-discovery),
 [`respect_index`](https://bolster.readthedocs.io/en/latest/data_sources.html#respect-index),
 [`drug_related_deaths`](https://bolster.readthedocs.io/en/latest/data_sources.html#drug-related-deaths),
 [`armed_forces_veterans`](https://bolster.readthedocs.io/en/latest/data_sources.html#census-2021-uk-armed-forces-veterans)
@@ -242,6 +243,7 @@ Every data source has a matching CLI command:
 bolster nisra deaths                        # latest weekly deaths
 bolster nisra claimant-count --breakdown lgd
 bolster nisra composite-index
+bolster nisra lgd-boundaries --output lgd.geojson  # 11 NI district boundaries
 bolster health-ni disease-prevalence --level gp
 bolster psni stop-and-search
 bolster translink departures "Europa Buscentre"
@@ -264,6 +266,7 @@ Bolster also includes general-purpose helpers used internally:
 - **`memoize()`** — instance method cache with hit/miss tracking
 - **`get_recursively()`** / **`flatten_dict()`** — nested dict navigation
 - **`CachedDownloader`** — disk-cached HTTP download with TTL
+- **`lgd_code()`** / **`lgd_name()`** / **`get_lgd_boundaries()`** — NI local government district lookup (`bolster.utils.geography`) and GeoJSON boundaries
 - **`session`** — shared `requests.Session` with retry/jitter logic
 
 ```python
