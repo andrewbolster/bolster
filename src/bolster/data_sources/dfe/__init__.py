@@ -7,6 +7,8 @@ Education Statistics Agency) and share the same annual release programme.
 
 - apprenticeships_ni: ApprenticeshipsNI occupancy by district, Assembly Area and level, plus the combined
   ApprenticeshipsNI/HLA starts and STEM-by-sex series (NISRA PxStat).
+- further_education_activity: Regulated FE enrolments and achievements by district and Assembly Area
+  (NISRA PxStat).
 - further_education_outcomes: What FE college leavers went on to do -- employment, further learning,
   where they work, and work quality (NISRA datavis report).
 - higher_education_enrolments: NI-domiciled student enrolments at UK HEIs,
@@ -22,6 +24,7 @@ Corresponding CLI commands live under ``bolster dfe ...``.
 
 from bolster.data_sources.dfe import (
     apprenticeships_ni,
+    further_education_activity,
     further_education_outcomes,
     higher_education_enrolments,
     higher_education_qualifications,
@@ -30,6 +33,7 @@ from bolster.data_sources.dfe import (
 
 __all__ = [
     "apprenticeships_ni",
+    "further_education_activity",
     "further_education_outcomes",
     "higher_education_enrolments",
     "higher_education_qualifications",
