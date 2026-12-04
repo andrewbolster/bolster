@@ -217,6 +217,16 @@ plus the Click command tree), not from a hand-kept keyword list, so a new module
 
 A matcher is a triage aid: confirm a `covered` or `possible overlap` result against the module before dropping a candidate.
 
+### Timestamp typing (`utils/timestamps.py`)
+
+| Function | Purpose |
+|----------|---------|
+| `as_timestamp(value)` | A pure typing helper: a `cast` to `pd.Timestamp` with no runtime check, so a `NaT` passed in comes out unchanged. It narrows pandas-stubs' `Timestamp \| NaTType` for `ty` only |
+
+Use it around a `pd.Timestamp(...)` built from explicit integer components, or arithmetic on an already-valid
+timestamp (e.g. `as_timestamp(pd.Timestamp(year, month, 1) + pd.offsets.MonthEnd(0))`), where `NaT` cannot occur but
+the stubs cannot tell. Do not use it on parsed or untrusted input: it checks nothing, so a `NaT` would flow on silently.
+
 ### NI local government districts (`utils/geography.py`)
 
 | Function | Purpose |
