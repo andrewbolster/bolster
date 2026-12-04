@@ -4,10 +4,13 @@ NISRA has named the quarterly tables file with full month names
 (``July-September-25``) and with abbreviations (``Jul-Sep-26``); both must parse.
 """
 
+import re
+
 import pytest
 
 from bolster.data_sources.nisra import labour_market
 from bolster.data_sources.nisra._base import NISRADataNotFoundError
+from bolster.utils.text import MONTH_TOKEN_PATTERN, month_number
 
 PREFIX = "lmr-labour-force-survey-quarterly-tables-"
 
@@ -66,10 +69,27 @@ class TestQuarterFilename:
             labour_market._parse_lfs_quarter_filename("lmr-summary-march-26.xlsx")
 
 
-class TestMonthNumber:
+class TestSharedMonthParsing:
+    """The module parses months with ``bolster.utils.text`` rather than a local copy."""
+
     @pytest.mark.parametrize(
         ("token", "number"),
         [("January", 1), ("jan", 1), ("March", 3), ("Sept", 9), ("september", 9), ("Dec", 12), ("december", 12)],
     )
     def test_month_number(self, token, number):
-        assert labour_market._month_number(token) == number
+        assert month_number(token) == number
+
+    def test_no_local_month_helpers(self):
+        assert not hasattr(labour_market, "_month_number")
+        assert not hasattr(labour_market, "_MONTH_TOKEN")
+
+    @pytest.mark.parametrize(
+        ("spelling", "number"),
+        [("november", 11), ("nov", 11), ("sept", 9), ("september", 9), ("sep", 9)],
+    )
+    def test_monthly_lmr_filename_spellings(self, spelling, number):
+        """Full name, three-letter abbreviation and ``sept`` all match the monthly LMR filename pattern."""
+        pattern = rf"lmr-labour-force-survey-tables-({MONTH_TOKEN_PATTERN})-(\d{{4}})\.xlsx"
+        m = re.search(pattern, f"lmr-labour-force-survey-tables-{spelling}-2026.xlsx")
+        assert m is not None
+        assert month_number(m.group(1)) == number
