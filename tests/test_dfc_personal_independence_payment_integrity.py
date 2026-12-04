@@ -263,6 +263,26 @@ class TestParsing:
         assert pip.normalise_lgd("Newry, Mourne & Down") == "Newry, Mourne and Down"
         assert pip.normalise_lgd("BELFAST") == "Belfast"
 
+    @pytest.mark.parametrize(
+        ("raw", "expected"),
+        [
+            ("Armagh City, Banbridge & Craigavon", "Armagh City, Banbridge and Craigavon"),
+            ("Derry City & Strabane", "Derry City and Strabane"),
+            ("Mid & East Antrim", "Mid and East Antrim"),
+            ("Ards and North Down", "Ards and North Down"),
+        ],
+    )
+    def test_normalise_lgd_spellings(self, raw, expected):
+        assert pip.normalise_lgd(raw) == expected
+
+    def test_normalise_lgd_unknown_raises_pip_error(self):
+        with pytest.raises(pip.PIPDataError, match="Atlantis"):
+            pip.normalise_lgd("Atlantis")
+
+    def test_lgd_names_are_the_shared_districts(self):
+        assert len(pip.LGD_NAMES) == 11
+        assert list(pip.LGD_NAMES) == sorted(pip.LGD_NAMES)
+
     def test_as_at_missing_raises(self):
         with pytest.raises(pip.PIPDataError):
             pip.parse_as_at([["Table 9"], ["no date"]], "x")

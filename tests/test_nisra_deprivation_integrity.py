@@ -189,6 +189,20 @@ class TestSummariseByLgd:
         with pytest.raises(NISRAValidationError, match="Atlantis"):
             deprivation.summarise_by_lgd(df)
 
+    def test_alternative_spellings_are_reported_under_canonical_names(self) -> None:
+        df = self._frame()
+        df["lgd"] = df["lgd"].replace(
+            {"Derry City and Strabane": "Derry City & Strabane", "Mid and East Antrim": "mid & east antrim"}
+        )
+        out = deprivation.summarise_by_lgd(df)
+        assert set(out["lgd"]) == deprivation._EXPECTED_LGDS
+
+    def test_district_missing_after_normalisation_raises(self) -> None:
+        df = self._frame()
+        df.loc[df["lgd"] == "Mid Ulster", "lgd"] = "Belfast"
+        with pytest.raises(NISRAValidationError, match="Mid Ulster"):
+            deprivation.summarise_by_lgd(df)
+
     def test_missing_column_raises(self) -> None:
         with pytest.raises(NISRAValidationError, match="Missing required columns"):
             deprivation.summarise_by_lgd(self._frame().drop(columns=["lgd"]))

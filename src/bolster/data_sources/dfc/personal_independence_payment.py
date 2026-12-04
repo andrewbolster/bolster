@@ -57,6 +57,7 @@ from odf.table import Table, TableCell, TableRow
 from odf.text import P
 
 from bolster.utils.cache import CachedDownloader, bind_download_file
+from bolster.utils.geography import LGDS, UnknownLGDError, lgd_code, lgd_name
 from bolster.utils.text import MONTH_TOKEN_PATTERN, clean_column_name, month_number
 from bolster.utils.web import fetch_soup, make_absolute_url, scrape_file_links
 
@@ -80,19 +81,7 @@ _CACHE_TTL_HOURS = 24 * 90
 _downloader = CachedDownloader("dfc_personal_independence_payment", timeout=60)
 
 # The eleven local government districts, as NISRA names them
-LGD_NAMES: tuple[str, ...] = (
-    "Antrim and Newtownabbey",
-    "Ards and North Down",
-    "Armagh City, Banbridge and Craigavon",
-    "Belfast",
-    "Causeway Coast and Glens",
-    "Derry City and Strabane",
-    "Fermanagh and Omagh",
-    "Lisburn and Castlereagh",
-    "Mid and East Antrim",
-    "Mid Ulster",
-    "Newry, Mourne and Down",
-)
+LGD_NAMES: tuple[str, ...] = tuple(sorted(d.name for d in LGDS))
 
 # Published row for claims that could not be allocated to a district
 _UNALLOCATED_ROW = "not listed"
@@ -399,10 +388,10 @@ def normalise_lgd(name: str) -> str:
         >>> normalise_lgd("Newry, Mourne & Down")
         'Newry, Mourne and Down'
     """
-    key = re.sub(r"[^a-z]+", " ", name.lower().replace("&", " and ")).strip()
-    for canonical in LGD_NAMES:
-        if re.sub(r"[^a-z]+", " ", canonical.lower()) == key:
-            return canonical
+    try:
+        return lgd_name(lgd_code(name))
+    except UnknownLGDError:
+        pass
     raise PIPDataError(f"Unknown local government district {name!r}; expected one of {', '.join(LGD_NAMES)}")
 
 
@@ -444,13 +433,13 @@ def parse_lgd_table(rows: list[list[str]], release: str) -> pd.DataFrame:
         if label.lower() == "total":
             total = values["total_claims"]
             break
-        lgd_name = np.nan if label.lower() == _UNALLOCATED_ROW else normalise_lgd(label)
+        district_name = np.nan if label.lower() == _UNALLOCATED_ROW else normalise_lgd(label)
         records.append(
             {
                 "release": release,
                 "as_at": as_at,
                 "district": label,
-                "lgd_name": lgd_name,
+                "lgd_name": district_name,
                 "new_claims": values.get("new_claims", float("nan")),
                 "reassessment_claims": values.get("reassessment_claims", float("nan")),
                 "total_claims": values["total_claims"],
