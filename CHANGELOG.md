@@ -1,5 +1,9 @@
 # Changelog
 
+## \[0.12.6\] - 2026-12-04
+
+- feat(dfe): add Further Education sector activity statistics (#2404)
+
 ## \[0.12.5\] - 2026-12-04
 
 - feat(dfe): add ApprenticeshipsNI statistics (#2401)
