@@ -1,5 +1,9 @@
 # Changelog
 
+## \[0.12.2\] - 2026-12-03
+
+- fix(cli): derive nisra feed --check-coverage from the real module catalogue (#2359)
+
 ## \[0.12.1\] - 2026-12-03
 
 - fix: satisfy ty 0.0.107 on NaT-typed timestamps and make the Translink alias test deterministic (#2382)
