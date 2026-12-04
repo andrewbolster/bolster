@@ -54,10 +54,11 @@ Example:
 """
 
 import logging
-import re
 from typing import NamedTuple
 
 import pandas as pd
+
+from bolster.utils.text import collapse_whitespace as _clean_label
 
 from ._base import NISRADataNotFoundError, NISRAValidationError
 from .pxstat import read_dataset
@@ -184,11 +185,6 @@ INDICATORS: dict[str, Indicator] = {
         "RACEREI", "Racist incidents and crimes recorded by the police", group=("NI", "Northern Ireland")
     ),
 }
-
-
-def _clean_label(value: object) -> str:
-    """Collapse runs of whitespace in a source label."""
-    return re.sub(r"\s+", " ", str(value)).strip()
 
 
 def _dimension(df: pd.DataFrame, columns: tuple[str, str] | None, cube: str) -> tuple[pd.Series, pd.Series]:

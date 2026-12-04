@@ -64,6 +64,7 @@ from odf.opendocument import load as load_ods
 from odf.table import Table
 
 from bolster.utils.cache import CachedDownloader, bind_download_file
+from bolster.utils.text import financial_year_label as cohort_label
 from bolster.utils.web import (
     LinkNotFoundError,
     academic_year_slug,
@@ -142,18 +143,6 @@ class ReoffendingDataNotFoundError(ReoffendingDataError):
 
 class ReoffendingValidationError(ReoffendingDataError):
     """Raised when parsed data fails validation."""
-
-
-def cohort_label(start_year: int) -> str:
-    """Format a cohort's starting year as the financial-year label DoJ uses.
-
-    Example:
-        >>> cohort_label(2023)
-        '2023/24'
-        >>> cohort_label(1999)
-        '1999/00'
-    """
-    return f"{start_year}/{(start_year + 1) % 100:02d}"
 
 
 def _cohort_start(label: str) -> int:
