@@ -542,6 +542,17 @@ ranks for 890 Super Output Areas.
 
     $ bolster nisra deprivation
 
+``deprivation.summarise_by_lgd()`` returns one row per Local Government
+District: SOA count, number and share of SOAs in the most-deprived 10% and 20%,
+mean and median MDM rank and mean domain ranks. The health and employment
+domains are built partly from benefit and health data, so they are coupled with
+benefit uptake; treat deprivation as a correlate of need, not an independent
+explanation. NIMDM is the 2017 edition.
+
+.. code-block:: console
+
+    $ bolster nisra deprivation-lgd
+
 Housing Stock
 ~~~~~~~~~~~~~
 
