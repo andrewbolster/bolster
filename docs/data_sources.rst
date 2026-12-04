@@ -1679,6 +1679,32 @@ and ``get_table()`` reads any one of them by table id.
     $ bolster dfe apprenticeships --list-tables
     $ bolster dfe apprenticeships --table A8
 
+ApprenticeshipsNI
+~~~~~~~~~~~~~~~~~
+
+Department for the Economy ApprenticeshipsNI statistics from four NISRA PxStat
+matrices: occupancy by Local Government District (``APPSNILGD``) and by
+Assembly Area (``APPSNIAA``) and level for calendar years 2019-2024, plus
+ApprenticeshipsNI combined with Higher Level Apprenticeships as starts and
+occupancy by district (``ALLAPPLGD``) and by narrow STEM and sex
+(``ALLAPPSTEM``) for academic years 2017/18-2024/25. PxStat ends earlier than
+the department's Excel bulletin. A missing or empty matrix raises
+``DfEDataNotFoundError``; no other matrix or year is substituted.
+
+.. code-block:: python
+
+    from bolster.data_sources.dfe import apprenticeships_ni
+
+    by_lgd = apprenticeships_ni.get_occupancy_by_lgd()
+    by_area = apprenticeships_ni.get_occupancy_by_assembly_area()
+    combined = apprenticeships_ni.get_by_lgd_and_type()
+    stem = apprenticeships_ni.get_stem_by_sex()
+
+.. code-block:: console
+
+    $ bolster dfe apprenticeships-ni
+    $ bolster dfe apprenticeships-ni --dataset assembly-area
+
 Further Education Outcomes
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 

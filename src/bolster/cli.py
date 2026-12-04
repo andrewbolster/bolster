@@ -11798,6 +11798,81 @@ def education_suspensions_cmd(year, output_format, force_refresh, save, summary)
         raise click.Abort() from e
 
 
+@dfe.command(name="apprenticeships-ni")
+@click.option(
+    "--dataset",
+    type=click.Choice(["lgd", "assembly-area", "lgd-by-type", "stem"], case_sensitive=False),
+    default="lgd",
+    show_default=True,
+    help="lgd: occupancy by district and level. assembly-area: occupancy by Assembly Area and level. "
+    "lgd-by-type: ApprenticeshipsNI plus HLA starts and occupancy by district. stem: narrow-STEM by sex.",
+)
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--save", help="Save data to file (specify filename)")
+def dfe_apprenticeships_ni_cmd(dataset, output_format, save):
+    r"""ApprenticeshipsNI statistics from NISRA PxStat.
+
+    \b
+    Department for the Economy ApprenticeshipsNI occupancy by district,
+    Assembly Area and level, and the combined ApprenticeshipsNI/HLA starts
+    and STEM-by-sex series.
+
+    Examples:
+        Occupancy by district and level::
+
+            bolster dfe apprenticeships-ni
+
+        Narrow-STEM apprenticeships by sex::
+
+            bolster dfe apprenticeships-ni --dataset stem
+
+    Source:
+        https://www.economy-ni.gov.uk/articles/apprenticeshipsni-statistics
+    """
+    from bolster.data_sources.dfe import apprenticeships_ni as ani
+
+    console = Console()
+
+    getters = {
+        "lgd": ani.get_occupancy_by_lgd,
+        "assembly-area": ani.get_occupancy_by_assembly_area,
+        "lgd-by-type": ani.get_by_lgd_and_type,
+        "stem": ani.get_stem_by_sex,
+    }
+
+    try:
+        with console.status(f"[bold green]Fetching ApprenticeshipsNI ({dataset})..."):
+            data = getters[dataset]()
+
+        console.print("[green]ApprenticeshipsNI data retrieved successfully[/green]")
+        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
+
+        if save:
+            if output_format == "json" or save.endswith(".json"):
+                data.to_json(save, orient="records", date_format="iso", indent=2)
+            else:
+                data.to_csv(save, index=False)
+            console.print(f"[green]Saved to: {save}[/green]")
+            return
+
+        if output_format == "json":
+            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
+        else:
+            click.echo(data.to_csv(index=False), nl=False)
+
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
+        console.print("\n[yellow]Troubleshooting:[/yellow]")
+        console.print("   - Check your internet connection")
+        raise click.Abort() from e
+
+
 @dfe.command(name="further-education-outcomes")
 @click.option(
     "--dataset",
