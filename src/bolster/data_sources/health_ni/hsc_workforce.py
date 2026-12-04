@@ -93,14 +93,16 @@ _TURNOVER_TABLES = {
     "stability": r"^Workforce Stability",
 }
 
-# Turnover is a financial-year series and is not in every bulletin. Of the five
-# currently advertised, only March 2026 carries it; June 2026, December 2025,
-# September 2025 and June 2025 stop at table 6. Turnover therefore cannot be
-# read from "the latest bulletin" — that works one quarter in four.
+# Turnover is a financial-year series and is not in every bulletin. March 2026
+# carries it; June 2026, December 2025, September 2025 and June 2025 stop at
+# table 6. Turnover therefore cannot be read from "the latest bulletin" — that
+# works one quarter in four.
 #
 # Which quarter closes the year is the publisher's choice, not ours, so the
 # bulletin is found by looking for the tables rather than by assuming a month.
-_TURNOVER_LOOKBACK = 5
+# The search covers the newest bulletins, listed or delisted: two years of
+# quarters, so that one annual release is always inside the window.
+_TURNOVER_LOOKBACK = 8
 
 
 def list_publications() -> pd.DataFrame:
@@ -115,6 +117,38 @@ def list_publications() -> pd.DataFrame:
             no publications.
     """
     return list_dated_publications(SERIES_URL, _SLUG_PATTERN)
+
+
+def _recent_bulletins(count: int) -> pd.DataFrame:
+    """List the newest bulletins, reaching past the series page where needed.
+
+    The series page may link only the latest bulletins. Quarters it does not
+    link, within ``count`` quarters of the newest listed one, are asked
+    for at their deterministic addresses; those that answer are merged in.
+
+    Args:
+        count: Number of quarters, counted back from the newest listed bulletin.
+
+    Returns:
+        DataFrame with ``period``, ``title`` and ``url`` columns, most recent
+        first, one row per period, at most ``count`` rows.
+
+    Raises:
+        NISRADataNotFoundError: If the series page cannot be fetched or holds
+            no publications.
+    """
+    listed = list_publications()
+    newest = pd.Timestamp(listed.period.max())
+    months = int(newest.year) * 12 + int(newest.month) - 1
+    candidates = [
+        pd.Timestamp(year=(m // 12), month=(m % 12) + 1, day=1) for m in range(months, months - 3 * count, -1)
+    ]
+    quarters = [as_timestamp(c) for c in candidates if c.month in _ARCHIVE_QUARTERS]
+    missing = [q for q in quarters if q not in set(listed.period)]
+    probed = probe_dated_publications(_ARCHIVE_URL, missing)
+    merged = pd.concat([listed, probed], ignore_index=True)
+    merged = merged.drop_duplicates(subset="period", keep="first")
+    return merged.sort_values("period", ascending=False).head(count).reset_index(drop=True)
 
 
 def find_publication(period: str | pd.Timestamp | None = None) -> pd.Series:
@@ -243,7 +277,8 @@ def find_turnover_data(period: str | pd.Timestamp | None = None, force_refresh: 
     Turnover closes the financial year and appears in one bulletin a year, so
     the most recent bulletin usually does not have it. Naming a ``period``
     selects that bulletin regardless; leaving it unset walks back from the
-    latest until the tables are found.
+    latest, through bulletins the series page no longer links, until the
+    tables are found.
 
     Args:
         period: Census point, e.g. ``"March 2026"``. Defaults to the newest
@@ -260,7 +295,7 @@ def find_turnover_data(period: str | pd.Timestamp | None = None, force_refresh: 
     if period is not None:
         return get_latest_data(period=period, force_refresh=force_refresh)
 
-    publications = list_publications().head(_TURNOVER_LOOKBACK)
+    publications = _recent_bulletins(_TURNOVER_LOOKBACK)
     for census in publications.period:
         data = get_latest_data(period=census, force_refresh=force_refresh)
         if data.table_title.str.contains("|".join(_TURNOVER_TABLES.values()), case=False, regex=True, na=False).any():
@@ -268,7 +303,9 @@ def find_turnover_data(period: str | pd.Timestamp | None = None, force_refresh: 
             return data
 
     searched = ", ".join(publications.period.dt.strftime("%B %Y"))
-    raise NISRADataNotFoundError(f"No turnover tables in the last {len(publications)} bulletins: {searched}")
+    raise NISRADataNotFoundError(
+        f"No turnover tables in the last {len(publications)} bulletins (series page plus probed archive): {searched}"
+    )
 
 
 def _select_table(df: pd.DataFrame, pattern: str) -> pd.DataFrame:
