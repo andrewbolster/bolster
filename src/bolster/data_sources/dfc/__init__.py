@@ -3,6 +3,9 @@
 Modules wrapping statistical publications from the Department for Communities,
 published at https://www.communities-ni.gov.uk.
 
+- benefit_statistics_summary: Duration of claim (how long claimants have been on Carer's Allowance, DLA, Income
+  Support, Jobseeker's Allowance, Pension Credit and ESA) from the quarterly Benefit Statistics Summary, and
+  claimants by extract date for every benefit including PIP.
 - child_maintenance: Quarterly Child Maintenance Service statistics covering
   applications, arrangements, children covered, paying parent compliance and
   characteristics, maintenance due and paid, and enforcement collections.
@@ -28,6 +31,7 @@ Corresponding CLI commands live under ``bolster dfc ...``.
 """
 
 from bolster.data_sources.dfc import (
+    benefit_statistics_summary,
     child_maintenance,
     employment_vacancies,
     family_resources_survey,
@@ -38,6 +42,7 @@ from bolster.data_sources.dfc import (
 )
 
 __all__ = [
+    "benefit_statistics_summary",
     "child_maintenance",
     "employment_vacancies",
     "family_resources_survey",
