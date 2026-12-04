@@ -64,6 +64,7 @@ from bolster.data_sources.nisra._base import (
     find_publication_link,
 )
 from bolster.utils.excel import parse_sheet
+from bolster.utils.text import clean_label as _clean
 
 logger = logging.getLogger(__name__)
 
@@ -149,13 +150,6 @@ def _download(force_refresh: bool = False) -> Path:
     """Download the latest workbook, using the shared cache."""
     url = get_latest_publication_url(force_refresh=force_refresh)
     return download_file(url, cache_ttl_hours=CACHE_TTL_HOURS, force_refresh=force_refresh)
-
-
-def _clean(value: object) -> str:
-    """Collapse whitespace in a cell value; blank for missing values."""
-    if value is None or pd.isna(value):
-        return ""
-    return " ".join(str(value).split())
 
 
 def _find_sheet(workbook: pd.ExcelFile, pattern: re.Pattern[str], what: str) -> pd.DataFrame:

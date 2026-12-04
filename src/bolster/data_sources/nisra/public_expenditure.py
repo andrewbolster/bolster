@@ -53,6 +53,7 @@ import pandas as pd
 from bolster.data_sources.nisra.pxstat import read_dataset
 from bolster.utils.embedded_downloads import extract_embedded_files
 from bolster.utils.excel import find_marker_row, parse_sheet
+from bolster.utils.text import parse_financial_year
 from bolster.utils.web import session
 
 from ._base import NISRADataNotFoundError, NISRAValidationError
@@ -87,7 +88,6 @@ _AREA_LABEL_RE = re.compile(r"^(?P<area>.*?)\s*\((?P<department>[^()]+)\)\s*$")
 # Spelling differences between the two publications, corrected so an area keeps one name across years.
 _LABEL_FIXES = {"accomodation": "accommodation"}
 
-_YEAR_RE = re.compile(r"^(\d{4})[-/](\d{2})$")
 _PROVISIONAL_NOTE_RE = re.compile(r"(\d{4})[-/](\d{2})\s+data\s+is\s+based\s+on\s+provisional", re.IGNORECASE)
 _DETAIL_SHEET_TITLE = "more detailed data"
 _DASHBOARD_COLUMNS = {
@@ -133,13 +133,10 @@ def _normalise_year(value: object) -> tuple[str, int]:
     Raises:
         NISRAValidationError: If the value is not a two-year financial year label.
     """
-    match = _YEAR_RE.match(str(value).strip())
-    if match is None:
-        raise NISRAValidationError(f"Unrecognised financial year label: {value!r}")
-    start = int(match.group(1))
-    if (start + 1) % 100 != int(match.group(2)):
-        raise NISRAValidationError(f"Financial year label does not span consecutive years: {value!r}")
-    return f"{start}/{match.group(2)}", start
+    try:
+        return parse_financial_year(value)
+    except ValueError as e:
+        raise NISRAValidationError(str(e)) from e
 
 
 def _read_pxstat() -> pd.DataFrame:

@@ -63,6 +63,8 @@ import pandas as pd
 
 from bolster.utils.cache import load_workbook, stitch_publications
 from bolster.utils.excel import parse_sheet
+from bolster.utils.text import clean_label as _clean
+from bolster.utils.text import financial_year_label
 from bolster.utils.web import academic_year_slug, scrape_file_links, session
 
 from ._base import HEALTH_NI_BASE_URL, NISRADataNotFoundError, NISRAValidationError, download_file
@@ -134,25 +136,9 @@ def review_key(label: str) -> str | None:
     return None
 
 
-def financial_year_label(year: int) -> str:
-    """Label the financial year starting in ``year``.
-
-    Example:
-        >>> financial_year_label(2025)
-        '2025/26'
-    """
-    return f"{year}/{(year + 1) % 100:02d}"
-
-
 # ---------------------------------------------------------------------------
 # Release discovery
 # ---------------------------------------------------------------------------
-
-
-def _clean(value: object) -> str:
-    if value is None or (isinstance(value, float) and value != value):
-        return ""
-    return re.sub(r"\s+", " ", str(value).replace("\xa0", " ")).strip()
 
 
 def _publication_page_url(year: int) -> str:

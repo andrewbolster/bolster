@@ -76,7 +76,7 @@ from bolster.data_sources.nisra.pxstat import PxStatError, read_dataset
 from bolster.utils.cache import CachedDownloader, bind_download_file
 from bolster.utils.embedded_downloads import coerce_numeric
 from bolster.utils.excel import find_marker_row, parse_sheet
-from bolster.utils.text import MONTH_TOKEN_PATTERN, month_number
+from bolster.utils.text import MONTH_TOKEN_PATTERN, financial_year_label, month_number
 from bolster.utils.web import fetch_soup, make_absolute_url, scrape_file_links
 
 logger = logging.getLogger(__name__)
@@ -199,11 +199,7 @@ def parse_quarter_label(label: str) -> tuple[str, int, pd.Timestamp]:
     quarter, start, end = int(match.group(1)), int(match.group(2)), int(match.group(3))
     if (start + 1) % 100 != end:
         raise VacanciesDataError(f"Quarter label {label!r} does not span consecutive years")
-    return _financial_year_label(2000 + start), quarter, _quarter_start(2000 + start, quarter)
-
-
-def _financial_year_label(start_year: int) -> str:
-    return f"{start_year}/{(start_year + 1) % 100:02d}"
+    return financial_year_label(2000 + start), quarter, _quarter_start(2000 + start, quarter)
 
 
 def _quarter_start(start_year: int, quarter: int) -> pd.Timestamp:

@@ -31,7 +31,7 @@ src/bolster/
 │   ├── htmlwidgets.py  # extract_widgets, plotly_frame: Plotly data from R htmlwidgets pages
 │   ├── rss.py          # get_nisra_statistics_feed()
 │   ├── snapshots.py    # append_snapshot, read_snapshots: local sqlite store for polled live data
-│   ├── text.py         # clean_column_name, month_number, MONTH_TOKEN_PATTERN
+│   ├── text.py         # clean_column_name, month_number, MONTH_TOKEN_PATTERN, financial_year_label, parse_financial_year, clean_label
 │   └── web.py          # HTTP session with retry logic; publication-link discovery
 └── cli.py              # Click-based CLI
 ```
@@ -249,13 +249,15 @@ explicit opt-in"). Use these rather than catching the discovery error and return
 
 ### Spreadsheet helpers (`utils/text.py`, `utils/excel.py`, `utils/cache.py`)
 
-Excel-scraping modules repeatedly need the same three small things. Use these
+Excel-scraping modules repeatedly need the same small things. Use these
 rather than defining a local copy:
 
 | Function | Purpose |
 |----------|---------|
 | `clean_column_name(name)` (`utils.text`) | Header → snake_case (`"Total (No.)"` → `"total_no"`). Do source-specific pre-cleaning (footnote markers, `(%)` suffixes) first, then delegate the tail to this |
 | `MONTH_TOKEN_PATTERN`, `month_number(token)` (`utils.text`) | Parse the month in a publication slug or filename. The pattern is a regex fragment (no capture group) for a full name, three-letter abbreviation or `sept`; compile it with `re.IGNORECASE` and put `(?<![a-z])`/`(?![a-z])` around it where the month is not delimited by `-`. `month_number` returns 1-12 or raises `ValueError`. Never hard-code a full-month-name list: publishers switch spelling without notice |
+| `financial_year_label(start_year)`, `parse_financial_year(label)` (`utils.text`) | `2024` → `"2024/25"`; `"2024-25"`/`"2024/25"` → `("2024/25", 2024)`, raising `ValueError` unless the years are consecutive. Wrap in your module's own error class by catching `ValueError` |
+| `collapse_whitespace(value)`, `clean_label(value)` (`utils.text`) | Collapse runs of whitespace (including non-breaking spaces) in a label; `clean_label` also returns `""` for `None`/`NaN`/`NA`. Footnote-marker stripping stays module-specific because publishers' markers differ |
 | `find_marker_row(sheet, predicate, max_rows=10)` (`utils.excel`) | Index of the first row in the first `max_rows` whose column 0 satisfies `predicate`, else `None`. Callers raise their own module error on `None` |
 | `load_workbook(url, download_file, **kwargs)` (`utils.cache`) | Download via the module's `download_file` and open as `pd.ExcelFile`; kwargs (`force_refresh`, `cache_ttl_hours`) pass through |
 
