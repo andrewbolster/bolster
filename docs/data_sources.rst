@@ -1705,6 +1705,30 @@ the department's Excel bulletin. A missing or empty matrix raises
     $ bolster dfe apprenticeships-ni
     $ bolster dfe apprenticeships-ni --dataset assembly-area
 
+Further Education Sector Activity
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Department for the Economy regulated Further Education enrolments
+(``FEENROLLGD``, ``FEENROLAA``) and achievements (``FEACHMLGD``,
+``FEACHMAA``) by Local Government District and Assembly Area of residence, as
+four NISRA PxStat matrices for academic years 2017/18-2024/25. PxStat ends
+earlier than the department's Excel bulletin, whose college-level tables are
+not read. A missing or empty matrix raises ``DfEDataNotFoundError``; no other
+matrix or year is substituted.
+
+.. code-block:: python
+
+    from bolster.data_sources.dfe import further_education_activity
+
+    enrolments = further_education_activity.get_enrolments_by_lgd()
+    by_area = further_education_activity.get_enrolments_by_assembly_area()
+    activity = further_education_activity.get_activity_by_lgd()
+
+.. code-block:: console
+
+    $ bolster dfe further-education-activity
+    $ bolster dfe further-education-activity --dataset enrolments-assembly-area
+
 Further Education Outcomes
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 

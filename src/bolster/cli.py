@@ -11873,6 +11873,91 @@ def dfe_apprenticeships_ni_cmd(dataset, output_format, save):
         raise click.Abort() from e
 
 
+@dfe.command(name="further-education-activity")
+@click.option(
+    "--dataset",
+    type=click.Choice(
+        [
+            "enrolments-lgd",
+            "enrolments-assembly-area",
+            "achievements-lgd",
+            "achievements-assembly-area",
+            "activity-lgd",
+            "activity-assembly-area",
+        ],
+        case_sensitive=False,
+    ),
+    default="activity-lgd",
+    show_default=True,
+    help="Regulated FE enrolments, achievements, or both joined, by district (lgd) or Assembly Area.",
+)
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--save", help="Save data to file (specify filename)")
+def dfe_further_education_activity_cmd(dataset, output_format, save):
+    r"""Further Education sector activity by district and Assembly Area from NISRA PxStat.
+
+    \b
+    Department for the Economy regulated FE college enrolments and
+    achievements by Local Government District and Assembly Area of residence.
+
+    Examples:
+        Enrolments and achievements by district::
+
+            bolster dfe further-education-activity
+
+        Enrolments by Assembly Area::
+
+            bolster dfe further-education-activity --dataset enrolments-assembly-area
+
+    Source:
+        https://www.economy-ni.gov.uk/articles/further-education-sector-activity-northern-ireland
+    """
+    from bolster.data_sources.dfe import further_education_activity as fea
+
+    console = Console()
+
+    getters = {
+        "enrolments-lgd": fea.get_enrolments_by_lgd,
+        "enrolments-assembly-area": fea.get_enrolments_by_assembly_area,
+        "achievements-lgd": fea.get_achievements_by_lgd,
+        "achievements-assembly-area": fea.get_achievements_by_assembly_area,
+        "activity-lgd": fea.get_activity_by_lgd,
+        "activity-assembly-area": fea.get_activity_by_assembly_area,
+    }
+
+    try:
+        with console.status(f"[bold green]Fetching FE sector activity ({dataset})..."):
+            data = getters[dataset]()
+
+        console.print("[green]FE sector activity data retrieved successfully[/green]")
+        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
+
+        if save:
+            if output_format == "json" or save.endswith(".json"):
+                data.to_json(save, orient="records", date_format="iso", indent=2)
+            else:
+                data.to_csv(save, index=False)
+            console.print(f"[green]Saved to: {save}[/green]")
+            return
+
+        if output_format == "json":
+            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
+        else:
+            click.echo(data.to_csv(index=False), nl=False)
+
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
+        console.print("\n[yellow]Troubleshooting:[/yellow]")
+        console.print("   - Check your internet connection")
+        raise click.Abort() from e
+
+
 @dfe.command(name="further-education-outcomes")
 @click.option(
     "--dataset",
