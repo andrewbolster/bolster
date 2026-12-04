@@ -1,5 +1,14 @@
 # Changelog
 
+## \[0.12.4\] - 2026-12-04
+
+- fix(companies_house): always fetch the bulk download page fresh (#2397)
+- refactor(nisra): use shared month parsing in labour_market; document as_timestamp (#2395)
+- fix(health_ni): find older HSC workforce bulletins when the series page lists only the latest (#2396)
+- feat(dfc): add benefit duration-of-claim statistics (#2377)
+- feat(nisra): add deprivation summaries by local government district (#2374)
+- feat(dfc): add Personal Independence Payment statistics (#2376)
+
 ## \[0.12.3\] - 2026-12-04
 
 - fix(health_ni): find older HSC workforce bulletins when the series page lists only the latest (#2396)
