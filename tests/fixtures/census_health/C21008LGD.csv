@@ -1,0 +1,7 @@
+"STATISTIC","Statistic Label","TLIST(A1)","Census Year","LGD2014","Local Government District","DISABILITY","Long-term health problem or disability","UNIT","VALUE"
+"UR_POP","All usual residents","2021","2021","N09000003","Belfast","1","Day-to-day activities limited a lot","Number","150"
+"UR_POP","All usual residents","2021","2021","N09000003","Belfast","2","Day-to-day activities limited a little","Number","100"
+"UR_POP","All usual residents","2021","2021","N09000003","Belfast","3","Day-to-day activities not limited","Number","750"
+"UR_POP","All usual residents","2021","2021","N09000007","Lisburn and Castlereagh","1","Day-to-day activities limited a lot","Number","90"
+"UR_POP","All usual residents","2021","2021","N09000007","Lisburn and Castlereagh","2","Day-to-day activities limited a little","Number","100"
+"UR_POP","All usual residents","2021","2021","N09000007","Lisburn and Castlereagh","3","Day-to-day activities not limited","Number","810"

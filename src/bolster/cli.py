@@ -60,6 +60,7 @@ from .data_sources.nisra import ashe as nisra_ashe
 from .data_sources.nisra import baby_names as nisra_baby_names
 from .data_sources.nisra import births as nisra_births
 from .data_sources.nisra import business_register as nisra_business_register
+from .data_sources.nisra import census_health as nisra_census_health
 from .data_sources.nisra import composite_index as nisra_composite
 from .data_sources.nisra import construction_output as nisra_construction
 from .data_sources.nisra import deaths as nisra_deaths
@@ -10405,6 +10406,81 @@ def nisra_armed_forces_veterans_cmd(table, list_tables, geography, output_format
         console.print("   - Check your internet connection")
         console.print("   - Try again with --force-refresh to bypass cache")
         raise click.Abort() from e
+
+
+@nisra.command(name="census-health")
+@click.option(
+    "--level",
+    type=click.Choice(["ni", "hsct", "lgd", "dea"], case_sensitive=False),
+    default="lgd",
+    show_default=True,
+    help="Geography level (dea is not available with --by-age-sex).",
+)
+@click.option("--by-age-sex", is_flag=True, help="Use the age (8 bands) by sex table instead of the headline table.")
+@click.option(
+    "--measure",
+    type=click.Choice(["disability", "general-health"], case_sensitive=False),
+    default="disability",
+    show_default=True,
+    help="Long-term health problem or disability, or general health.",
+)
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--save", help="Save data to file (specify filename)")
+def nisra_census_health_cmd(level, by_age_sex, measure, output_format, save):
+    r"""Census 2021 health and disability counts (census day 21 March 2021).
+
+    \b
+    Self-reported long-term health problem or disability (3 categories) or
+    general health (5 categories), in tidy long format keyed on area codes.
+
+    Examples:
+        Disability by district::
+
+            bolster nisra census-health --level lgd
+
+        Disability by district, age band and sex::
+
+            bolster nisra census-health --level lgd --by-age-sex
+
+        General health by district electoral area::
+
+            bolster nisra census-health --level dea --measure general-health
+
+    Source:
+        https://data.nisra.gov.uk/
+    """
+    console = Console()
+    try:
+        fetch = (
+            nisra_census_health.get_disability if measure == "disability" else nisra_census_health.get_general_health
+        )
+        with console.status("[bold green]Downloading Census 2021 health data..."):
+            data = fetch(level=level, by_age_sex=by_age_sex)
+
+        console.print(f"[cyan]Measure: {measure} | Level: {level} | Rows: {len(data)}[/cyan]")
+
+        if save:
+            if output_format == "json" or save.endswith(".json"):
+                data.to_json(save, orient="records", indent=2)
+            else:
+                data.to_csv(save, index=False)
+            console.print(f"[green]Saved to: {save}[/green]")
+            return
+
+        if output_format == "json":
+            click.echo(data.to_json(orient="records", indent=2))
+        else:
+            click.echo(data.to_csv(index=False), nl=False)
+
+    except Exception as e:
+        console.print(f"[red]Error: {e}[/red]")
+        raise click.ClickException(str(e)) from e
 
 
 @nisra.command(name="pxstat-search")
