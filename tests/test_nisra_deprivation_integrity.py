@@ -134,3 +134,71 @@ class TestValidation:
     def test_validate_valid_data_passes(self) -> None:
         df = self._valid_df()
         assert deprivation.validate_data(df) is True
+
+
+class TestSummariseByLgd:
+    """Offline unit tests for summarise_by_lgd using a synthetic 890-SOA frame."""
+
+    def _frame(self) -> pd.DataFrame:
+        n = 890
+        ranks = list(range(1, n + 1))
+        # Belfast holds ranks 1-100 (most deprived); the rest are spread over the other 10 districts.
+        others = sorted(deprivation._EXPECTED_LGDS - {"Belfast"})
+        lgd = ["Belfast"] * 100 + [others[i % 10] for i in range(n - 100)]
+        data = {"soa_code": [f"S{i:04d}" for i in ranks], "lgd": lgd}
+        data.update(dict.fromkeys(deprivation._RANK_COLUMNS, ranks))
+        return pd.DataFrame(data)
+
+    def test_one_row_per_district(self) -> None:
+        out = deprivation.summarise_by_lgd(self._frame())
+        assert len(out) == 11
+        assert out["soa_count"].sum() == 890
+
+    def test_cutoffs_and_rank_direction(self) -> None:
+        out = deprivation.summarise_by_lgd(self._frame()).set_index("lgd")
+        # Belfast has ranks 1-100: 89 within the top 10% (<=89), all 100 within the top 20% (<=178).
+        assert out.loc["Belfast", "n_most_deprived_10pct"] == 89
+        assert out.loc["Belfast", "n_most_deprived_20pct"] == 100
+        assert out.loc["Belfast", "share_most_deprived_10pct"] == pytest.approx(0.89)
+        assert out.loc["Belfast", "share_most_deprived_20pct"] == pytest.approx(1.0)
+        assert out["n_most_deprived_10pct"].sum() == 89
+        assert out["n_most_deprived_20pct"].sum() == 178
+        # Rank 1 is most deprived, so Belfast has the lowest mean rank.
+        assert out["mean_mdm_rank"].idxmin() == "Belfast"
+        assert out.loc["Belfast", "mean_mdm_rank"] == pytest.approx(50.5)
+        assert out.loc["Belfast", "median_mdm_rank"] == pytest.approx(50.5)
+
+    def test_domain_mean_columns(self) -> None:
+        out = deprivation.summarise_by_lgd(self._frame())
+        for col in deprivation._RANK_COLUMNS[1:]:
+            assert f"mean_{col}" in out.columns
+
+    def test_wrong_soa_count_raises(self) -> None:
+        with pytest.raises(NISRAValidationError, match="Expected 890 unique SOAs"):
+            deprivation.summarise_by_lgd(self._frame().iloc[:800])
+
+    def test_missing_district_raises(self) -> None:
+        df = self._frame()
+        df.loc[0, "lgd"] = None
+        with pytest.raises(NISRAValidationError, match="no district name"):
+            deprivation.summarise_by_lgd(df)
+
+    def test_unexpected_district_raises(self) -> None:
+        df = self._frame()
+        df.loc[df["lgd"] == "Belfast", "lgd"] = "Atlantis"
+        with pytest.raises(NISRAValidationError, match="Atlantis"):
+            deprivation.summarise_by_lgd(df)
+
+    def test_missing_column_raises(self) -> None:
+        with pytest.raises(NISRAValidationError, match="Missing required columns"):
+            deprivation.summarise_by_lgd(self._frame().drop(columns=["lgd"]))
+
+
+class TestSummariseByLgdLive:
+    """Light live smoke test against the real NIMDM file."""
+
+    def test_live_summary(self) -> None:
+        out = deprivation.summarise_by_lgd()
+        assert len(out) == 11
+        assert out["soa_count"].sum() == 890
+        assert out["n_most_deprived_20pct"].sum() == 178
