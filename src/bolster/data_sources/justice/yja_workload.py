@@ -61,6 +61,7 @@ from odf.opendocument import load as load_ods
 from odf.table import Table
 
 from bolster.utils.cache import CachedDownloader, bind_download_file
+from bolster.utils.text import financial_year_label
 from bolster.utils.web import fetch_soup, scrape_file_links
 
 from ._base import _label_column_count, _parse_value, _sheet_rows, _strip_note_refs
@@ -114,18 +115,6 @@ def _clean_label(text: str) -> str:
         'Rate per 1000, 2008/09'
     """
     return _strip_note_refs(_MULTI_NOTE_RE.sub("", text)).rstrip(", ").strip()
-
-
-def financial_year_label(year_start: int) -> str:
-    """Format a financial year start as the label DoJ uses.
-
-    Example:
-        >>> financial_year_label(2025)
-        '2025/26'
-        >>> financial_year_label(1999)
-        '1999/00'
-    """
-    return f"{year_start}/{(year_start + 1) % 100:02d}"
 
 
 def _year_start(label: str) -> int | None:
