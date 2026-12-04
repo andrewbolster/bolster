@@ -40,6 +40,8 @@ import logging
 
 import pandas as pd
 
+from bolster.utils.geography import LGDS, UnknownLGDError, lgd_code, lgd_name
+
 from ._base import NISRADataError, NISRAValidationError, download_file
 
 logger = logging.getLogger(__name__)
@@ -65,21 +67,7 @@ _COLUMN_MAP = {
 
 _EXPECTED_SOA_COUNT = 890
 
-_EXPECTED_LGDS = frozenset(
-    {
-        "Antrim and Newtownabbey",
-        "Ards and North Down",
-        "Armagh City, Banbridge and Craigavon",
-        "Belfast",
-        "Causeway Coast and Glens",
-        "Derry City and Strabane",
-        "Fermanagh and Omagh",
-        "Lisburn and Castlereagh",
-        "Mid and East Antrim",
-        "Mid Ulster",
-        "Newry, Mourne and Down",
-    }
-)
+_EXPECTED_LGDS = frozenset(d.name for d in LGDS)
 
 _RANK_COLUMNS = [
     "mdm_rank",
@@ -237,10 +225,17 @@ def summarise_by_lgd(df: pd.DataFrame | None = None) -> pd.DataFrame:
 
     if df["lgd"].isna().any():
         raise NISRAValidationError(f"{int(df['lgd'].isna().sum())} SOAs have no district name")
-    found = set(df["lgd"])
-    if found != _EXPECTED_LGDS:
+    canonical: dict[str, str] = {}
+    for name in set(df["lgd"]):
+        try:
+            canonical[name] = lgd_name(lgd_code(name))
+        except UnknownLGDError:
+            continue
+    found = set(canonical.values())
+    unexpected = sorted(set(df["lgd"]) - canonical.keys())
+    if unexpected or found != _EXPECTED_LGDS:
         raise NISRAValidationError(
-            f"District names differ from the 11 expected: unexpected={sorted(found - _EXPECTED_LGDS)}, "
+            f"District names differ from the 11 expected: unexpected={unexpected}, "
             f"missing={sorted(_EXPECTED_LGDS - found)}"
         )
     if df["mdm_rank"].isna().any():
@@ -249,6 +244,7 @@ def summarise_by_lgd(df: pd.DataFrame | None = None) -> pd.DataFrame:
     cut_10 = n_soa // 10
     cut_20 = n_soa // 5
     work = df[["lgd", *_RANK_COLUMNS]].astype(dict.fromkeys(_RANK_COLUMNS, float))
+    work["lgd"] = work["lgd"].map(canonical)
     work["_top10"] = work["mdm_rank"] <= cut_10
     work["_top20"] = work["mdm_rank"] <= cut_20
     grouped = work.groupby("lgd")

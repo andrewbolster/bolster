@@ -14,6 +14,7 @@ import pytest
 from bolster.data_sources.nisra import housing_bulletin as hb
 from bolster.data_sources.nisra._base import NISRADataNotFoundError, NISRAValidationError
 from bolster.utils.fallback import FallbackWarning
+from bolster.utils.geography import LGDS
 
 _QUARTERS = {"Apr-Jun", "Jul-Sep", "Oct-Dec", "Jan-Mar"}
 
@@ -82,10 +83,16 @@ class TestParsingHelpers:
             ("Northern Ireland", "Northern Ireland"),
             ("Belfast2", "Belfast"),
             ("Mid & East Antrim 1", "Mid and East Antrim"),
+            ("Armagh City, Banbridge & Craigavon", "Armagh City, Banbridge and Craigavon"),
+            ("Newry, Mourne & Down", "Newry, Mourne and Down"),
         ],
     )
     def test_normalise_lgd(self, raw, expected):
         assert hb.normalise_lgd(raw) == expected
+
+    def test_normalise_lgd_leaves_non_districts_outside_known_set(self):
+        assert hb.normalise_lgd("Source: DfC") not in hb._KNOWN_LGDS
+        assert {d.name for d in LGDS} | {"Northern Ireland"} == hb._KNOWN_LGDS
 
     @pytest.mark.parametrize(
         ("raw", "expected"),

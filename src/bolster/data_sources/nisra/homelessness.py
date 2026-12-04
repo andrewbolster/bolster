@@ -61,21 +61,6 @@ _FALLBACK_URL = (
 _SHEET_PRESENTATIONS_LGD = "1_3"
 _SHEET_ACCEPTANCES_LGD = "2_3"
 
-_KNOWN_LGDS = {
-    "Antrim and Newtownabbey",
-    "Ards and North Down",
-    "Armagh City, Banbridge and Craigavon",
-    "Belfast",
-    "Causeway Coast and Glens",
-    "Derry City and Strabane",
-    "Fermanagh and Omagh",
-    "Lisburn and Castlereagh",
-    "Mid and East Antrim",
-    "Mid Ulster",
-    "Newry, Mourne and Down",
-    "Northern Ireland",
-}
-
 
 def _scrape_publication_url() -> str:
     """Find the most recent tables workbook on the DfC homelessness hub page."""

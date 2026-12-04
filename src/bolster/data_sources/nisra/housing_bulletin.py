@@ -50,6 +50,7 @@ import pandas as pd
 
 from bolster.utils.excel import parse_sheet
 from bolster.utils.fallback import PinnedRelease, ResolvedUrl, mark_fallback, resolve_url
+from bolster.utils.geography import LGDS, UnknownLGDError, lgd_code, lgd_name
 from bolster.utils.web import find_publication_link
 
 from ._base import NISRADataNotFoundError, NISRAValidationError, download_file
@@ -78,20 +79,7 @@ _SHEET_SALES_TREND = "T3_1"
 _SHEET_SALES_LGD = "T3_2"
 _SHEET_AFFORDABLE_WARMTH = "T4_1"
 
-_KNOWN_LGDS = {
-    "Antrim and Newtownabbey",
-    "Ards and North Down",
-    "Armagh City, Banbridge and Craigavon",
-    "Belfast",
-    "Causeway Coast and Glens",
-    "Derry City and Strabane",
-    "Fermanagh and Omagh",
-    "Lisburn and Castlereagh",
-    "Mid and East Antrim",
-    "Mid Ulster",
-    "Newry, Mourne and Down",
-    "Northern Ireland",
-}
+_KNOWN_LGDS = frozenset({d.name for d in LGDS} | {"Northern Ireland"})
 
 _FINANCIAL_YEAR_RE = re.compile(r"(\d{4})\s*[/-]\s*(\d{2})")
 _QUARTER_ALIASES = {
@@ -381,10 +369,13 @@ def normalise_lgd(name: object) -> str:
     """
     text = re.sub(r"\s+", " ", str(name)).strip()
     text = re.sub(r"\d+$", "", text).strip()
-    text = text.replace(" & ", " and ")
     if text.lower().startswith("total"):
         return "Northern Ireland"
-    return text
+    try:
+        return lgd_name(lgd_code(text))
+    except UnknownLGDError:
+        # Not a district (e.g. a footnote row): callers drop anything outside _KNOWN_LGDS.
+        return text.replace(" & ", " and ")
 
 
 def get_social_housing_starts(force_refresh: bool = False, allow_fallback: bool = False) -> pd.DataFrame:
