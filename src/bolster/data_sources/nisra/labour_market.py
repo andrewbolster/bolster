@@ -83,6 +83,7 @@ from bolster.data_sources.nisra._base import (
     safe_float,
     safe_int,
 )
+from bolster.utils.text import MONTH_TOKEN_PATTERN, month_number
 from bolster.utils.web import fetch_soup, make_absolute_url, scrape_file_links
 
 logger = logging.getLogger(__name__)
@@ -471,22 +472,10 @@ def parse_economic_inactivity(file_path: str | Path) -> pd.DataFrame:
 
 _MONTH_ABBREVS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
-# A month as it appears in NISRA filenames: the full name or the three-letter
-# abbreviation (``Sept`` is also accepted), in any letter case.
-_MONTH_TOKEN = (
-    r"jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?"
-    r"|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?"
-)
-
 _LFS_QUARTER_FILENAME = re.compile(
-    rf"(?<![a-z])({_MONTH_TOKEN})-({_MONTH_TOKEN})-(\d{{2}})(?!\d)",
+    rf"(?<![a-z])({MONTH_TOKEN_PATTERN})-({MONTH_TOKEN_PATTERN})-(\d{{2}})(?!\d)",
     re.IGNORECASE,
 )
-
-
-def _month_number(token: str) -> int:
-    """Return the month number (1-12) for a full month name or abbreviation such as ``Jul``."""
-    return [m.lower() for m in _MONTH_ABBREVS].index(token[:3].lower()) + 1
 
 
 def _parse_lfs_quarter_filename(filename: str) -> tuple[str, str]:
@@ -516,7 +505,7 @@ def _parse_lfs_quarter_filename(filename: str) -> tuple[str, str]:
         raise NISRADataNotFoundError(f"Could not extract quarter and year from filename: {filename}")
 
     first, second, year_suffix = match.groups()
-    quarter = f"{_MONTH_ABBREVS[_month_number(first) - 1]}-{_MONTH_ABBREVS[_month_number(second) - 1]}"
+    quarter = f"{_MONTH_ABBREVS[month_number(first) - 1]}-{_MONTH_ABBREVS[month_number(second) - 1]}"
     return f"20{year_suffix}", quarter
 
 
@@ -649,7 +638,7 @@ def get_latest_monthly_lmr_url(force_refresh: bool = False) -> tuple[str, int, i
             # Extract year and month from filename, e.g. lmr-labour-force-survey-tables-july-2026.xlsx
             filename = excel_url.split("/")[-1]
             m = re.search(
-                rf"lmr-labour-force-survey-tables-({_MONTH_TOKEN})-(\d{{4}})\.xlsx",
+                rf"lmr-labour-force-survey-tables-({MONTH_TOKEN_PATTERN})-(\d{{4}})\.xlsx",
                 filename.lower(),
             )
             if not m:  # pragma: no cover
@@ -658,9 +647,9 @@ def get_latest_monthly_lmr_url(force_refresh: bool = False) -> tuple[str, int, i
 
             month_name = m.group(1)
             year = int(m.group(2))
-            month_number = _month_number(month_name)
+            month = month_number(month_name)
             logger.info(f"Found monthly LMR Excel: {month_name} {year} at {excel_url}")
-            return (excel_url, year, month_number)
+            return (excel_url, year, month)
 
         raise NISRADataNotFoundError(
             "No downloadable Excel file found in any monthly LMR publication"
