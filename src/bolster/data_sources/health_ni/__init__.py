@@ -14,6 +14,7 @@ Modules:
     - health_visiting_reviews: Pre-school health visitor reviews (early/on time/late/no contact) by HSC Trust
     - hsc_recruitment: Active recruitment (vacancy) statistics for the HSC workforce
     - hsc_workforce: Quarterly HSC workforce size, composition and turnover
+    - smoking_cessation: Stop smoking service quit dates and 4/52 week outcomes (PxStat)
     - ophthalmic_services: BSO/FPS General Ophthalmic Services statistics (sight tests, vouchers, practices, practitioners)
     - hospital_activity: Hospital bed activity (available/occupied beds,
       admissions), independent-sector activity and theatre usage -- distinct
@@ -34,6 +35,7 @@ from bolster.data_sources.health_ni import (
     hsc_recruitment,
     hsc_workforce,
     ophthalmic_services,
+    smoking_cessation,
 )
 
 __all__ = [
@@ -50,4 +52,5 @@ __all__ = [
     "hsc_recruitment",
     "hsc_workforce",
     "ophthalmic_services",
+    "smoking_cessation",
 ]

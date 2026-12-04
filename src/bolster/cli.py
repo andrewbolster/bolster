@@ -6367,6 +6367,82 @@ def nisra_health_visiting_reviews_cmd(dataset, year, output_format, force_refres
         raise click.Abort() from e
 
 
+@nisra.command(name="smoking-cessation")
+@click.option(
+    "--dataset",
+    type=click.Choice(["national", "trust", "provider", "deprivation", "age-sex"], case_sensitive=False),
+    default="national",
+    show_default=True,
+    help="national: NI series by year. trust: 4 and 52 week outcomes by HSC Trust. provider: 4 week quit % by "
+    "provider type. deprivation: share of adult quit dates by quintile. age-sex: latest year by sex and age band.",
+)
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--save", help="Save data to file (specify filename)")
+def nisra_smoking_cessation_cmd(dataset, output_format, save):
+    r"""Stop smoking service statistics from NISRA PxStat.
+
+    \b
+    People setting a quit date with an HSC stop smoking service and the
+    self-reported outcome at 4 weeks (and 52 weeks by HSC Trust). The latest
+    year is whatever PxStat holds; see the financial_year column.
+
+    Examples:
+        Northern Ireland series::
+
+            bolster nisra smoking-cessation
+
+        Outcomes by HSC Trust::
+
+            bolster nisra smoking-cessation --dataset trust
+
+    Source:
+        https://www.health-ni.gov.uk/publications/statistics-smoking-cessation-services-northern-ireland-202526
+    """
+    from bolster.data_sources.health_ni import smoking_cessation as sc
+
+    console = Console()
+
+    getters = {
+        "national": sc.get_national_series,
+        "trust": sc.get_by_trust,
+        "provider": sc.get_by_provider_type,
+        "deprivation": sc.get_by_deprivation,
+        "age-sex": sc.get_by_age_sex,
+    }
+
+    try:
+        with console.status(f"[bold green]Fetching stop smoking service data ({dataset})..."):
+            data = getters[dataset]()
+
+        console.print("[green]Stop smoking service data retrieved successfully[/green]")
+        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
+
+        if save:
+            if output_format == "json" or save.endswith(".json"):
+                data.to_json(save, orient="records", date_format="iso", indent=2)
+            else:
+                data.to_csv(save, index=False)
+            console.print(f"[green]Saved to: {save}[/green]")
+            return
+
+        if output_format == "json":
+            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
+        else:
+            click.echo(data.to_csv(index=False), nl=False)
+
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
+        console.print("\n[yellow]Troubleshooting:[/yellow]")
+        console.print("   - Check your internet connection")
+        raise click.Abort() from e
+
+
 @nisra.command(name="nics-pay")
 @click.option(
     "--dataset",

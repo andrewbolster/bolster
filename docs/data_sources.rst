@@ -1086,6 +1086,33 @@ publication page and workbook; a year with no release raises
     $ bolster nisra health-visiting-reviews --year 2022
     $ bolster nisra health-visiting-reviews --dataset quarterly-series
 
+Smoking Cessation Services
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+People setting a quit date with an HSC stop smoking service and their
+self-reported 4 week outcome, from five NISRA PxStat matrices: ``SMKCES03``
+(Northern Ireland, 2011/12-2024/25), ``SMKCES23B`` (HSC Trust, 4 and 52 week
+outcomes, 2023/24 only), ``SMKCES10`` (provider type), ``SMKCES13`` (deprivation
+quintile, adults) and ``SMKCES0104`` (sex and age band). PxStat lags the
+Department's Excel bulletin, which already carries 2025/26 and is not read; the
+latest year is whatever PxStat holds and is shown in ``financial_year``. A
+missing or empty matrix raises ``NISRADataNotFoundError``; no other year or
+matrix is substituted. Geography is HSC Trust, with no crosswalk to Local
+Government Districts.
+
+.. code-block:: python
+
+    from bolster.data_sources.health_ni import smoking_cessation
+
+    series = smoking_cessation.get_national_series()
+    trusts = smoking_cessation.get_by_trust()
+    providers = smoking_cessation.get_by_provider_type()
+
+.. code-block:: console
+
+    $ bolster nisra smoking-cessation
+    $ bolster nisra smoking-cessation --dataset trust
+
 HSC Workforce
 ~~~~~~~~~~~~~
 
