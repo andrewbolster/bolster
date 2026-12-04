@@ -1,5 +1,9 @@
 # Changelog
 
+## \[0.12.3\] - 2026-12-04
+
+- feat(nisra): add Census 2021 health and disability data (#2375)
+
 ## \[0.12.2\] - 2026-12-03
 
 - fix(cli): derive nisra feed --check-coverage from the real module catalogue (#2359)
