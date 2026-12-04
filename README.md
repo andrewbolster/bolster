@@ -142,7 +142,8 @@ People and society:
 [`pxstat`](https://bolster.readthedocs.io/en/latest/data_sources.html#pxstat-matrix-discovery),
 [`respect_index`](https://bolster.readthedocs.io/en/latest/data_sources.html#respect-index),
 [`drug_related_deaths`](https://bolster.readthedocs.io/en/latest/data_sources.html#drug-related-deaths),
-[`armed_forces_veterans`](https://bolster.readthedocs.io/en/latest/data_sources.html#census-2021-uk-armed-forces-veterans)
+[`armed_forces_veterans`](https://bolster.readthedocs.io/en/latest/data_sources.html#census-2021-uk-armed-forces-veterans),
+[`census_health`](https://bolster.readthedocs.io/en/latest/data_sources.html#census-2021-health-and-disability)
 
 Economy and labour:
 [`labour_market`](https://bolster.readthedocs.io/en/latest/data_sources.html#labour-market),
