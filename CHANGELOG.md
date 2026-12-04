@@ -1,5 +1,11 @@
 # Changelog
 
+## \[0.12.5\] - 2026-12-04
+
+- feat(dfe): add ApprenticeshipsNI statistics (#2401)
+- refactor: use the shared LGD lookup in four data sources (#2400)
+- refactor: share financial-year label and label-cleaning helpers across data sources (#2399)
+
 ## \[0.12.4\] - 2026-12-04
 
 - fix(companies_house): always fetch the bulk download page fresh (#2397)
