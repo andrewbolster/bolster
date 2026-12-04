@@ -42,13 +42,16 @@ def get_basic_company_data_url() -> str:
 
     Currently uses the 'one file' method but it could be split into the multi files for memory efficiency
 
+    The download page is always fetched fresh: the file name carries the snapshot date and Companies House
+    replaces the file daily, so a cached copy of the page names a file that no longer exists (HTTP 404).
+
     Raises:
         LinkNotFoundError: if the bulk download page has no ``BasicCompanyDataAsOneFile`` link, for example
             while Companies House is serving its "Service Unavailable" page.
     """
     origin = "https://download.companieshouse.gov.uk"
     base_url = f"{origin}/en_output.html"
-    response = session.get(base_url)
+    response = session.get(base_url, force_refresh=True)
     soup = bs4.BeautifulSoup(response.content, features="lxml")
     for a in cast("list[bs4.Tag]", soup.find_all("a")):
         href = cast("str", a.get("href") or "")

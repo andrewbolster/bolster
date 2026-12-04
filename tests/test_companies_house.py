@@ -478,6 +478,20 @@ class TestBasicCompanyDataUrlDiscovery:
             == "https://download.companieshouse.gov.uk/BasicCompanyDataAsOneFile-2026-11-01.zip"
         )
 
+    def test_the_download_page_is_always_fetched_fresh(self, monkeypatch):
+        # The file name carries the snapshot date and is replaced daily, so a cached page links a 404.
+        calls: list[dict] = []
+        page = '<html><body><a href="BasicCompanyDataAsOneFile-2026-12-04.zip">one file</a></body></html>'
+        response = types.SimpleNamespace(content=page.encode(), status_code=200)
+
+        def fake_get(url, **kwargs):
+            calls.append({"url": url, **kwargs})
+            return response
+
+        monkeypatch.setattr(companies_house, "session", types.SimpleNamespace(get=fake_get))
+        get_basic_company_data_url()
+        assert calls == [{"url": "https://download.companieshouse.gov.uk/en_output.html", "force_refresh": True}]
+
     def test_maintenance_page_raises_a_clear_error_not_unbound_local(self, monkeypatch):
         page = "<html><body><h1>Service Unavailable</h1><p>The service is temporarily unavailable.</p></body></html>"
         monkeypatch.setattr(companies_house, "session", self._fake_session(page))
