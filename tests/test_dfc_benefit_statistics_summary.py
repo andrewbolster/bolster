@@ -313,6 +313,383 @@ class TestApi:
             bss.get_duration_of_claim("child-benefit")
 
 
+def _soup(html):
+    from bs4 import BeautifulSoup
+
+    return BeautifulSoup(html, "html.parser")
+
+
+def _topic_page(monkeypatch, releases):
+    anchors = "".join(
+        f'<a href="/publications/benefits-statistics-summary-publication-for-{r}">x</a>' for r in releases
+    )
+    monkeypatch.setattr(bss, "fetch_soup", lambda url, force_refresh=False: _soup(anchors + '<a href="/other">y</a>'))
+
+
+class TestDiscovery:
+    def test_publications_sorted_newest_first_and_deduplicated(self, monkeypatch):
+        _topic_page(monkeypatch, ["february-2026", "august-2026", "november-2025", "august-2026"])
+        pubs = bss.list_publications()
+        assert [p["release"] for p in pubs] == ["2026-08", "2026-02", "2025-11"]
+        assert pubs[0]["month"] == 8
+        assert pubs[0]["year"] == 2026
+        assert pubs[0]["url"] == (
+            "https://www.communities-ni.gov.uk/publications/benefits-statistics-summary-publication-for-august-2026"
+        )
+
+    def test_fetch_failure_is_wrapped(self, monkeypatch):
+        def boom(url, force_refresh=False):
+            raise ConnectionError("down")
+
+        monkeypatch.setattr(bss, "fetch_soup", boom)
+        with pytest.raises(bss.BenefitDataNotFoundError, match="Could not fetch .*down"):
+            bss.list_publications()
+
+    def test_page_without_releases(self, monkeypatch):
+        _topic_page(monkeypatch, [])
+        with pytest.raises(bss.BenefitDataNotFoundError, match="No Benefit Statistics Summary releases found"):
+            bss.list_publications()
+
+    def test_resolve_publication_latest_named_and_unknown(self, monkeypatch):
+        _topic_page(monkeypatch, ["february-2026", "august-2026"])
+        assert bss._resolve_publication(None, False)["release"] == "2026-08"
+        assert bss._resolve_publication("2026-02", False)["release"] == "2026-02"
+        with pytest.raises(
+            bss.BenefitDataNotFoundError, match=r"release '2020-01'.*Available releases: 2026-08, 2026-02"
+        ):
+            bss._resolve_publication("2020-01", False)
+
+    def test_summary_workbook_url_branches(self, monkeypatch):
+        publication = {"url": "https://x/pub"}
+        with pytest.raises(bss.BenefitDataNotFoundError, match="'pip' has no Benefit Statistics Summary workbook"):
+            bss._summary_workbook_url("pip", publication, False)
+
+        def boom(url, file_extension, force_refresh):
+            raise TimeoutError("slow")
+
+        monkeypatch.setattr(bss, "scrape_file_links", boom)
+        with pytest.raises(bss.BenefitDataNotFoundError, match="Could not fetch https://x/pub: slow"):
+            bss._summary_workbook_url("carers-allowance", publication, False)
+
+        links = [{"url": "https://x/bss-pension-credit-2026.xlsx"}, {"url": "https://x/bss-carers-allowance-2026.xlsx"}]
+        monkeypatch.setattr(bss, "scrape_file_links", lambda url, file_extension, force_refresh: links)
+        found = bss._summary_workbook_url("carers-allowance", publication, False)
+        assert found == "https://x/bss-carers-allowance-2026.xlsx"
+        with pytest.raises(bss.BenefitDataNotFoundError, match="No dla workbook linked on https://x/pub"):
+            bss._summary_workbook_url("dla", publication, False)
+
+    def test_get_duration_of_claim_end_to_end_offline(self, tmp_path, monkeypatch):
+        path = _series_path(tmp_path, _series_rows())
+        monkeypatch.setattr(
+            bss, "_resolve_publication", lambda release, force_refresh: {"release": "2026-05", "url": "u"}
+        )
+        monkeypatch.setattr(
+            bss, "_summary_workbook_url", lambda benefit, publication, force_refresh: "https://x/f.xlsx"
+        )
+        monkeypatch.setattr(bss, "download_file", lambda url, force_refresh=False: path)
+        df = bss.get_duration_of_claim("carers-allowance")
+        assert set(df["release"]) == {"2026-05"}
+        assert len(df) == 24
+
+
+class TestSeriesEdgeCases:
+    def test_parse_count_types(self):
+        assert math.isnan(bss.parse_count(None))
+        assert bss.parse_count(7) == 7.0
+        assert bss.parse_count(2.5) == 2.5
+        with pytest.raises(bss.BenefitDataError, match="Unrecognised cell value True"):
+            bss.parse_count(True)
+
+    def test_title_of_blank_sheet_is_empty(self):
+        assert bss._title_of([]) == ""
+        assert bss._title_of([[None]]) == ""
+        assert bss._title_of([["Table 4: Foo [note 1]"]]) == "foo"
+
+    def test_two_matching_tables_raise(self, tmp_path):
+        path = _workbook(
+            tmp_path / "w.xlsx", [("A", DURATION_TITLE, _series_rows()), ("B", DURATION_TITLE, _series_rows())]
+        )
+        with pytest.raises(bss.BenefitTableNotFoundError, match=r"several tables titled like .*\(A, B\)"):
+            bss.parse_duration_of_claim(path, "carers-allowance", "2026-05")
+
+    def test_sheet_with_blank_title_cell_is_not_a_match(self, tmp_path):
+        path = _workbook(tmp_path / "w.xlsx", [("A", None, [["x"]])])
+        with pytest.raises(bss.BenefitTableNotFoundError, match="has no table titled like"):
+            bss.parse_duration_of_claim(path, "carers-allowance", "2026-05")
+
+    def test_missing_header_row(self, tmp_path):
+        rows = [["Quarter", *HEADER[1:]], *_series_rows()[1:]]
+        with pytest.raises(bss.BenefitTableNotFoundError, match="no header row starting 'date'"):
+            bss.parse_duration_of_claim(_series_path(tmp_path, rows), "carers-allowance", "2026-05")
+
+    def test_duplicate_band_headers(self, tmp_path):
+        rows = _series_rows()
+        rows[0] = [*HEADER[:6], HEADER[5], "Total"]
+        with pytest.raises(bss.BenefitDataError, match="duplicate or no duration bands"):
+            bss.parse_duration_of_claim(_series_path(tmp_path, rows), "carers-allowance", "2026-05")
+
+    def test_header_with_only_a_total_column(self, tmp_path):
+        rows = [["Date", "Total"], [QUARTERS[0], 5]]
+        with pytest.raises(bss.BenefitDataError, match=r"duplicate or no duration bands: \[\]"):
+            bss.parse_duration_of_claim(_series_path(tmp_path, rows), "carers-allowance", "2026-05")
+
+    def test_no_dated_rows(self, tmp_path):
+        with pytest.raises(bss.BenefitDataError, match="the duration table has no dated rows"):
+            bss.parse_duration_of_claim(_series_path(tmp_path, [HEADER]), "carers-allowance", "2026-05")
+
+    def test_rows_after_first_non_date_row_are_ignored(self, tmp_path):
+        rows = [*_series_rows(), ["Source: DfC"], [dt.datetime(2030, 1, 1), 1, 1, 1, 1, 1, 1, 6]]
+        df = bss.parse_duration_of_claim(_series_path(tmp_path, rows), "carers-allowance", "2026-05")
+        assert df["date"].nunique() == 4
+
+    def test_without_total_column_no_reconciliation(self, tmp_path):
+        rows = [r[:-1] for r in _series_rows()]
+        rows[1][1] = 123456
+        df = bss.parse_duration_of_claim(_series_path(tmp_path, rows), "carers-allowance", "2026-05")
+        assert df[(df["date"] == df["date"].min()) & (df["band_order"] == 0)]["claimants"].item() == 123456
+
+    def test_short_row_gives_nan_for_missing_cells(self, tmp_path):
+        rows = _series_rows()
+        rows[1] = rows[1][:4]
+        df = bss.parse_duration_of_claim(_series_path(tmp_path, rows), "carers-allowance", "2026-05")
+        first = df[df["date"] == df["date"].min()].sort_values("band_order")
+        assert first["claimants"].isna().tolist() == [False, False, False, True, True, True]
+
+    def test_total_check_tolerates_rounding_but_not_more(self):
+        bss._check_total("r", [100.0, 100.0], 205.0, "ctx")
+        with pytest.raises(bss.BenefitDataError, match=r"ctx: r bands sum to 200 but the total is 300"):
+            bss._check_total("r", [100.0, 100.0], 300.0, "ctx")
+        bss._check_total("r", [100.0, float("nan")], 5.0, "ctx")
+
+
+class TestEsaEdgeCases:
+    PREFIX = "Employment and Support Allowance Claimants by"
+    AGE_HEADER = ["Age Band", "Up to 3 months", "5 years and over", "Total"]
+    PHASE_HEADER = ["Duration of Claim", "Assessment Phase", "Total"]
+    PHASE_TITLE = f"Table 4: {PREFIX} Phase and Duration of Claim, August 2026"
+
+    def _age(self, tmp_path, title=None, rows=None):
+        title = title or f"Table 3: {self.PREFIX} Age and Duration of Claim, August 2026"
+        rows = rows if rows is not None else [self.AGE_HEADER, ["(a) Under 18", 1, 2, 3]]
+        return _workbook(tmp_path / "e.xlsx", [("T", title, rows)])
+
+    def _phase(self, tmp_path, rows):
+        return _workbook(tmp_path / "p.xlsx", [("T", self.PHASE_TITLE, rows)])
+
+    def test_title_without_snapshot_date(self, tmp_path):
+        path = self._age(tmp_path, title=f"Table 3: {self.PREFIX} Age and Duration of Claim")
+        with pytest.raises(bss.BenefitDataError, match="no 'Month YYYY' snapshot date"):
+            bss.parse_esa_duration_snapshot(path, "2026-08", by="age")
+
+    def test_last_date_in_title_wins(self, tmp_path):
+        path = self._age(tmp_path, title=f"Table 3: {self.PREFIX} Age and Duration of Claim, May 2026 to August 2026")
+        df = bss.parse_esa_duration_snapshot(path, "2026-08", by="age")
+        assert set(df["as_at"]) == {pd.Timestamp("2026-08-31")}
+
+    def test_missing_header_row(self, tmp_path):
+        path = self._age(tmp_path, rows=[["Band", "Total"], ["x", 1]])
+        with pytest.raises(bss.BenefitTableNotFoundError, match="no header row starting 'age band'"):
+            bss.parse_esa_duration_snapshot(path, "2026-08", by="age")
+
+    def test_header_only_table_has_no_data_rows(self, tmp_path):
+        path = self._age(tmp_path, rows=[self.AGE_HEADER])
+        with pytest.raises(
+            bss.BenefitDataError, match="'claimants by age and duration of claim' table has no data rows"
+        ):
+            bss.parse_esa_duration_snapshot(path, "2026-08", by="age")
+
+    def test_blank_row_ends_table(self, tmp_path):
+        rows = [self.AGE_HEADER, ["(a) Under 18", 1, 2, 3], [""], ["(b) 18-24", 5, 6, 11]]
+        df = bss.parse_esa_duration_snapshot(self._age(tmp_path, rows=rows), "2026-08", by="age")
+        assert set(df["category"]) == {"Under 18"}
+
+    def test_age_without_total_column_skips_reconciliation(self, tmp_path):
+        rows = [self.AGE_HEADER[:-1], ["(a) Under 18", 1, 2], ["(b) 18-24", 5]]
+        df = bss.parse_esa_duration_snapshot(self._age(tmp_path, rows=rows), "2026-08", by="age")
+        short = df[(df["category"] == "18-24") & (df["duration_band"] == "5+ years")]
+        assert len(short) == 1
+        assert short["claimants"].isna().all()
+
+    def test_age_row_disagreeing_with_total(self, tmp_path):
+        rows = [self.AGE_HEADER, ["(a) Under 18", 100, 200, 900]]
+        with pytest.raises(bss.BenefitDataError, match="Under 18 bands sum to 300 but the total is 900"):
+            bss.parse_esa_duration_snapshot(self._age(tmp_path, rows=rows), "2026-08", by="age")
+
+    def test_phase_without_total_column(self, tmp_path):
+        rows = [["Duration of Claim", "Assessment Phase"], ["Up to 3 months", 7], ["Total", 7]]
+        df = bss.parse_esa_duration_snapshot(self._phase(tmp_path, rows), "2026-08", by="phase")
+        assert df["claimants"].tolist() == [7.0]
+        assert df["category"].tolist() == ["Assessment Phase"]
+
+    def test_phase_row_disagreeing_with_total(self, tmp_path):
+        rows = [self.PHASE_HEADER, ["Up to 3 months", 100, 500]]
+        with pytest.raises(bss.BenefitDataError, match="Up to 3 months bands sum to 100 but the total is 500"):
+            bss.parse_esa_duration_snapshot(self._phase(tmp_path, rows), "2026-08", by="phase")
+
+    def test_phase_header_only_has_no_data_rows(self, tmp_path):
+        with pytest.raises(
+            bss.BenefitDataError, match="'claimants by phase and duration of claim' table has no data rows"
+        ):
+            bss.parse_esa_duration_snapshot(self._phase(tmp_path, [self.PHASE_HEADER]), "2026-08", by="phase")
+
+    def test_get_snapshot_rejects_bad_by_before_any_network(self):
+        with pytest.raises(ValueError, match="by must be 'age' or 'phase', not 'sex'"):
+            bss.get_esa_duration_snapshot(by="sex")
+
+    def test_get_snapshot_offline(self, tmp_path, monkeypatch):
+        path = self._age(tmp_path)
+        monkeypatch.setattr(
+            bss, "_resolve_publication", lambda release, force_refresh: {"release": "2026-08", "url": "u"}
+        )
+        monkeypatch.setattr(
+            bss, "_summary_workbook_url", lambda benefit, publication, force_refresh: "https://x/e.xlsx"
+        )
+        monkeypatch.setattr(bss, "download_file", lambda url, force_refresh=False: path)
+        df = bss.get_esa_duration_snapshot(by="age")
+        assert set(df["release"]) == {"2026-08"}
+        assert set(df["by"]) == {"age"}
+
+
+class TestRetainedShareEdgeCases:
+    def test_unknown_benefit(self):
+        with pytest.raises(ValueError, match="Unknown benefit 'child-benefit'"):
+            bss.retained_share("child-benefit")
+
+    def test_benefit_without_any_series_gets_generic_reason(self):
+        with pytest.raises(
+            bss.BenefitCohortError, match="attendance-allowance.*publishes no duration-of-claim time series"
+        ):
+            bss.retained_share("attendance-allowance")
+
+    def test_unknown_band_rejected(self):
+        with pytest.raises(bss.BenefitCohortError, match="Unknown duration band 'Unknown'"):
+            bss._cohort_steps("Unknown", "1-2 years")
+        with pytest.raises(bss.BenefitCohortError, match="Unknown duration band 'nonsense'"):
+            bss._cohort_steps("3-6 months", "nonsense")
+
+    def test_backwards_pair_cannot_be_followed(self):
+        with pytest.raises(bss.BenefitCohortError, match="cannot be followed into"):
+            bss._cohort_steps("1-2 years", "6-12 months")
+
+    def test_cohort_steps_for_wider_pairs(self):
+        assert bss._cohort_steps("6-12 months", "1-2 years") == (2, 4)
+
+    def test_carers_allowance_end_to_end(self, monkeypatch):
+        records = []
+        for date in pd.date_range("2024-02-29", periods=10, freq="3ME"):
+            records.append({"date": date, "duration_band": "3-6 months", "claimants": 100.0})
+            records.append({"date": date, "duration_band": "1-2 years", "claimants": 360.0})
+        seen = {}
+
+        def fake(benefit, release=None, force_refresh=False):
+            seen.update(benefit=benefit, release=release)
+            return pd.DataFrame(records)
+
+        monkeypatch.setattr(bss, "get_duration_of_claim", fake)
+        out = bss.retained_share("carers-allowance", release="2026-05")
+        assert seen == {"benefit": "carers-allowance", "release": "2026-05"}
+        assert len(out) == 4
+        assert out["retained_share"].eq(0.9).all()
+
+    def test_missing_band_in_series(self):
+        df = pd.DataFrame({"date": pd.to_datetime(["2025-01-31"]), "duration_band": ["3-6 months"], "claimants": [1.0]})
+        with pytest.raises(bss.BenefitTableNotFoundError, match="no '1-2 years' band"):
+            bss._retained_from_series(df, "carers-allowance", "3-6 months", "1-2 years", (3, 6))
+
+
+class TestExtractEdgeCases:
+    TITLE = "Carer's Allowance Claimants by Extract Date"
+
+    def _path(self, tmp_path, body, header=(None, "Extract Date", "Claimants")):
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.append([None, self.TITLE])
+        ws.append([])
+        ws.append(list(header))
+        for row in body:
+            ws.append(row)
+        path = tmp_path / "x.xlsx"
+        wb.save(path)
+        return path
+
+    def test_workbook_url_failure_empty_and_first_link(self, monkeypatch):
+        def boom(url, file_extension, force_refresh):
+            raise OSError("nope")
+
+        monkeypatch.setattr(bss, "scrape_file_links", boom)
+        with pytest.raises(bss.BenefitDataNotFoundError, match="Could not fetch .*nope"):
+            bss._extract_workbook_url(False)
+        monkeypatch.setattr(bss, "scrape_file_links", lambda url, file_extension, force_refresh: [])
+        with pytest.raises(bss.BenefitDataNotFoundError, match="No .xlsx workbook linked on"):
+            bss._extract_workbook_url(False)
+        monkeypatch.setattr(
+            bss, "scrape_file_links", lambda url, file_extension, force_refresh: [{"url": "a.xlsx"}, {"url": "b.xlsx"}]
+        )
+        assert bss._extract_workbook_url(False) == "a.xlsx"
+
+    def test_sheet_title_ignores_non_strings_and_missing_titles(self):
+        assert bss._sheet_title([[None, 5, "  Pension Credit Claimants by Extract Date  "]]) == (
+            "Pension Credit Claimants by Extract Date"
+        )
+        assert bss._sheet_title([["Nothing here"], []]) == ""
+
+    def test_missing_extract_date_header(self, tmp_path):
+        path = self._path(tmp_path, [[None, dt.datetime(2026, 1, 1), 5]], header=(None, "Date", "Claimants"))
+        with pytest.raises(
+            bss.BenefitTableNotFoundError, match="sheet for carers-allowance has no 'Extract Date' header"
+        ):
+            bss.parse_claimants_by_extract_date(path, "carers-allowance")
+
+    def test_header_without_dated_rows(self, tmp_path):
+        path = self._path(tmp_path, [[None, "Figures are rounded."]])
+        with pytest.raises(bss.BenefitDataError, match="sheet for carers-allowance has no dated rows"):
+            bss.parse_claimants_by_extract_date(path, "carers-allowance")
+
+    def test_repeated_extract_date(self, tmp_path):
+        d = dt.datetime(2026, 1, 1)
+        path = self._path(tmp_path, [[None, d, 5], [None, d, 6]])
+        with pytest.raises(bss.BenefitDataError, match="sheet for carers-allowance repeats an extract date"):
+            bss.parse_claimants_by_extract_date(path, "carers-allowance")
+
+    def test_rows_sorted_and_stop_at_footnote(self, tmp_path):
+        body = [
+            [None, dt.datetime(2026, 2, 1), 20],
+            [None, dt.datetime(2026, 1, 1), 10],
+            [None, "Figures are rounded.", 99],
+            [None, dt.datetime(2026, 3, 1), 30],
+        ]
+        df = bss.parse_claimants_by_extract_date(self._path(tmp_path, body), "carers-allowance")
+        assert df["claimants"].tolist() == [10.0, 20.0]
+
+    def test_two_sheets_for_one_benefit_raise(self, tmp_path):
+        wb = openpyxl.Workbook()
+        for name in ("A", "B"):
+            ws = wb.create_sheet(name)
+            ws.append([None, self.TITLE])
+            ws.append([None, "Extract Date", "Claimants"])
+            ws.append([None, dt.datetime(2026, 1, 1), 1])
+        path = tmp_path / "two.xlsx"
+        wb.save(path)
+        with pytest.raises(bss.BenefitTableNotFoundError, match="has 2 sheets titled like"):
+            bss.parse_claimants_by_extract_date(path, "carers-allowance")
+
+    def test_get_claimants_offline_and_unknown_benefit(self, tmp_path, monkeypatch):
+        path = self._path(tmp_path, [[None, dt.datetime(2026, 1, 1), 10]])
+        calls = {}
+        monkeypatch.setattr(bss, "_extract_workbook_url", lambda force_refresh: "https://x/e.xlsx")
+
+        def fake_download(url, cache_ttl_hours, force_refresh):
+            calls.update(url=url, ttl=cache_ttl_hours)
+            return path
+
+        monkeypatch.setattr(bss, "download_file", fake_download)
+        df = bss.get_claimants_by_extract_date("carers-allowance")
+        assert df["claimants"].tolist() == [10.0]
+        assert calls == {"url": "https://x/e.xlsx", "ttl": 72}
+        with pytest.raises(ValueError, match="Unknown benefit 'child-benefit'"):
+            bss.get_claimants_by_extract_date("child-benefit")
+
+
 @pytest.mark.integration
 def test_live_pension_credit_duration_smoke():
     try:
