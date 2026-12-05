@@ -1,5 +1,9 @@
 # Changelog
 
+## \[0.12.8\] - 2026-12-05
+
+- feat(justice): add Safe Community Survey statistics (#2410)
+
 ## \[0.12.7\] - 2026-12-05
 
 - feat(health_ni): add smoking cessation services statistics (#2407)
