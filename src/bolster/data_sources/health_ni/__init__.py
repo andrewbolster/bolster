@@ -14,6 +14,7 @@ Modules:
     - health_visiting_reviews: Pre-school health visitor reviews (early/on time/late/no contact) by HSC Trust
     - hsc_recruitment: Active recruitment (vacancy) statistics for the HSC workforce
     - hsc_workforce: Quarterly HSC workforce size, composition and turnover
+    - direct_payments: Quarterly Direct Payment numbers and amounts paid by HSC Trust and client group
     - smoking_cessation: Stop smoking service quit dates and 4/52 week outcomes (PxStat)
     - ophthalmic_services: BSO/FPS General Ophthalmic Services statistics (sight tests, vouchers, practices, practitioners)
     - hospital_activity: Hospital bed activity (available/occupied beds,
@@ -26,6 +27,7 @@ from bolster.data_sources.health_ni import (
     child_protection,
     dental_services,
     diagnostic_waiting_times,
+    direct_payments,
     disease_prevalence,
     elective_waiting_times,
     emergency_care_waiting_times,
@@ -43,6 +45,7 @@ __all__ = [
     "child_protection",
     "dental_services",
     "diagnostic_waiting_times",
+    "direct_payments",
     "disease_prevalence",
     "elective_waiting_times",
     "emergency_care_waiting_times",
