@@ -1,5 +1,9 @@
 # Changelog
 
+## \[0.12.10\] - 2026-12-05
+
+- feat(dfc): add Universal Credit statistics (#2416)
+
 ## \[0.12.9\] - 2026-12-05
 
 - feat(dfi): add MAIS 3+ seriously injured road casualty statistics (#2413)
