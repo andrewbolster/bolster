@@ -1,5 +1,9 @@
 # Changelog
 
+## \[0.12.7\] - 2026-12-05
+
+- feat(health_ni): add smoking cessation services statistics (#2407)
+
 ## \[0.12.6\] - 2026-12-04
 
 - feat(dfe): add Further Education sector activity statistics (#2404)
