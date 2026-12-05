@@ -21,6 +21,9 @@ and the Public Prosecution Service (PPS):
   disposals by gender and age.
 - reoffending: Adult and youth one-year proven reoffending rates by cohort
   (from 2010/11), age, gender, disposal and baseline offence category.
+- safe_community_survey: Northern Ireland Safe Community Survey findings
+  (victimisation with confidence intervals, reporting to police, worry about
+  crime and confidence in the police, 2020/21 to 2024/25 interviews).
 - yja_workload: Youth Justice Agency annual workload statistics (referrals to the
   Youth Justice Service and children in Woodlands Juvenile Justice Centre,
   financial years from 2008/09).
@@ -28,7 +31,15 @@ and the Public Prosecution Service (PPS):
 Most have corresponding CLI commands under ``bolster justice ...``.
 """
 
-from . import mortgages, nicts_quarterly, pbni_caseload, prosecutions_convictions, reoffending, yja_workload
+from . import (
+    mortgages,
+    nicts_quarterly,
+    pbni_caseload,
+    prosecutions_convictions,
+    reoffending,
+    safe_community_survey,
+    yja_workload,
+)
 
 __all__ = [
     "mortgages",
@@ -36,5 +47,6 @@ __all__ = [
     "pbni_caseload",
     "prosecutions_convictions",
     "reoffending",
+    "safe_community_survey",
     "yja_workload",
 ]

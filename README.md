@@ -213,6 +213,7 @@ Education:
 [`pps_statistical_bulletin`](https://bolster.readthedocs.io/en/latest/data_sources.html#justice-pps-statistical-bulletin),
 [`pps_thematic_bulletins`](https://bolster.readthedocs.io/en/latest/data_sources.html#justice-pps-thematic-bulletins) (PPS cases involving sexual offences and hate crime, 2015/16-present),
 [`reoffending`](https://bolster.readthedocs.io/en/latest/data_sources.html#adult-and-youth-reoffending) (one-year proven reoffending rates by cohort, 2010/11-present),
+[`safe_community_survey`](https://bolster.readthedocs.io/en/latest/data_sources.html#northern-ireland-safe-community-survey) (NISCS victimisation with confidence intervals, reporting to police, worry about crime, confidence in the police; NI, 2020/21-2024/25),
 [`yja_workload`](https://bolster.readthedocs.io/en/latest/data_sources.html#youth-justice-agency-workload-statistics) (Youth Justice Agency referrals and custody, 2008/09-present)
 
 ### Other sources

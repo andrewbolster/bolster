@@ -47,6 +47,7 @@ from .data_sources.justice import pps_statistical_bulletin as justice_pps_statis
 from .data_sources.justice import pps_thematic_bulletins as justice_pps_thematic_bulletins
 from .data_sources.justice import prosecutions_convictions as justice_prosecutions
 from .data_sources.justice import reoffending as justice_reoffending
+from .data_sources.justice import safe_community_survey as justice_safe_community_survey
 from .data_sources.justice import yja_workload as justice_yja_workload
 from .data_sources.metoffice import get_uk_precipitation
 from .data_sources.ni_house_price_index import build as get_ni_house_prices
@@ -13468,6 +13469,90 @@ def justice_yja_workload_cmd(dataset, year, list_tables, output_format, force_re
 
         if output_format == "json":
             click.echo(data.astype(str).to_json(orient="records", indent=2))
+        else:
+            click.echo(data.to_csv(index=False), nl=False)
+
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
+        console.print("\n[yellow]Troubleshooting:[/yellow]")
+        console.print("   - Check your internet connection")
+        console.print("   - Try again with --force-refresh to bypass cache")
+        raise click.Abort() from e
+
+
+@justice.command(name="safe-community-survey")
+@click.option(
+    "--dataset",
+    type=click.Choice(["victimisation", "victimisation-ci", "reporting", "worry", "confidence"], case_sensitive=False),
+    default="victimisation",
+    show_default=True,
+    help="victimisation: crime prevalence 2020/21-2024/25. victimisation-ci: latest year with 95% confidence "
+    "intervals. reporting: share of crimes reported to police. worry: worry about crime. confidence: confidence "
+    "in the police.",
+)
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--force-refresh", is_flag=True, help="Bypass cached pages and downloads")
+@click.option("--save", help="Save data to file (specify filename)")
+def justice_safe_community_survey_cmd(dataset, output_format, force_refresh, save):
+    r"""Northern Ireland Safe Community Survey findings (Department of Justice).
+
+    \b
+    Survey estimates for Northern Ireland as a whole: the percentage of
+    households or adults victimised, the share of crimes reported to the
+    police, worry about crime and confidence in the police. Estimates carry
+    their unweighted base; the confidence-interval dataset adds the 95% interval.
+
+    Examples:
+        Victimisation by crime type and year::
+
+            bolster justice safe-community-survey
+
+        Latest year with confidence intervals::
+
+            bolster justice safe-community-survey --dataset victimisation-ci
+
+        Confidence in the police::
+
+            bolster justice safe-community-survey --dataset confidence
+
+    Source:
+        https://www.justice-ni.gov.uk/publications/experience-crime-and-perceptions-crime-policing-and-justice-and-organised-crime-findings-202425-northern-ireland-safe-community-survey-niscs
+    """
+    from rich.console import Console
+
+    console = Console()
+    scs = justice_safe_community_survey
+    getters = {
+        "victimisation": scs.get_victimisation_series,
+        "victimisation-ci": scs.get_victimisation_with_ci,
+        "reporting": scs.get_reporting_rate,
+        "worry": scs.get_worry_about_crime,
+        "confidence": scs.get_confidence_in_police,
+    }
+
+    try:
+        with console.status(f"[bold green]Fetching Safe Community Survey data ({dataset})..."):
+            data = getters[dataset](force_refresh=force_refresh)
+
+        console.print("[green]Safe Community Survey data retrieved successfully[/green]")
+        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
+
+        if save:
+            if output_format == "json" or save.endswith(".json"):
+                data.astype(str).to_json(save, orient="records", indent=2)
+            else:
+                data.to_csv(save, index=False)
+            console.print(f"[green]Saved to: {save}[/green]")
+            return
+
+        if output_format == "json":
+            click.echo(data.to_json(orient="records", indent=2))
         else:
             click.echo(data.to_csv(index=False), nl=False)
 
