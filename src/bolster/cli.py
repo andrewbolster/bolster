@@ -11387,6 +11387,138 @@ def dfc_pip_cmd(table, release, show_history, since, list_releases, output_forma
         raise click.Abort() from e
 
 
+@dfc.command(name="universal-credit")
+@click.option(
+    "--table",
+    type=click.Choice(
+        [
+            "claimants",
+            "lgd",
+            "age",
+            "age-sex",
+            "households",
+            "family-types",
+            "average-payment",
+            "advances",
+            "sanctions",
+        ],
+        case_sensitive=False,
+    ),
+    default="claimants",
+    show_default=True,
+    help=(
+        "claimants: monthly claimants; lgd / age: claimants by district / age band; age-sex: age band by gender at "
+        "the release month; households, family-types, average-payment, advances, sanctions: monthly household series"
+    ),
+)
+@click.option("--release", help="Release as YYYY-MM (default: latest)")
+@click.option("--list-releases", is_flag=True, help="List the available releases and exit")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
+@click.option("--save", help="Save data to file (specify filename)")
+@click.option("--summary", is_flag=True, help="Show a summary instead of the full data")
+def dfc_universal_credit_cmd(table, release, list_releases, output_format, force_refresh, save, summary):
+    """Universal Credit statistics from the Department for Communities.
+
+    Monthly claimants and households (rounded to 10; suppressed cells are blank), by
+    local government district, age band and family type. Tables are found by title, so
+    older releases work where they carry the table.
+
+    Examples:
+        Monthly claimants over the latest release's window::
+
+            bolster dfc universal-credit
+
+        Claimants by district, with LGD codes::
+
+            bolster dfc universal-credit --table lgd
+
+        Age band by gender at the release month::
+
+            bolster dfc universal-credit --table age-sex --release 2025-11
+
+        Average monthly payment by family type::
+
+            bolster dfc universal-credit --table average-payment
+
+    Source:
+        https://www.communities-ni.gov.uk/articles/universal-credit-statistics
+    """
+    from rich.console import Console
+
+    from bolster.data_sources.dfc import universal_credit as uc
+
+    console = Console()
+    table = table.lower()
+
+    if list_releases:
+        try:
+            for publication in uc.list_publications(force_refresh=force_refresh):
+                console.print(f"   {publication['release']}  {publication['url']}")
+        except uc.UCDataError as e:
+            console.print(f"[bold red]Error:[/bold red] {e}", style="red")
+            raise click.Abort() from e
+        return
+
+    try:
+        with console.status(f"[bold green]Downloading Universal Credit statistics ({table})..."):
+            if table == "lgd":
+                df = uc.get_claimants_by_lgd(release, force_refresh=force_refresh)
+            elif table == "age":
+                df = uc.get_claimants_by_age(release, force_refresh=force_refresh)
+            elif table == "age-sex":
+                df = uc.get_claimants_by_age_sex(release, force_refresh=force_refresh)
+            else:
+                df = uc.get_series(table.replace("-", "_"), release, force_refresh=force_refresh)  # type: ignore[arg-type]
+
+        console.print("[green]Universal Credit statistics retrieved successfully[/green]")
+        console.print(f"[cyan]Table: {table} | Rows: {len(df)}[/cyan]")
+
+        if summary:
+            console.print("\n[bold]Summary:[/bold]")
+            console.print(f"   Rows: {len(df):,}")
+            console.print(f"   month: {df['month'].min()} to {df['month'].max()}")
+            if not save:
+                return
+
+        if save:
+            try:
+                if output_format == "json" or save.endswith(".json"):
+                    df.astype(str).to_json(save, orient="records", indent=2)
+                else:
+                    df.to_csv(save, index=False)
+                console.print(f"[green]Saved to: {save}[/green]")
+                return
+            except PermissionError:
+                console.print(f"[red]Error: Permission denied writing to {save}[/red]")
+                return
+            except Exception as e:
+                console.print(f"[red]Error saving file: {e}[/red]")
+                return
+
+        if output_format == "json":
+            click.echo(df.astype(str).to_json(orient="records", indent=2))
+        else:
+            # Not console.print: rich wraps at the terminal width, which corrupts
+            # the CSV when the output is piped.
+            click.echo(df.to_csv(index=False), nl=False)
+
+    except click.Abort:
+        raise
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
+        console.print("\n[yellow]Troubleshooting:[/yellow]")
+        console.print("   - Check your internet connection")
+        console.print("   - Try again with --force-refresh to bypass cache")
+        raise click.Abort() from e
+
+
 @dfc.command(name="young-people")
 @click.option(
     "--topic",

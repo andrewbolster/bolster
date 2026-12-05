@@ -2381,6 +2381,55 @@ have no district table.
 
 ----
 
+Communities — Universal Credit
+------------------------------
+
+Quarterly statistics on Universal Credit (UC) in Northern Ireland from the
+Department for Communities (releases in February, May, August and November).
+``get_claimants_by_lgd`` and ``get_claimants_by_age`` return monthly claimants
+by district and by age band in long form, ``get_claimants_by_age_sex`` the age
+band by gender snapshot at the release month, and ``get_series`` the monthly
+``claimants``, ``households``, ``family_types``, ``average_payment``
+(pounds), ``advances`` and ``sanctions`` series.
+
+UC claimants include people in work on low earnings, so the caseload is not an
+unemployment count. The extract-date workbook behind
+``benefit_statistics_summary.get_claimants_by_extract_date`` carries the legacy
+benefits only, so this module does not duplicate it.
+
+Counts are rounded to the nearest 10, so district and age columns need not add
+up exactly to ``total_claimants`` (``validate_data`` allows 5 per column).
+Suppressed cells (``-``) become ``NaN``; an unrecognised cell raises an error.
+District frames carry ``lgd_code`` (join on it) and ``lgd_name``; the
+unallocated ``Unknown`` column has neither.
+
+Table numbers change between releases (the district table is Table 5c to
+August 2024 and Table 07 from 2025), so tables are found by title, and a
+release that lacks a table raises an error naming that release rather than
+being skipped. Each workbook holds one window of monthly data (October 2017 to
+the release up to February 2026, then five years); pass ``release`` for an
+earlier window.
+
+.. code-block:: python
+
+    from bolster.data_sources.dfc import universal_credit as uc
+
+    latest = uc.find_latest_publication()
+    by_district = uc.get_claimants_by_lgd()
+    by_age = uc.get_claimants_by_age()
+    age_sex = uc.get_claimants_by_age_sex(release="2025-11")
+    pay = uc.get_series("average_payment")
+
+.. code-block:: console
+
+    $ bolster dfc universal-credit
+    $ bolster dfc universal-credit --table lgd
+    $ bolster dfc universal-credit --table age-sex --release 2025-11
+    $ bolster dfc universal-credit --table average-payment
+    $ bolster dfc universal-credit --list-releases
+
+----
+
 Justice — PPS Statistical Bulletin
 ----------------------------------
 
