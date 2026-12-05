@@ -25,6 +25,7 @@ from .data_sources.dfc import child_maintenance as dfc_child_maintenance
 from .data_sources.dfe import higher_education_enrolments as dfe_higher_education_enrolments
 from .data_sources.dfe import higher_education_qualifications as dfe_higher_education_qualifications
 from .data_sources.dfe import higher_level_apprenticeships as dfe_higher_level_apprenticeships
+from .data_sources.dfi import mais3_road_casualties as dfi_mais3
 from .data_sources.dfi import school_travel as dfi_school_travel
 from .data_sources.ecb_interest_rates import get_latest_data as get_ecb_interest_rates
 from .data_sources.ecb_interest_rates import get_rate_changes as get_ecb_rate_changes
@@ -12359,7 +12360,8 @@ def dfi():
 
     Access official statistics from the Department for Infrastructure,
     including the Young Persons' Behaviour and Attitudes Survey module on
-    travel to and from school.
+    travel to and from school and the clinically seriously injured (MAIS 3+)
+    road casualty series.
     """
     pass
 
@@ -12478,6 +12480,82 @@ def dfi_school_travel_cmd(table, breakdown, question, list_questions, output_for
 
         if output_format == "json":
             click.echo(data.astype(str).to_json(orient="records", indent=2))
+        else:
+            click.echo(data.to_csv(index=False), nl=False)
+
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
+        console.print("\n[yellow]Troubleshooting:[/yellow]")
+        console.print("   - Check your internet connection")
+        console.print("   - Try again with --force-refresh to bypass cache")
+        raise click.Abort() from e
+
+
+@dfi.command(name="mais3-road-casualties")
+@click.option(
+    "--table",
+    type=click.Choice(
+        ["vs-police", "severity", "sex", "age", "road-user", "road-user-comparison"], case_sensitive=False
+    ),
+    default="vs-police",
+    help="Which table to return (default: vs-police)",
+)
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--force-refresh", is_flag=True, help="Bypass the page and download caches")
+@click.option("--save", help="Save data to file (specify filename)")
+def dfi_mais3_cmd(table, output_format, force_refresh, save):
+    r"""Clinically seriously injured (MAIS 3+) road casualties.
+
+    \b
+    Hospital admissions for road traffic collisions scored on the Abbreviated
+    Injury Scale, with the PSNI-reported serious injuries beside them. MAIS 3+
+    is a clinical score and the police figure is a judgement at the scene:
+    they are different measures and are not additive. Northern Ireland only.
+
+    Examples:
+        MAIS 3+ beside police serious injuries, 1999 onwards::
+
+            bolster dfi mais3-road-casualties
+
+        By road user type::
+
+            bolster dfi mais3-road-casualties --table road-user
+
+    Source:
+        https://www.infrastructure-ni.gov.uk/articles/clinically-serious-injured-mais-3-road-casualties-northern-ireland
+    """
+    from rich.console import Console
+
+    console = Console()
+    accessors = {
+        "vs-police": dfi_mais3.get_mais3_vs_police,
+        "severity": dfi_mais3.get_admissions_by_severity,
+        "sex": dfi_mais3.get_by_sex,
+        "age": dfi_mais3.get_by_age,
+        "road-user": dfi_mais3.get_by_road_user,
+        "road-user-comparison": dfi_mais3.get_road_user_comparison,
+    }
+
+    try:
+        with console.status("[bold green]Reading MAIS 3+ workbook..."):
+            data = accessors[table.lower()](force_refresh=force_refresh)
+
+        if save:
+            if output_format == "json" or save.endswith(".json"):
+                data.to_json(save, orient="records", indent=2)
+            else:
+                data.to_csv(save, index=False)
+            console.print(f"[green]Saved to: {save}[/green]")
+            return
+
+        if output_format == "json":
+            click.echo(data.to_json(orient="records", indent=2))
         else:
             click.echo(data.to_csv(index=False), nl=False)
 
