@@ -1,5 +1,9 @@
 # Changelog
 
+## \[0.12.9\] - 2026-12-05
+
+- feat(dfi): add MAIS 3+ seriously injured road casualty statistics (#2413)
+
 ## \[0.12.8\] - 2026-12-05
 
 - feat(justice): add Safe Community Survey statistics (#2410)
