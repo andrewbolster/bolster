@@ -6369,6 +6369,75 @@ def nisra_health_visiting_reviews_cmd(dataset, year, output_format, force_refres
         raise click.Abort() from e
 
 
+@nisra.command(name="direct-payments")
+@click.option(
+    "--dataset",
+    type=click.Choice(["trust", "client-group"], case_sensitive=False),
+    default="trust",
+    show_default=True,
+    help="trust: payments and amount paid by HSC Trust. client-group: the same by client group.",
+)
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--save", help="Save data to file (specify filename)")
+@click.option("--force-refresh", is_flag=True, help="Re-download the CSV instead of using the cache")
+def nisra_direct_payments_cmd(dataset, output_format, save, force_refresh):
+    r"""Quarterly Direct Payment statistics from the Department of Health.
+
+    \b
+    Number of direct payments paid and amount paid each quarter, by HSC Trust
+    or client group, from the quarter ending December 2016.
+
+    Examples:
+        By HSC Trust::
+
+            bolster nisra direct-payments
+
+        By client group::
+
+            bolster nisra direct-payments --dataset client-group
+
+    Source:
+        https://www.health-ni.gov.uk/articles/direct-payments
+    """
+    from bolster.data_sources.health_ni import direct_payments as dp
+
+    console = Console()
+    getters = {"trust": dp.get_by_trust, "client-group": dp.get_by_client_group}
+
+    try:
+        with console.status(f"[bold green]Fetching Direct Payment data ({dataset})..."):
+            data = getters[dataset](force_refresh=force_refresh)
+
+        console.print("[green]Direct Payment data retrieved successfully[/green]")
+        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
+
+        if save:
+            if output_format == "json" or save.endswith(".json"):
+                data.to_json(save, orient="records", date_format="iso", indent=2)
+            else:
+                data.to_csv(save, index=False)
+            console.print(f"[green]Saved to: {save}[/green]")
+            return
+
+        if output_format == "json":
+            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
+        else:
+            click.echo(data.to_csv(index=False), nl=False)
+
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
+        console.print("\n[yellow]Troubleshooting:[/yellow]")
+        console.print("   - Check your internet connection")
+        console.print("   - Try again with --force-refresh to bypass cache")
+        raise click.Abort() from e
+
+
 @nisra.command(name="smoking-cessation")
 @click.option(
     "--dataset",

@@ -1086,6 +1086,33 @@ publication page and workbook; a year with no release raises
     $ bolster nisra health-visiting-reviews --year 2022
     $ bolster nisra health-visiting-reviews --dataset quarterly-series
 
+Direct Payments
+~~~~~~~~~~~~~~~
+
+Quarterly social care Direct Payment statistics from the Department of Health
+(SPPG Direct Payment Return): the number of direct payments paid in the quarter
+(including one-off payments and payments that ceased) and the amount paid, by HSC
+Trust and by client group, from the quarter ending 31 December 2016. The latest
+publication is discovered from the series page and its two CSVs carry the full
+history. Payments are a flow over the quarter, not a count of people. Geography is
+HSC Trust (codes added from the published names), with no crosswalk to Local
+Government Districts. The publisher's notes (a new regional minimum rate, and the
+Western Trust recoding between Family and Child Care and Children with a
+Disability) are in ``DataFrame.attrs["notes"]``. A missing publication, file or
+empty file raises ``NISRADataNotFoundError``; no other release is substituted.
+
+.. code-block:: python
+
+    from bolster.data_sources.health_ni import direct_payments
+
+    trusts = direct_payments.get_by_trust()
+    groups = direct_payments.get_by_client_group()
+
+.. code-block:: console
+
+    $ bolster nisra direct-payments
+    $ bolster nisra direct-payments --dataset client-group
+
 Smoking Cessation Services
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
