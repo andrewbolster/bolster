@@ -23,6 +23,9 @@ published at https://www.communities-ni.gov.uk.
 - personal_independence_payment: Quarterly Personal Independence Payment statistics: claims in
   payment by local government district and by age band and sex, plus monthly registrations,
   clearances, award rates and claims by level of award.
+- universal_credit: Quarterly Universal Credit statistics: monthly claimants (total, by local government
+  district and by age band), claimants by age and gender, and monthly households, family types, average
+  payments, new claim advances and sanctions.
 - young_people_culture_sport: Triennial Young Persons' Behaviour and Attitudes Survey
   findings on young people's experience of culture, arts, heritage and sport, by sex,
   year group, religion, disability and free school meals.
@@ -38,6 +41,7 @@ from bolster.data_sources.dfc import (
     gambling_licensing,
     neighbourhood_renewal_profiles,
     personal_independence_payment,
+    universal_credit,
     young_people_culture_sport,
 )
 
@@ -49,5 +53,6 @@ __all__ = [
     "gambling_licensing",
     "neighbourhood_renewal_profiles",
     "personal_independence_payment",
+    "universal_credit",
     "young_people_culture_sport",
 ]
