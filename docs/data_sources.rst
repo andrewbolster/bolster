@@ -1818,6 +1818,41 @@ intervals and break down by sex and school year group; the trend tables cover
     $ bolster dfi school-travel --breakdown year_group --summary
     $ bolster dfi school-travel --list-questions
 
+Clinically Seriously Injured (MAIS 3+) Road Casualties
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Hospital admissions for road traffic collisions scored on the Abbreviated Injury Scale (AIS); a casualty is
+MAIS 3+ when their most severe injury scores 3 or more. A research series from DfI with NISRA, published
+annually as a spreadsheet that restates the history from 1999. Northern Ireland only; no district breakdown.
+
+MAIS 3+ is a clinical score. The PSNI serious injuries shown beside it (and in
+``psni.road_traffic_collisions``) are a police judgement at the scene, so the two are different measures
+that must not be added together. Calendar years; the age and sex tables carry PSNI figures from
+2002 only.
+
+.. code-block:: python
+
+    from bolster.data_sources.dfi import mais3_road_casualties
+
+    # Admissions, MAIS 3+ and police serious injuries, 1999 onwards
+    df = mais3_road_casualties.get_mais3_vs_police()
+
+    # Hospital admissions by AIS severity
+    severity = mais3_road_casualties.get_admissions_by_severity()
+
+    # Long tables by sex, by age band and by road user type
+    by_sex = mais3_road_casualties.get_by_sex()
+    by_age = mais3_road_casualties.get_by_age()
+    by_road_user = mais3_road_casualties.get_by_road_user()
+
+    # MAIS 3+ beside police serious injuries by road user, latest five years
+    latest = mais3_road_casualties.get_road_user_comparison()
+
+.. code-block:: console
+
+    $ bolster dfi mais3-road-casualties
+    $ bolster dfi mais3-road-casualties --table road-user --format json
+
 ----
 
 Justice
