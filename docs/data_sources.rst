@@ -1902,6 +1902,38 @@ by gender and age band. Publications run from 2008 to the present.
     $ bolster justice prosecutions-convictions --dataset out-of-court
     $ bolster justice prosecutions-convictions --dataset diversionary --by age
 
+Northern Ireland Safe Community Survey
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Findings from the Department of Justice's Northern Ireland Safe Community
+Survey (NISCS) data tables, for Northern Ireland as a whole: the percentage of
+households or adults victimised by crime type (2020/21 to 2024/25, plus the
+latest year with 95% confidence intervals), the share of crimes reported to the
+police, worry about crime and confidence in the police. Every estimate carries
+its unweighted base; cells the publisher marks not available are NaN. The
+``survey`` column separates the telephone surveys (``NISCTS``, to 2023/24) from
+``NISCS`` (2024/25). The workbook has no district breakdown (the PxStat
+``NISCS*LGD`` matrices end at 2019/20 and are not read). The workbook is found
+by scraping the publication page and tables are located by title in its
+contents sheet; a missing page, workbook or table raises
+``SafeCommunitySurveyNotFoundError``.
+
+.. code-block:: python
+
+    from bolster.data_sources.justice import safe_community_survey
+
+    prevalence = safe_community_survey.get_victimisation_series()
+    with_ci = safe_community_survey.get_victimisation_with_ci()
+    reporting = safe_community_survey.get_reporting_rate()
+    worry = safe_community_survey.get_worry_about_crime()
+    confidence = safe_community_survey.get_confidence_in_police()
+
+.. code-block:: console
+
+    $ bolster justice safe-community-survey
+    $ bolster justice safe-community-survey --dataset victimisation-ci
+    $ bolster justice safe-community-survey --dataset confidence
+
 Youth Justice Agency Workload Statistics
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
