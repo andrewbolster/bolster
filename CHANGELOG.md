@@ -1,5 +1,9 @@
 # Changelog
 
+## \[0.12.10\] - 2026-12-05
+
+- feat(health_ni): add Direct Payment statistics (#2419)
+
 ## \[0.12.9\] - 2026-12-05
 
 - feat(dfi): add MAIS 3+ seriously injured road casualty statistics (#2413)
