@@ -2,7 +2,7 @@
 
 The Department of Health and NISRA publish annual statistics on the people who
 set a quit date with an HSC stop smoking service and the self-reported outcome
-four weeks later. Five PxStat matrices are read:
+four weeks later. Thirteen PxStat matrices are read:
 
 ``SMKCES03``
     Northern Ireland by financial year, 2011/12-2024/25: people setting a quit
@@ -17,9 +17,21 @@ four weeks later. Five PxStat matrices are read:
     two latest years.
 ``SMKCES23B``
     4 and 52 week outcomes by HSC Trust, 2023/24 only.
+``SMKCES23C``
+    4 and 52 week outcomes by deprivation quintile, 2023/24 only.
+``SMKCES05A``, ``SMKCES05B``
+    The latest year by HSC Trust and sex, and by HSC Trust and age band.
+``SMKCES06``
+    People setting a quit date by month, 2017/18-2024/25.
+``SMKCES14``, ``SMKCES15``
+    Pregnant women: 4 week outcomes by HSC Trust (latest year) and share of
+    quit dates by deprivation quintile (two latest years).
+``SMKCES17``, ``SMKCES18``
+    Quit dates and outcomes by average cigarettes smoked per weekday and per
+    weekend day before the quit date (latest year).
 
 Update Frequency: Annual. PxStat lags the Department's Excel bulletin: the
-matrices end at 2024/25 (2023/24 for the Trust matrix) while the bulletin for
+matrices end at 2024/25 (2023/24 for the 52 week matrices) while the bulletin for
 2025/26 is already published. The bulletin is not read here, and the latest
 year returned is whatever PxStat holds, stated in the ``financial_year``
 column; no other year is substituted for a missing one.
@@ -42,6 +54,12 @@ Notes:
     - Join on the code columns (``trust_code``, ``provider_code``,
       ``quintile_code``, ``gender_code``, ``age_code``), never the labels:
       labels change letter case between re-publications.
+    - The sources do not all agree. For 2023/24 the 52 week matrices (``SMKCES23B``, ``SMKCES23C``) give
+      9,395 quit dates and 5,664 quitters at 4 weeks against 9,196 and 5,553 in the national series
+      (``SMKCES03``, ``SMKCES06``). For 2024/25 the sex split by Trust (``SMKCES05A``) sums to 9,575
+      against 9,587 in the age split (``SMKCES05B``) and the national series. Each accessor returns its
+      own matrix as published.
+    - ``gender_code`` is ``"1"`` for females and ``"2"`` for males in every matrix that has it.
     - Percentages in ``SMKCES03`` before 2023/24 are published rounded to whole numbers.
 
 Example:
@@ -70,6 +88,19 @@ _MATRIX_CODES = {
     "provider": "SMKCES10",
     "quintile": "SMKCES13",
     "trust": "SMKCES23B",
+    "quintile_52w": "SMKCES23C",
+    "trust_sex": "SMKCES05A",
+    "trust_age": "SMKCES05B",
+    "month": "SMKCES06",
+    "maternity_trust": "SMKCES14",
+    "maternity_quintile": "SMKCES15",
+    "weekday": "SMKCES17",
+    "weekend": "SMKCES18",
+}
+
+_CONSUMPTION_COLUMNS = {
+    "weekday": ("AVCIGWD", "Average cigarettes smoked per weekday"),
+    "weekend": ("AVCIGWE", "Average cigarettes smoked per weekend"),
 }
 
 _BASE_COLUMNS = {"STATISTIC", "TLIST(A1)", "VALUE"}
@@ -244,7 +275,7 @@ def get_by_age_sex() -> pd.DataFrame:
     """Quit dates and 4 week outcomes by sex and age band (latest year only).
 
     Returns:
-        DataFrame with ``financial_year``, ``year_start``, ``gender_code`` (``"1"`` males, ``"2"`` females,
+        DataFrame with ``financial_year``, ``year_start``, ``gender_code`` (``"1"`` females, ``"2"`` males,
         ``"ALL"``), ``gender``, ``age_code`` (``"1"``..``"5"`` or ``"ALL"``), ``age_band``, the counts
         ``quit_dates``, ``quit_4w``, ``not_quit_4w``, ``lost_to_follow_up`` and the published percentages
         ``pct_of_quit_dates``, ``pct_quit_4w``, ``pct_not_quit_4w``, ``pct_lost_to_follow_up``.
@@ -270,6 +301,207 @@ def get_by_age_sex() -> pd.DataFrame:
         },
     )
     validate_data(df, key=["financial_year", "gender_code", "age_code"], min_years=1)
+    return df
+
+
+def get_by_trust_and_sex() -> pd.DataFrame:
+    """People setting a quit date by HSC Trust and sex (latest year only).
+
+    Returns:
+        DataFrame with ``financial_year``, ``year_start``, ``trust_code``, ``trust``, ``gender_code``
+        (``"1"`` females, ``"2"`` males), ``gender``, ``quit_dates`` and ``pct_of_quit_dates`` (the share of
+        the Trust's quit dates). There is no all-persons row: the two sexes sum to slightly less than the
+        age-band total of :func:`get_by_trust_and_age`.
+
+    Raises:
+        NISRADataNotFoundError: If the matrix is missing or empty.
+        NISRAValidationError: If the matrix structure or values are not as expected.
+    """
+    raw = _fetch("trust_sex", {"HSCT", "Health and Social Care Trust", "GENDER", "Gender Label"})
+    df = _wide(
+        raw,
+        "trust_sex",
+        {
+            "HSCT": "trust_code",
+            "Health and Social Care Trust": "trust",
+            "GENDER": "gender_code",
+            "Gender Label": "gender",
+        },
+        {"QUITDATE": "quit_dates", "PER_QUITDATE": "pct_of_quit_dates"},
+    )
+    validate_data(df, key=["financial_year", "trust_code", "gender_code"], min_years=1)
+    return df
+
+
+def get_by_trust_and_age() -> pd.DataFrame:
+    """People setting a quit date by HSC Trust and age band (latest year only).
+
+    Returns:
+        DataFrame with ``financial_year``, ``year_start``, ``trust_code``, ``trust``, ``age_code`` (``"1"``..``"5"``),
+        ``age_band``, ``quit_dates`` and ``pct_of_quit_dates`` (the share of the Trust's quit dates). There is no
+        all-ages row.
+
+    Raises:
+        NISRADataNotFoundError: If the matrix is missing or empty.
+        NISRAValidationError: If the matrix structure or values are not as expected.
+    """
+    raw = _fetch("trust_age", {"HSCT", "Health and Social Care Trust", "AGE", "Age band"})
+    df = _wide(
+        raw,
+        "trust_age",
+        {"HSCT": "trust_code", "Health and Social Care Trust": "trust", "AGE": "age_code", "Age band": "age_band"},
+        {"QUITDATE": "quit_dates", "PER_QUITDATE": "pct_of_quit_dates"},
+    )
+    validate_data(df, key=["financial_year", "trust_code", "age_code"], min_years=1)
+    return df
+
+
+def get_by_month() -> pd.DataFrame:
+    """People setting a quit date by month of the financial year, 2017/18 onwards.
+
+    Returns:
+        DataFrame with ``financial_year``, ``year_start``, ``month_code`` (``"1"`` April .. ``"12"`` March, or
+        ``"TOTAL"``), ``month_label`` (published month name) and ``quit_dates``, ordered by year then month with
+        the total last.
+
+    Raises:
+        NISRADataNotFoundError: If the matrix is missing or empty.
+        NISRAValidationError: If the matrix structure or values are not as expected.
+    """
+    raw = _fetch("month", {"QDMONTH", "Quit date month"})
+    df = _wide(raw, "month", {"QDMONTH": "month_code", "Quit date month": "month_label"}, {"QUITDATE": "quit_dates"})
+    order = pd.to_numeric(df["month_code"], errors="coerce").fillna(13)
+    df = df.assign(_order=order).sort_values(["year_start", "_order"]).drop(columns="_order").reset_index(drop=True)
+    validate_data(df, key=["financial_year", "month_code"], min_years=2)
+    return df
+
+
+def get_maternity_by_trust() -> pd.DataFrame:
+    """Pregnant women setting a quit date and their 4 week outcome by HSC Trust (latest year only).
+
+    Returns:
+        DataFrame with ``financial_year``, ``year_start``, ``trust_code``, ``trust``, ``quit_dates``, ``quit_4w``,
+        ``not_quit_4w``, ``lost_to_follow_up`` and the published percentages ``pct_quit_4w``, ``pct_not_quit_4w``
+        and ``pct_lost_to_follow_up`` (of the Trust's pregnant women setting a quit date). Counts are small
+        (tens) in some Trusts.
+
+    Raises:
+        NISRADataNotFoundError: If the matrix is missing or empty.
+        NISRAValidationError: If the matrix structure or values are not as expected.
+    """
+    raw = _fetch("maternity_trust", {"HSCT", "Health and Social Care Trust"})
+    df = _wide(
+        raw,
+        "maternity_trust",
+        {"HSCT": "trust_code", "Health and Social Care Trust": "trust"},
+        {
+            "QUITDATE_PREG": "quit_dates",
+            "QUIT4W_PREG": "quit_4w",
+            "NQUIT4_PREG": "not_quit_4w",
+            "NKL_PREG": "lost_to_follow_up",
+            "PER_QUIT4_PREG": "pct_quit_4w",
+            "PER_NQUIT4_PREG": "pct_not_quit_4w",
+            "PER_NKL_PREG": "pct_lost_to_follow_up",
+        },
+    )
+    validate_data(df, key=["financial_year", "trust_code"], min_years=1)
+    return df
+
+
+def get_maternity_by_deprivation() -> pd.DataFrame:
+    """Share of pregnant women setting a quit date by deprivation quintile (two latest years).
+
+    Returns:
+        DataFrame with ``financial_year``, ``year_start``, ``quintile_code`` (``"1"`` most deprived .. ``"5"``
+        least deprived, ``"6"`` not known), ``quintile`` and ``pct_of_quit_dates``. It is each quintile's share
+        of pregnant women setting a quit date, not a rate per head of population, and is not restricted to
+        adults as :func:`get_by_deprivation` is.
+
+    Raises:
+        NISRADataNotFoundError: If the matrix is missing or empty.
+        NISRAValidationError: If the matrix structure or values are not as expected.
+    """
+    raw = _fetch("maternity_quintile", {"DEP_QUINTILE", "Deprivation quintile"})
+    df = _wide(
+        raw,
+        "maternity_quintile",
+        {"DEP_QUINTILE": "quintile_code", "Deprivation quintile": "quintile"},
+        {"PER_QUITDATE_PREG": "pct_of_quit_dates"},
+    )
+    validate_data(df, key=["financial_year", "quintile_code"], min_years=1)
+    return df
+
+
+def get_by_cigarettes_smoked(day_type: str = "weekday") -> pd.DataFrame:
+    """Quit dates and 4 week outcomes by average cigarettes smoked before the quit date (latest year only).
+
+    Args:
+        day_type: ``"weekday"`` (average per weekday) or ``"weekend"`` (average per weekend day).
+
+    Returns:
+        DataFrame with ``financial_year``, ``year_start``, ``band_code`` (``"1"`` under 10 .. ``"6"`` 40 or more,
+        ``"7"`` unknown), ``cigarettes_band`` (published label), ``quit_dates``, ``pct_of_quit_dates`` and the
+        published outcome percentages of that band's quit dates ``pct_quit_4w``, ``pct_not_quit_4w`` and
+        ``pct_lost_to_follow_up``. Consumption is self-reported at registration.
+
+    Raises:
+        ValueError: If ``day_type`` is not ``"weekday"`` or ``"weekend"``.
+        NISRADataNotFoundError: If the matrix is missing or empty.
+        NISRAValidationError: If the matrix structure or values are not as expected.
+    """
+    if day_type not in _CONSUMPTION_COLUMNS:
+        raise ValueError(f"day_type must be one of {sorted(_CONSUMPTION_COLUMNS)}, got {day_type!r}")
+    code_col, label_col = _CONSUMPTION_COLUMNS[day_type]
+    raw = _fetch(day_type, {code_col, label_col})
+    df = _wide(
+        raw,
+        day_type,
+        {code_col: "band_code", label_col: "cigarettes_band"},
+        {
+            "QUITDATE": "quit_dates",
+            "PER_QUITDATE": "pct_of_quit_dates",
+            "PER_QUIT": "pct_quit_4w",
+            "PER_NQUIT": "pct_not_quit_4w",
+            "PER_NKL": "pct_lost_to_follow_up",
+        },
+    )
+    validate_data(df, key=["financial_year", "band_code"], min_years=1)
+    return df
+
+
+def get_52w_by_deprivation() -> pd.DataFrame:
+    """4 week and 52 week outcomes by deprivation quintile (2023/24 only).
+
+    Returns:
+        DataFrame with ``financial_year``, ``year_start``, ``quintile_code`` (``"1"`` most deprived .. ``"5"`` least
+        deprived, ``"ALL"`` for the total, which also counts people with no recorded quintile), ``quintile``,
+        ``quit_dates``, ``quit_4w``, ``followed_up_52w``, ``quit_52w``, ``pct_quit_52w`` (of all quit dates),
+        ``pct_4w_quitters_still_quit_52w``, ``pct_4w_quitters_resumed_52w``, ``pct_4w_quitters_lost_52w`` and
+        ``pct_quit_4w`` (``quit_4w / quit_dates``, computed). The ``"ALL"`` row equals the Northern Ireland row of
+        :func:`get_by_trust`, not the national series.
+
+    Raises:
+        NISRADataNotFoundError: If the matrix is missing or empty.
+        NISRAValidationError: If the matrix structure or values are not as expected.
+    """
+    raw = _fetch("quintile_52w", {"DEP_QUINTILE", "Deprivation quintile"})
+    df = _wide(
+        raw,
+        "quintile_52w",
+        {"DEP_QUINTILE": "quintile_code", "Deprivation quintile": "quintile"},
+        {
+            "QUITDATE": "quit_dates",
+            "QUIT4W": "quit_4w",
+            "FU52W": "followed_up_52w",
+            "QUIT52W": "quit_52w",
+            "PER_QUIT52W": "pct_quit_52w",
+            "PER_4QUIT52": "pct_4w_quitters_still_quit_52w",
+            "PER_4NQUIT52": "pct_4w_quitters_resumed_52w",
+            "PER_4NKL52": "pct_4w_quitters_lost_52w",
+        },
+    )
+    df["pct_quit_4w"] = df["quit_4w"] / df["quit_dates"] * 100
+    validate_data(df, key=["financial_year", "quintile_code"], min_years=1)
     return df
 
 
