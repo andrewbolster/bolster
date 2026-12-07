@@ -41,6 +41,7 @@ def default_sheets():
             ["injury based on the Abbreviated Injury Scale: 2023-2024"],
             [],
             ["Years", "MAIS 1-2", "MAIS 3+", "MAIS Unknown", "Total"],
+            ["2021 - 2023", 470.0, 66.7, 55.7, 592.4],
             ["2022 - 2024", 466.7, 59.3, 58.0, 584.0],
         ],
         "Table 2": [
@@ -85,8 +86,34 @@ def default_sheets():
             [],
             ["Table 4b: MAIS3+ casualties from road traffic collisions, by age: Northern Ireland, Rolling Average"],
             [],
-            ["Age", "2001 - 2003"],
-            ["0-9", 1.5],
+            ["Age", "2021 - 2023", "2022 - 2024"],
+            ["0-9", 1.5, 2.0],
+            ["70+", 3.0, 4.0],
+            ["Total", 4.5, 6.0],
+            ["Home"],
+        ],
+        "Table 5": [
+            ["Table 5a: MAIS3+ casualties and PSNI reported serious injuries for road traffic collisions, by age and"],
+            ["sex: Northern Ireland: 2020-2024"],
+            [],
+            [None, "MAIS3+", None, None, "PSNI", None, None],
+            ["Age", "Male", "Female", "Total", "Male", "Female", "Total"],
+            ["0-9", 7, 5, 12, 86, 55, 141],
+            ["70+", 44, 37, 81, 222, 219, 441],
+            ["Total", 51, 42, 93, 308, 274, 582],
+            ["Note: age is the age at the time of the collision"],
+            ["Home"],
+            [],
+            [
+                "Table 5b: Proportion of MAIS3+ casualties and PSNI reported serious injuries for road traffic collisions, by age and"
+            ],
+            ["sex: Northern Ireland: 2020-2024"],
+            [],
+            [None, "MAIS3+", None, None, "PSNI", None, None],
+            ["Age", "Male", "Female", "Total", "Male", "Female", "Total"],
+            ["0 to 9", 0.1, 0.1, 0.2, 0.1, 0.1, 0.2],
+            ["Total", 51, 42, 93, 308, 274, 583],
+            ["Home"],
         ],
         "Table 6": [
             ["Table 6a: MAIS3+ casualties and PSNI reported serious injuries for road traffic collisions, by "],
@@ -109,8 +136,24 @@ def default_sheets():
             [],
             ["Table 6d: Number of MAIS 3+ casualties by selected road user type, Northern Ireland 2023-2024"],
             [],
-            ["Year", "Pedestrian"],
-            ["23-24", 12.0],
+            ["Year", "Pedestrian", "Motor cyclist"],
+            ["20-23", 12.0, 8.0],
+            ["20-24", 11.0, 7.5],
+            ["Home"],
+            [],
+            [
+                "Table 6b: Hospital admissions for road traffic collisions, by road user type and severity of injury based "
+            ],
+            ["on the Abbreviated Injury Scale: Northern Ireland: 2020-2024"],
+            [],
+            ["Road User", "type", "MAIS3+", "MAIS 1-2", "MAIS Unknown", "Total"],
+            ["Pedestrian", "Number", 58, 386, 34, 478],
+            ["Pedestrian", "% age", 0.12, 0.81, 0.07, 1, None, None, None, "Total", 0.11, 0.79, 0.1],
+            ["Car", "Number", 139, 906, 185, 1230],
+            ["Car", "% age", 0.11, 0.74, 0.15, 1],
+            ["Total", "Number", 197, 1292, 219, 1708],
+            ["Total", "% age", 0.12, 0.76, 0.12, 1],
+            ["Home"],
         ],
     }
 
@@ -300,6 +343,308 @@ class TestErrors:
             m.get_road_user_comparison()
 
 
+class TestAgeAndSex:
+    def test_long_frame_as_published(self, build):
+        with build():
+            df = m.get_by_age_and_sex()
+        assert list(df.columns) == ["period_start", "period_end", "measure", "age_band", "sex", "count"]
+        assert df["period_start"].unique().tolist() == [2020]
+        assert df["period_end"].unique().tolist() == [2024]
+        assert len(df) == 8  # 2 measures x 2 bands x 2 sexes; Total row and column not returned
+        pick = (df["measure"] == "police_serious_injuries") & (df["age_band"] == "70+")
+        assert df.loc[pick].set_index("sex")["count"].to_dict() == {"male": 222, "female": 219}
+
+    def test_psni_total_is_the_published_5a_figure_not_5b(self, build):
+        with build():
+            df = m.get_by_age_and_sex()
+        assert df[df["measure"] == "police_serious_injuries"]["count"].sum() == 582  # 5b's total says 583
+
+    def test_blank_cell_stays_nan(self, build):
+        with build(set_cell("Table 5", 5, 1, None)):  # MAIS 3+ male 0-9 blank
+            df = m.get_by_age_and_sex()
+        blank = df[(df["measure"] == "mais3_plus") & (df["age_band"] == "0-9") & (df["sex"] == "male")]
+        assert blank["count"].isna().all()
+
+    def test_row_without_a_label_is_ignored(self, build):
+        with build(lambda s: s["Table 5"].insert(7, [None, 1, 1, 2, 1, 1, 2])):
+            assert len(m.get_by_age_and_sex()) == 8
+
+    def test_blank_band_total_skips_the_sum_check(self, build):
+        with build(set_cell("Table 5", 5, 6, None)):
+            assert len(m.get_by_age_and_sex()) == 8
+
+    def test_blank_published_total_skips_the_sum_check(self, build):
+        with build(set_cell("Table 5", 7, 6, None)):
+            assert len(m.get_by_age_and_sex()) == 8
+
+    def test_missing_table(self, build):
+        with build(lambda s: s.pop("Table 5")), pytest.raises(Mais3DataNotFoundError, match="No table titled"):
+            m.get_by_age_and_sex()
+
+    def test_needs_period_in_title(self, build):
+        with (
+            build(set_cell("Table 5", 1, 0, "sex: Northern Ireland")),
+            pytest.raises(Mais3ValidationError, match="no period"),
+        ):
+            m.get_by_age_and_sex()
+
+    def test_needs_both_measures(self, build):
+        with build(set_cell("Table 5", 3, 4, None)), pytest.raises(Mais3ValidationError, match="expected male"):
+            m.get_by_age_and_sex()
+
+    def test_needs_all_three_columns(self, build):
+        with build(set_cell("Table 5", 4, 6, "Other")), pytest.raises(Mais3ValidationError, match="expected male"):
+            m.get_by_age_and_sex()
+
+    def test_unknown_measure_label(self, build):
+        with build(set_cell("Table 5", 3, 1, "Something")), pytest.raises(Mais3ValidationError, match="measure"):
+            m.get_by_age_and_sex()
+
+    def test_non_numeric_cell(self, build):
+        with build(set_cell("Table 5", 5, 1, "n/a")), pytest.raises(Mais3ValidationError, match="Non-numeric"):
+            m.get_by_age_and_sex()
+
+    def test_sexes_must_sum_to_band_total(self, build):
+        with build(set_cell("Table 5", 5, 3, 13)), pytest.raises(Mais3ValidationError, match="male \\+ female"):
+            m.get_by_age_and_sex()
+
+    def test_bands_must_sum_to_total_row(self, build):
+        with build(set_cell("Table 5", 7, 6, 583)), pytest.raises(Mais3ValidationError, match="age bands sum"):
+            m.get_by_age_and_sex()
+
+    def test_cli_table_name(self, build):
+        with build():
+            result = CliRunner().invoke(cli, ["dfi", "mais3-road-casualties", "--table", "age-sex"])
+        assert result.exit_code == 0, result.output
+        assert "police_serious_injuries" in result.output
+
+
+class TestAdmissionsByRoadUserAndSeverity:
+    def test_wide_frame_ignores_percentage_rows_and_side_table(self, build):
+        with build():
+            df = m.get_admissions_by_road_user_and_severity()
+        assert list(df.columns) == [
+            "period_start",
+            "period_end",
+            "road_user",
+            "mais_1_2",
+            "mais_3_plus",
+            "mais_unknown",
+            "total",
+        ]
+        assert df["road_user"].tolist() == ["pedestrian", "car"]
+        assert df["period_start"].unique().tolist() == [2020]
+        assert df["period_end"].unique().tolist() == [2024]
+        assert df.set_index("road_user").loc["car", ["mais_1_2", "mais_3_plus", "mais_unknown", "total"]].tolist() == [
+            906,
+            139,
+            185,
+            1230,
+        ]
+
+    def test_blank_cell_stays_nan_and_skips_checks(self, build):
+        with build(set_cell("Table 6", 29, 3, None)):
+            df = m.get_admissions_by_road_user_and_severity()
+        assert pd.isna(df.set_index("road_user").loc["pedestrian", "mais_1_2"])
+
+    def test_blank_published_total_skips_the_sum_check(self, build):
+        with build(set_cell("Table 6", 33, 3, None)):
+            assert len(m.get_admissions_by_road_user_and_severity()) == 2
+
+    def test_missing_table(self, build):
+        def edit(sheets):
+            del sheets["Table 6"][25:]
+
+        with build(edit), pytest.raises(Mais3DataNotFoundError, match="No table titled"):
+            m.get_admissions_by_road_user_and_severity()
+
+    def test_needs_period_in_title(self, build):
+        with (
+            build(set_cell("Table 6", 26, 0, "on the Abbreviated Injury Scale")),
+            pytest.raises(Mais3ValidationError, match="no period"),
+        ):
+            m.get_admissions_by_road_user_and_severity()
+
+    def test_missing_column(self, build):
+        with build(set_cell("Table 6", 28, 4, "Other")), pytest.raises(Mais3ValidationError, match="missing columns"):
+            m.get_admissions_by_road_user_and_severity()
+
+    def test_non_numeric_cell(self, build):
+        with build(set_cell("Table 6", 29, 2, "n/a")), pytest.raises(Mais3ValidationError, match="Non-numeric"):
+            m.get_admissions_by_road_user_and_severity()
+
+    def test_no_road_user_rows(self, build):
+        def edit(sheets):
+            for row in sheets["Table 6"][29:35]:
+                row[1] = "% age"
+
+        with build(edit), pytest.raises(Mais3DataNotFoundError, match="no road user rows"):
+            m.get_admissions_by_road_user_and_severity()
+
+    def test_needs_total_row(self, build):
+        with (
+            build(set_cell("Table 6", 33, 1, "% age")),
+            pytest.raises(Mais3ValidationError, match="no published Total"),
+        ):
+            m.get_admissions_by_road_user_and_severity()
+
+    def test_severities_must_sum_to_row_total(self, build):
+        with build(set_cell("Table 6", 31, 5, 1231)), pytest.raises(Mais3ValidationError, match="do not sum"):
+            m.get_admissions_by_road_user_and_severity()
+
+    def test_road_users_must_sum_to_total_row(self, build):
+        with build(set_cell("Table 6", 33, 2, 198)), pytest.raises(Mais3ValidationError, match="published total for"):
+            m.get_admissions_by_road_user_and_severity()
+
+    def test_cli_table_name(self, build):
+        with build():
+            result = CliRunner().invoke(cli, ["dfi", "mais3-road-casualties", "--table", "road-user-severity"])
+        assert result.exit_code == 0, result.output
+        assert "pedestrian" in result.output
+
+
+class TestRollingAverages:
+    def test_by_severity(self, build):
+        with build():
+            df = m.get_rolling_average_by_severity()
+        assert df["window_start"].tolist() == [2021, 2022]
+        assert df["window_end"].tolist() == [2023, 2024]
+        assert df["mean_mais_3_plus"].tolist() == [66.7, 59.3]
+        assert list(df.columns) == [
+            "window_start",
+            "window_end",
+            "mean_mais_1_2",
+            "mean_mais_3_plus",
+            "mean_mais_unknown",
+            "mean_total",
+        ]
+
+    def test_by_severity_rows_must_sum(self, build):
+        with build(set_cell("Table 1", 15, 4, 590.0)), pytest.raises(Mais3ValidationError, match="do not sum"):
+            m.get_rolling_average_by_severity()
+
+    def test_by_severity_missing_column(self, build):
+        with build(set_cell("Table 1", 13, 2, "Other")), pytest.raises(Mais3ValidationError, match="missing columns"):
+            m.get_rolling_average_by_severity()
+
+    def test_by_severity_needs_span_rows(self, build):
+        def edit(sheets):
+            for row in sheets["Table 1"][14:16]:
+                row[0] = "Label"
+
+        with build(edit), pytest.raises(Mais3DataNotFoundError, match="No table titled"):
+            m.get_rolling_average_by_severity()
+
+    def test_by_severity_span_must_cover_three_years(self, build):
+        with build(set_cell("Table 1", 15, 0, "2021 - 2024")), pytest.raises(Mais3ValidationError, match="three years"):
+            m.get_rolling_average_by_severity()
+
+    def test_by_age(self, build):
+        with build():
+            df = m.get_rolling_average_by_age()
+        assert list(df.columns) == ["window_start", "window_end", "age_band", "mean_mais_3_plus"]
+        assert df["window_end"].tolist() == [2023, 2023, 2024, 2024]
+        assert df.set_index(["window_end", "age_band"])["mean_mais_3_plus"].to_dict() == {
+            (2023, "0-9"): 1.5,
+            (2023, "70+"): 3.0,
+            (2024, "0-9"): 2.0,
+            (2024, "70+"): 4.0,
+        }
+
+    def test_by_age_blank_cell_stays_nan_and_skips_check(self, build):
+        with build(set_cell("Table 4", 21, 2, None)):
+            df = m.get_rolling_average_by_age()
+        assert df["mean_mais_3_plus"].isna().sum() == 1
+
+    def test_by_age_blank_total_skips_check(self, build):
+        with build(set_cell("Table 4", 23, 1, None)):
+            assert len(m.get_rolling_average_by_age()) == 4
+
+    def test_by_age_bands_must_sum_to_total(self, build):
+        with build(set_cell("Table 4", 23, 2, 7.0)), pytest.raises(Mais3ValidationError, match="ending 2024"):
+            m.get_rolling_average_by_age()
+
+    def test_by_age_needs_span_columns(self, build):
+        def edit(sheets):
+            sheets["Table 4"][20][1] = sheets["Table 4"][20][2] = "x"
+
+        with build(edit), pytest.raises(Mais3DataNotFoundError, match="no three-year span columns"):
+            m.get_rolling_average_by_age()
+
+    def test_by_age_needs_bands(self, build):
+        def edit(sheets):
+            for row in sheets["Table 4"][21:24]:
+                row[0] = None
+
+        with build(edit), pytest.raises(Mais3DataNotFoundError, match="no age band rows"):
+            m.get_rolling_average_by_age()
+
+    def test_by_age_non_numeric_cell(self, build):
+        with build(set_cell("Table 4", 21, 1, "n/a")), pytest.raises(Mais3ValidationError, match="Non-numeric"):
+            m.get_rolling_average_by_age()
+
+    def test_by_age_missing_table(self, build):
+        def edit(sheets):
+            del sheets["Table 4"][18:]
+
+        with build(edit), pytest.raises(Mais3DataNotFoundError, match="No table titled"):
+            m.get_rolling_average_by_age()
+
+    def test_by_road_user_short_span_labels(self, build):
+        with build():
+            df = m.get_rolling_average_by_road_user()
+        assert list(df.columns) == ["window_start", "window_end", "road_user", "mean_mais_3_plus"]
+        assert df["window_start"].unique().tolist() == [2021, 2022]
+        assert df["road_user"].unique().tolist() == ["motor_cyclist", "pedestrian"]
+        assert df.set_index(["window_end", "road_user"])["mean_mais_3_plus"].to_dict() == {
+            (2023, "motor_cyclist"): 8.0,
+            (2023, "pedestrian"): 12.0,
+            (2024, "motor_cyclist"): 7.5,
+            (2024, "pedestrian"): 11.0,
+        }
+
+    def test_by_road_user_needs_columns(self, build):
+        def edit(sheets):
+            sheets["Table 6"][20][1] = sheets["Table 6"][20][2] = None
+
+        with build(edit), pytest.raises(Mais3ValidationError, match="road user columns"):
+            m.get_rolling_average_by_road_user()
+
+    def test_by_road_user_non_numeric_cell(self, build):
+        with build(set_cell("Table 6", 21, 1, "n/a")), pytest.raises(Mais3ValidationError, match="Non-numeric"):
+            m.get_rolling_average_by_road_user()
+
+    def test_by_road_user_needs_span_rows(self, build):
+        def edit(sheets):
+            sheets["Table 6"][21][0] = sheets["Table 6"][22][0] = "x"
+
+        with build(edit), pytest.raises(Mais3DataNotFoundError, match="No table titled"):
+            m.get_rolling_average_by_road_user()
+
+    @pytest.mark.parametrize("table", ["rolling-severity", "rolling-age", "rolling-road-user"])
+    def test_cli_table_names(self, build, table):
+        with build():
+            result = CliRunner().invoke(cli, ["dfi", "mais3-road-casualties", "--table", table])
+        assert result.exit_code == 0, result.output
+        assert "window_end" in result.output
+
+
+class TestSpanHelpers:
+    @pytest.mark.parametrize(
+        ("label", "expected"),
+        [("1999 - 2001", (1999, 2001)), ("2022-2024", (2022, 2024)), ("19-01", (1999, 2001)), ("20-24", (2022, 2024))],
+    )
+    def test_parse_window(self, label, expected):
+        assert m._parse_window(label) == expected
+
+    @pytest.mark.parametrize("label", [None, "", "Total", "2024", "1999-2024 x"])
+    def test_parse_window_ignores_other_cells(self, label):
+        assert m._parse_window(label) is None
+
+    def test_title_period_uses_the_last_period(self):
+        assert m._title_period("Table 5a: by age: 1999-2024, now 2020-2024", "x") == (2020, 2024)
+
+
 class TestHelpers:
     @pytest.mark.parametrize(
         ("value", "expected"),
@@ -441,3 +786,12 @@ class TestLive:
         assert df["year"].is_monotonic_increasing
         assert (df["mais3_plus"] < df["admissions"]).all()
         assert df["police_serious_injuries"].notna().all()
+
+    def test_latest_publication_reads_remaining_tables(self):
+        """One light smoke test of the five-year and rolling-average tables (the page cache is bypassed)."""
+        age_sex = m.get_by_age_and_sex(force_refresh=True)
+        assert set(age_sex["sex"]) == {"male", "female"}
+        assert age_sex["count"].notna().all()
+        by_severity = m.get_rolling_average_by_severity()
+        assert by_severity["window_end"].is_monotonic_increasing
+        assert (by_severity["window_end"] - by_severity["window_start"] == 2).all()

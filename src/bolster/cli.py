@@ -12702,7 +12702,20 @@ def dfi_school_travel_cmd(table, breakdown, question, list_questions, output_for
 @click.option(
     "--table",
     type=click.Choice(
-        ["vs-police", "severity", "sex", "age", "road-user", "road-user-comparison"], case_sensitive=False
+        [
+            "vs-police",
+            "severity",
+            "sex",
+            "age",
+            "road-user",
+            "road-user-comparison",
+            "age-sex",
+            "road-user-severity",
+            "rolling-severity",
+            "rolling-age",
+            "rolling-road-user",
+        ],
+        case_sensitive=False,
     ),
     default="vs-police",
     help="Which table to return (default: vs-police)",
@@ -12734,6 +12747,11 @@ def dfi_mais3_cmd(table, output_format, force_refresh, save):
 
             bolster dfi mais3-road-casualties --table road-user
 
+        Latest five years by age band and sex, or three-year rolling averages::
+
+            bolster dfi mais3-road-casualties --table age-sex
+            bolster dfi mais3-road-casualties --table rolling-severity
+
     Source:
         https://www.infrastructure-ni.gov.uk/articles/clinically-serious-injured-mais-3-road-casualties-northern-ireland
     """
@@ -12747,6 +12765,11 @@ def dfi_mais3_cmd(table, output_format, force_refresh, save):
         "age": dfi_mais3.get_by_age,
         "road-user": dfi_mais3.get_by_road_user,
         "road-user-comparison": dfi_mais3.get_road_user_comparison,
+        "age-sex": dfi_mais3.get_by_age_and_sex,
+        "road-user-severity": dfi_mais3.get_admissions_by_road_user_and_severity,
+        "rolling-severity": dfi_mais3.get_rolling_average_by_severity,
+        "rolling-age": dfi_mais3.get_rolling_average_by_age,
+        "rolling-road-user": dfi_mais3.get_rolling_average_by_road_user,
     }
 
     try:
