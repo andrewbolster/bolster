@@ -1,5 +1,10 @@
 # Changelog
 
+## \[0.12.11\] - 2026-12-07
+
+- feat(nisra): add homelessness tables to the housing bulletin (#2420)
+- feat(health_ni): add Direct Payment statistics (#2419)
+
 ## \[0.12.10\] - 2026-12-05
 
 - feat(health_ni): add Direct Payment statistics (#2419)
