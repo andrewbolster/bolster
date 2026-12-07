@@ -1,5 +1,9 @@
 # Changelog
 
+## \[0.12.11\] - 2026-12-07
+
+- feat(dfi): read the remaining MAIS 3+ workbook tables (#2423)
+
 ## \[0.12.10\] - 2026-12-05
 
 - feat(health_ni): add Direct Payment statistics (#2419)
