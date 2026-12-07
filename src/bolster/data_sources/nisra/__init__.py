@@ -41,7 +41,7 @@ Available modules:
     - work_quality: Work Quality NI — seventeen indicators of job quality for employees
     - workless_households: Working/mixed/workless households (LFS) — NI series since 1996
     - homelessness: NI Homelessness Bulletin — biannual presentations/acceptances by LGD (DfC/NIHE)
-    - housing_bulletin: NI Housing Bulletin — quarterly social housing supply, stock, waiting list, sales (DfC)
+    - housing_bulletin: NI Housing Bulletin — quarterly social housing supply, stock, waiting list, homelessness, sales (DfC)
     - housing_stock: NI Housing Stock annual statistics by property type (DoF/LPS)
     - public_confidence: Public Awareness of and Trust in Official Statistics (PCOS)
 

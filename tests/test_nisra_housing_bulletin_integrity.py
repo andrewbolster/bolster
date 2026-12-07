@@ -175,7 +175,7 @@ class TestValidation:
 
 class TestTableDispatch:
     def test_list_tables_is_complete(self):
-        assert len(hb.list_tables()) == 9
+        assert len(hb.list_tables()) == 15
 
     def test_unknown_table_rejected(self):
         with pytest.raises(NISRADataNotFoundError, match="Unknown table"):
@@ -187,6 +187,10 @@ class TestTableDispatchLive:
     @pytest.mark.parametrize("table", [t for t in hb.list_tables() if t != "stock"])
     def test_every_table_returns_valid_data(self, table):
         df = hb.get_latest_data(table=table)
+        if table == "acceptances-reason":
+            # The source publishes one negative adjustment (2017/18 Jan-Mar, fire/flood, -9).
+            assert (df["households"] < 0).sum() == 1
+            df = df[df["households"] >= 0]
         assert hb.validate_data(df) is True
 
     def test_stock_table_raises_on_current_edition(self):
@@ -716,3 +720,37 @@ class TestCrossValidation:
         shared = fda.index.intersection(by_lgd.index)
         assert len(shared) >= 10
         assert (fda[shared] > by_lgd[shared]).all()
+
+
+@pytest.mark.network
+class TestHomelessnessTablesLive:
+    """Light smoke test of tables 2.4 to 2.7 against the latest bulletin."""
+
+    @pytest.fixture(scope="class")
+    def by_reason(self):
+        return hb.get_presentations_by_reason()
+
+    @pytest.fixture(scope="class")
+    def by_type(self):
+        return hb.get_presentations_by_household_type()
+
+    def test_reason_table_shape(self, by_reason):
+        assert {"Domestic abuse", "Total"} <= set(by_reason["reason"])
+        assert by_reason["financial_year"].min() == "2016/17"
+        assert set(by_reason["status"]) <= {"final", "provisional", "revised"}
+
+    def test_reason_and_household_type_totals_agree_for_a_completed_year(self, by_reason, by_type):
+        def total(df, column):
+            rows = df[(df[column] == "Total") & (df["period"] == "Total") & (df["financial_year"] == "2025/26")]
+            return rows["households"].iloc[0]
+
+        assert total(by_reason, "reason") == total(by_type, "household_type")
+
+    def test_acceptances_are_a_subset_of_presentations(self, by_reason):
+        accepted = hb.get_acceptances_by_reason()
+        keys = ["financial_year", "period"]
+        merged = accepted.query("reason == 'Total'").merge(
+            by_reason.query("reason == 'Total'"), on=keys, suffixes=("_accepted", "_presented")
+        )
+        assert not merged.empty
+        assert (merged["households_accepted"] <= merged["households_presented"]).all()
