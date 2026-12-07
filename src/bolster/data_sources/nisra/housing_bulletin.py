@@ -20,9 +20,14 @@ which this module does not read. :func:`get_dwelling_stock_by_tenure` raises
 pinned Jan-Mar 2026 bulletin, which still carries the table, only with
 ``allow_fallback=True``.
 
-Note: The bulletin also contains homelessness tables (2.4–2.7). Those are
-deliberately **not** parsed here — the richer, LGD-level homelessness series is
-already available via :mod:`bolster.data_sources.nisra.homelessness`.
+Note: Tables 2.4 to 2.7 (households presenting and accepted as homeless, by reason and
+by household type) and tables 2.1a and 2.2a (waiting lists in individuals) are in the
+Jul-Sep 2026 bulletin onwards. Each is located by its expected sheet name, checked
+against its title, and otherwise searched for by title among the other sheets; a bulletin
+without one raises :class:`NISRADataNotFoundError` naming the edition. The homelessness
+tables are quarterly and Northern Ireland-wide, broken down by reason or household type.
+The six-monthly, district-level presentations and acceptances totals are in
+:mod:`bolster.data_sources.nisra.homelessness`, a separate DfC publication.
 
 Publisher:
     Department for Communities NI (DfC).
@@ -78,10 +83,24 @@ _SHEET_ALLOCATIONS_LGD = "T2_3"
 _SHEET_SALES_TREND = "T3_1"
 _SHEET_SALES_LGD = "T3_2"
 _SHEET_AFFORDABLE_WARMTH = "T4_1"
+_SHEET_WAITING_LIST_INDIVIDUALS = "T2_1a"
+_SHEET_WAITING_LIST_INDIVIDUALS_LGD = "T2_2a"
+_SHEET_PRESENTING_REASON = "T2_4"
+_SHEET_PRESENTING_TYPE = "T2_5"
+_SHEET_ACCEPTED_REASON = "T2_6"
+_SHEET_ACCEPTED_TYPE = "T2_7"
+
+# Titles of the Jul-Sep 2026 sheets above, matched case-insensitively against each sheet's first cell.
+_TITLE_WAITING_LIST_INDIVIDUALS = "waiting lists (individuals)"
+_TITLE_WAITING_LIST_INDIVIDUALS_LGD = "waiting lists by local government district (individuals)"
+_TITLE_PRESENTING_REASON = "Households Presenting As Homeless By Reason"
+_TITLE_PRESENTING_TYPE = "Households Presenting As Homeless By Household Type"
+_TITLE_ACCEPTED_REASON = "Homeless Households Accepted As Full Duty Applicants By Reason"
+_TITLE_ACCEPTED_TYPE = "Households Accepted As Homeless By Household Type"
 
 _KNOWN_LGDS = frozenset({d.name for d in LGDS} | {"Northern Ireland"})
 
-_FINANCIAL_YEAR_RE = re.compile(r"(\d{4})\s*[/-]\s*(\d{2})")
+_FINANCIAL_YEAR_RE = re.compile(r"(\d{4})\s*[/-]\s*(?:\d{2})?(\d{2})")
 _QUARTER_ALIASES = {
     "apr": "Apr-Jun",
     "jul": "Jul-Sep",
@@ -176,7 +195,8 @@ def normalise_financial_year(label: object) -> str | None:
     """Normalise a financial year label to ``YYYY/YY`` form.
 
     Args:
-        label: Raw cell value, e.g. ``'2021-22'``, ``'2010/11'``, ``'Year 2005-06'``.
+        label: Raw cell value, e.g. ``'2021-22'``, ``'2010/11'``, ``'Year 2005-06'``,
+            ``'2016-2017'``.
 
     Returns:
         Normalised label, or ``None`` if no financial year is present.
@@ -186,6 +206,8 @@ def normalise_financial_year(label: object) -> str | None:
         '2021/22'
         >>> normalise_financial_year('Year 2005-06')
         '2005/06'
+        >>> normalise_financial_year('2016-2017')
+        '2016/17'
         >>> normalise_financial_year('Apr - Jun') is None
         True
     """
@@ -329,6 +351,28 @@ def _parse_supply_sheet(raw: pd.DataFrame, value_name: str) -> pd.DataFrame:
             block, block_label = [], None
             break
 
+    return pd.DataFrame(records)
+
+
+def _parse_year_quarter_table(raw: pd.DataFrame, columns: dict[int, str]) -> pd.DataFrame:
+    """Parse a sheet whose rows are financial-year headers followed by their quarters."""
+    records: list[dict[str, object]] = []
+    current_year: str | None = None
+    for row_idx in range(4, raw.shape[0]):
+        label = raw.iat[row_idx, 0]
+        if label is None or pd.isna(label):
+            continue
+        year = normalise_financial_year(label)
+        if year is not None:
+            current_year = year
+            continue
+        quarter = normalise_quarter(label)
+        if quarter is None or current_year is None:
+            continue
+        record: dict[str, object] = {"financial_year": current_year, "quarter": quarter}
+        for col, name in columns.items():
+            record[name] = _clean_number(raw.iat[row_idx, col])
+        records.append(record)
     return pd.DataFrame(records)
 
 
@@ -536,25 +580,7 @@ def get_waiting_list_trend(force_refresh: bool = False, allow_fallback: bool = F
         7: "total_allocations",
     }
 
-    records: list[dict[str, object]] = []
-    current_year: str | None = None
-    for row_idx in range(4, raw.shape[0]):
-        label = raw.iat[row_idx, 0]
-        if label is None or pd.isna(label):
-            continue
-        year = normalise_financial_year(label)
-        if year is not None:
-            current_year = year
-            continue
-        quarter = normalise_quarter(label)
-        if quarter is None or current_year is None:
-            continue
-        record: dict[str, object] = {"financial_year": current_year, "quarter": quarter}
-        for col, name in columns.items():
-            record[name] = _clean_number(raw.iat[row_idx, col])
-        records.append(record)
-
-    return _finish(pd.DataFrame(records), source)
+    return _finish(_parse_year_quarter_table(raw, columns), source)
 
 
 def get_waiting_list_by_district(force_refresh: bool = False, allow_fallback: bool = False) -> pd.DataFrame:
@@ -764,25 +790,392 @@ def get_affordable_warmth(force_refresh: bool = False, allow_fallback: bool = Fa
         5: "annual_spend_to_date",
     }
 
+    return _finish(_parse_year_quarter_table(raw, columns), source)
+
+
+# ---------------------------------------------------------------------------
+# Demand tables added in the Jul-Sep 2026 bulletin: waiting lists in individuals
+# and the quarterly NIHE homelessness tables (2.4 - 2.7).
+# ---------------------------------------------------------------------------
+
+_FOOTNOTE_REF_RE = re.compile(r"(?<=[A-Za-z)])\d+(?:,\d+)*$")
+_AGE_BAND_PARENT_RE = re.compile(r"^(Single (?:males|females)) \d")
+
+
+def _clean_label(label: object) -> str:
+    """Tidy a column header: collapse spaces, drop trailing footnote numbers, fix known typos."""
+    text = re.sub(r"\s+", " ", str(label)).strip()
+    text = _FOOTNOTE_REF_RE.sub("", text).strip()
+    text = re.sub(r"\s*/\s*", "/", text)
+    text = re.sub(r"(?<=[a-z])(?=\d)", " ", text)
+    return re.sub(r"\s*-\s*generic", " - generic", text, flags=re.IGNORECASE)
+
+
+class _Column(NamedTuple):
+    """How one header of a by-reason or by-household-type table is read."""
+
+    category: str
+    parent: str | None = None
+    extra: str | None = None
+
+
+def _classify_reason(label: str) -> _Column:
+    """Read a by-reason header: sub-reasons of Intimidation and of Accommodation not reasonable name their parent."""
+    lowered = label.lower()
+    if lowered == "total":
+        return _Column("Total")
+    if lowered == "live full duty applicants":
+        return _Column("Total", extra="live_full_duty")
+    if lowered == "discharged full duty applicants":
+        return _Column("Total", extra="discharged_full_duty")
+    if label.startswith("Intimidation: "):
+        return _Column(label, parent="Intimidation")
+    if label.startswith("ANR: ") or lowered == "accommodation not reasonable - generic":
+        return _Column(label, parent="Accommodation not reasonable")
+    return _Column(label)
+
+
+def _classify_household_type(label: str) -> _Column:
+    """Read a by-household-type header: age bands name their parent, ``... Total`` columns are the parent."""
+    lowered = label.lower()
+    if lowered.startswith("total individuals"):
+        return _Column("Total", extra="individuals")
+    if lowered.startswith("total"):
+        return _Column("Total")
+    band = _AGE_BAND_PARENT_RE.match(label)
+    if band:
+        return _Column(label, parent=band.group(1))
+    if label.endswith(" Total"):
+        return _Column(label.removesuffix(" Total"))
+    return _Column(label)
+
+
+def _locate_sheet(workbook: pd.ExcelFile, sheet: str, title: str, source: _Source) -> str:
+    """Find the sheet whose title contains ``title``, trying the expected sheet name first.
+
+    The edition is named in the error so a renumbered or dropped table is never
+    replaced by a neighbouring one.
+    """
+    wanted = re.sub(r"\s+", " ", title).strip().lower()
+    names = [str(n) for n in workbook.sheet_names]
+
+    def _has_title(name: str) -> bool:
+        raw = parse_sheet(workbook, name, header=None, nrows=1)
+        return not raw.empty and wanted in re.sub(r"\s+", " ", str(raw.iat[0, 0])).lower()
+
+    for name in [sheet, *(n for n in names if n != sheet)]:
+        if name in names and _has_title(name):
+            return name
+    raise NISRADataNotFoundError(
+        f"no sheet titled {title!r} (expected {sheet}) in the {source.edition} bulletin ({source.url}); "
+        f"sheets present: {', '.join(names)}"
+    )
+
+
+def _load_titled_sheet(source: _Source, sheet: str, title: str) -> pd.DataFrame:
+    """Read the sheet titled ``title`` from the resolved bulletin with no header inference."""
+    workbook = _open_workbook(source.path)
+    return parse_sheet(workbook, _locate_sheet(workbook, sheet, title, source), header=None)
+
+
+def _period_of(label: object) -> str | None:
+    """Quarter of a row label, ``'Total'`` for the year's total row, else ``None``."""
+    quarter = normalise_quarter(label)
+    if quarter is not None:
+        return quarter
+    if str(label).strip().lower().startswith("total"):
+        return "Total"
+    return None
+
+
+def _parse_period_table(
+    raw: pd.DataFrame,
+    header_label: str,
+    classify: Callable[[str], _Column],
+    category_name: str,
+    parent_name: str,
+) -> pd.DataFrame:
+    """Parse a quarterly table with one column per category into long format.
+
+    Rows are financial-year headers (``2023-24``) each followed by four
+    quarters and a ``Total`` row. The header block runs from the row whose first
+    cell is ``header_label`` to the first year row, and a column takes the
+    lowest non-empty label in that block. Columns the classifier marks as
+    extras (individuals; live and discharged full duty applicants) are only
+    published for the grand total and are attached to that row.
+    """
+    header_row = next((i for i in range(raw.shape[0]) if str(raw.iat[i, 0]).strip().lower() == header_label), None)
+    first_year = None
+    if header_row is not None:
+        first_year = next(
+            (i for i in range(header_row + 1, raw.shape[0]) if normalise_financial_year(raw.iat[i, 0]) is not None),
+            None,
+        )
+    if header_row is None or first_year is None:
+        raise NISRAValidationError(f"No {header_label!r} header row followed by financial-year rows was found")
+
+    columns: dict[int, _Column] = {}
+    for col in range(1, raw.shape[1]):
+        labels = [raw.iat[i, col] for i in range(header_row, first_year) if not pd.isna(raw.iat[i, col])]
+        if labels:
+            columns[col] = classify(_clean_label(labels[-1]))
+    extras = sorted({c.extra for c in columns.values() if c.extra})
+
     records: list[dict[str, object]] = []
     current_year: str | None = None
-    for row_idx in range(4, raw.shape[0]):
+    for row_idx in range(first_year, raw.shape[0]):
         label = raw.iat[row_idx, 0]
-        if label is None or pd.isna(label):
+        if pd.isna(label):
             continue
         year = normalise_financial_year(label)
         if year is not None:
             current_year = year
             continue
-        quarter = normalise_quarter(label)
-        if quarter is None or current_year is None:
+        period = _period_of(label)
+        if period is None:
             continue
-        record: dict[str, object] = {"financial_year": current_year, "quarter": quarter}
-        for col, name in columns.items():
-            record[name] = _clean_number(raw.iat[row_idx, col])
-        records.append(record)
+        status = _revision_status(label)
+        extra_values: dict[str, object] = {}
+        total_record: dict[str, object] | None = None
+        for col, column in columns.items():
+            value = _clean_number(raw.iat[row_idx, col])
+            if value is None:
+                continue
+            if column.extra:
+                extra_values[column.extra] = value
+                continue
+            record: dict[str, object] = {
+                "financial_year": current_year,
+                "period": period,
+                category_name: column.category,
+                parent_name: column.parent,
+                "households": value,
+                "status": status,
+            }
+            if column.category == "Total":
+                total_record = record
+            records.append(record)
+        if total_record is not None:
+            total_record.update(extra_values)
 
-    return _finish(pd.DataFrame(records), source)
+    if not records:
+        raise NISRAValidationError(f"The {header_label!r} table has no data rows")
+    order = ["financial_year", "period", category_name, parent_name, "households", *extras, "status"]
+    return pd.DataFrame(records, columns=order)
+
+
+def get_waiting_list_individuals(force_refresh: bool = False, allow_fallback: bool = False) -> pd.DataFrame:
+    """Social housing waiting list in individuals by quarter (table 2.1a).
+
+    Counts the people in the applicant households that :func:`get_waiting_list_trend`
+    counts as households. The table starts in Jul-Sep 2025.
+
+    Args:
+        force_refresh: If ``True``, bypass the local cache and re-download.
+        allow_fallback: If ``True``, serve the pinned Jan-Mar 2026 bulletin when the latest one
+            cannot be found; the result is then marked (``fallback_used``, ``requested_period`` and
+            ``served_period`` columns, ``df.attrs["fallback"]``, a
+            :class:`~bolster.utils.fallback.FallbackWarning`). If ``False`` (default), raise.
+
+    Returns:
+        DataFrame with columns **financial_year**, **quarter**,
+        **total_individuals**, **individuals_in_housing_stress**,
+        **individuals_with_fda_status**.
+
+    Raises:
+        NISRADataNotFoundError: If the resolved bulletin has no table 2.1a.
+
+    Example:
+        >>> df = get_waiting_list_individuals()
+        >>> bool((df['total_individuals'] > df['individuals_with_fda_status']).all())
+        True
+    """
+    source = _download(force_refresh, allow_fallback)
+    raw = _load_titled_sheet(source, _SHEET_WAITING_LIST_INDIVIDUALS, _TITLE_WAITING_LIST_INDIVIDUALS)
+    columns = {
+        1: "total_individuals",
+        2: "individuals_in_housing_stress",
+        3: "individuals_with_fda_status",
+    }
+    return _finish(_parse_year_quarter_table(raw, columns), source)
+
+
+def get_waiting_list_individuals_by_district(force_refresh: bool = False, allow_fallback: bool = False) -> pd.DataFrame:
+    """Social housing waiting list in individuals by district (table 2.2a).
+
+    Args:
+        force_refresh: If ``True``, bypass the local cache and re-download.
+        allow_fallback: If ``True``, serve the pinned Jan-Mar 2026 bulletin when the latest one
+            cannot be found; the result is then marked (``fallback_used``, ``requested_period`` and
+            ``served_period`` columns, ``df.attrs["fallback"]``, a
+            :class:`~bolster.utils.fallback.FallbackWarning`). If ``False`` (default), raise.
+
+    Returns:
+        DataFrame with one row per LGD plus ``'Northern Ireland'`` and columns **lgd**,
+        **total_individuals**, **individuals_in_housing_stress**,
+        **individuals_with_fda_status**. Figures are a snapshot at the end of the reporting quarter.
+
+    Raises:
+        NISRADataNotFoundError: If the resolved bulletin has no table 2.2a.
+
+    Example:
+        >>> df = get_waiting_list_individuals_by_district()
+        >>> len(df)
+        12
+    """
+    source = _download(force_refresh, allow_fallback)
+    raw = _load_titled_sheet(source, _SHEET_WAITING_LIST_INDIVIDUALS_LGD, _TITLE_WAITING_LIST_INDIVIDUALS_LGD)
+    columns = {
+        1: "total_individuals",
+        2: "individuals_in_housing_stress",
+        3: "individuals_with_fda_status",
+    }
+    return _finish(_parse_lgd_table(raw, header_row=2, columns=columns), source)
+
+
+def get_presentations_by_reason(force_refresh: bool = False, allow_fallback: bool = False) -> pd.DataFrame:
+    """Households presenting as homeless by reason and quarter (table 2.4).
+
+    Northern Ireland totals from NIHE casework records, 2016/17 onwards. This is the
+    quarterly, by-reason view of the series that :mod:`bolster.data_sources.nisra.homelessness`
+    publishes six-monthly by district: for a shared period the two ``Northern Ireland`` totals
+    are the same measure, but the two workbooks are revised independently.
+
+    Args:
+        force_refresh: If ``True``, bypass the local cache and re-download.
+        allow_fallback: If ``True``, serve the pinned Jan-Mar 2026 bulletin when the latest one
+            cannot be found; the result is then marked (``fallback_used``, ``requested_period`` and
+            ``served_period`` columns, ``df.attrs["fallback"]``, a
+            :class:`~bolster.utils.fallback.FallbackWarning`). If ``False`` (default), raise.
+
+    Returns:
+        Long-format DataFrame with columns:
+
+        - **financial_year** (str): e.g. ``'2025/26'``.
+        - **period** (str): a quarter, or ``'Total'`` for the year's total row. The total for the
+          in-progress year covers the published quarters only.
+        - **reason** (str): e.g. ``'Domestic abuse'``, ``'Accommodation not reasonable'``,
+          ``'ANR: Overcrowding'``, ``'Total'``.
+        - **parent_reason** (str | None): ``'Intimidation'`` or ``'Accommodation not reasonable'``
+          for their sub-reasons, otherwise ``None``. Sub-reasons are part of their parent, so
+          exclude them (``parent_reason.isna()``) before summing reasons.
+        - **households** (float): Households presenting. Cells the source marks ``..`` (not
+          available), ``*`` (suppressed) or ``-`` are omitted.
+        - **status** (str): ``'final'``, ``'provisional'`` or ``'revised'``, from any
+          ``(P)``/``(R)`` marker on the period label. NIHE can revise every quarter.
+
+        Intimidation is reported until 2024/25 (a rule removed on 31 March 2025); ``'Hate Crime'`` and
+        ``'Violence/Risk of Violence'`` are reported from 2025/26.
+
+    Raises:
+        NISRADataNotFoundError: If the resolved bulletin has no table 2.4.
+
+    Example:
+        >>> df = get_presentations_by_reason()
+        >>> 'Domestic abuse' in set(df['reason'])
+        True
+    """
+    source = _download(force_refresh, allow_fallback)
+    raw = _load_titled_sheet(source, _SHEET_PRESENTING_REASON, _TITLE_PRESENTING_REASON)
+    table = _parse_period_table(raw, "reason", _classify_reason, "reason", "parent_reason")
+    return _finish(table, source)
+
+
+def get_presentations_by_household_type(force_refresh: bool = False, allow_fallback: bool = False) -> pd.DataFrame:
+    """Households presenting as homeless by household type and quarter (table 2.5).
+
+    Args:
+        force_refresh: If ``True``, bypass the local cache and re-download.
+        allow_fallback: If ``True``, serve the pinned Jan-Mar 2026 bulletin when the latest one
+            cannot be found; the result is then marked (``fallback_used``, ``requested_period`` and
+            ``served_period`` columns, ``df.attrs["fallback"]``, a
+            :class:`~bolster.utils.fallback.FallbackWarning`). If ``False`` (default), raise.
+
+    Returns:
+        Long-format DataFrame with columns **financial_year**, **period** (a quarter or
+        ``'Total'``), **household_type** (``'Single males'``, ``'Single females'``,
+        ``'Couples'``, ``'Families'``, ``'Pensioner Households'``, ``'Undefined'``, the age
+        bands, ``'Total'``), **parent_type** (``'Single males'`` or ``'Single females'`` for their
+        16-25 and 26-59 age bands, otherwise ``None``), **households** (float),
+        **individuals** (float; people in the presenting households, published for the
+        ``'Total'`` row from 2026/27 only) and **status** (as in
+        :func:`get_presentations_by_reason`).
+
+    Raises:
+        NISRADataNotFoundError: If the resolved bulletin has no table 2.5.
+
+    Example:
+        >>> df = get_presentations_by_household_type()
+        >>> 'Families' in set(df['household_type'])
+        True
+    """
+    source = _download(force_refresh, allow_fallback)
+    raw = _load_titled_sheet(source, _SHEET_PRESENTING_TYPE, _TITLE_PRESENTING_TYPE)
+    table = _parse_period_table(raw, "household type", _classify_household_type, "household_type", "parent_type")
+    return _finish(table, source)
+
+
+def get_acceptances_by_reason(force_refresh: bool = False, allow_fallback: bool = False) -> pd.DataFrame:
+    """Households accepted as full duty applicants by reason and quarter (table 2.6).
+
+    Acceptances are a subset of presentations (:func:`get_presentations_by_reason`): the
+    households NIHE accepted as statutorily homeless in the quarter, not the presentations
+    received in it.
+
+    Args:
+        force_refresh: If ``True``, bypass the local cache and re-download.
+        allow_fallback: If ``True``, serve the pinned Jan-Mar 2026 bulletin when the latest one
+            cannot be found; the result is then marked (``fallback_used``, ``requested_period`` and
+            ``served_period`` columns, ``df.attrs["fallback"]``, a
+            :class:`~bolster.utils.fallback.FallbackWarning`). If ``False`` (default), raise.
+
+    Returns:
+        Long-format DataFrame shaped as :func:`get_presentations_by_reason`, with two further
+        columns filled only on the ``'Total'`` reason rows: **discharged_full_duty** and
+        **live_full_duty** (households accepted in the quarter whose full duty had or had not been
+        discharged at the end of it). Sub-reasons of Intimidation use the source's own
+        breakdown, which differs from table 2.4. The source publishes one negative value
+        (2017/18 Jan-Mar, ``'Fire/flood/other emergency'``, -9), kept as published.
+
+    Raises:
+        NISRADataNotFoundError: If the resolved bulletin has no table 2.6.
+
+    Example:
+        >>> df = get_acceptances_by_reason()
+        >>> 'live_full_duty' in df.columns
+        True
+    """
+    source = _download(force_refresh, allow_fallback)
+    raw = _load_titled_sheet(source, _SHEET_ACCEPTED_REASON, _TITLE_ACCEPTED_REASON)
+    table = _parse_period_table(raw, "reason", _classify_reason, "reason", "parent_reason")
+    return _finish(table, source)
+
+
+def get_acceptances_by_household_type(force_refresh: bool = False, allow_fallback: bool = False) -> pd.DataFrame:
+    """Households accepted as homeless by household type and quarter (table 2.7).
+
+    Args:
+        force_refresh: If ``True``, bypass the local cache and re-download.
+        allow_fallback: If ``True``, serve the pinned Jan-Mar 2026 bulletin when the latest one
+            cannot be found; the result is then marked (``fallback_used``, ``requested_period`` and
+            ``served_period`` columns, ``df.attrs["fallback"]``, a
+            :class:`~bolster.utils.fallback.FallbackWarning`). If ``False`` (default), raise.
+
+    Returns:
+        Long-format DataFrame shaped as :func:`get_presentations_by_household_type`, from 2021/22.
+
+    Raises:
+        NISRADataNotFoundError: If the resolved bulletin has no table 2.7.
+
+    Example:
+        >>> df = get_acceptances_by_household_type()
+        >>> df['financial_year'].min()
+        '2021/22'
+    """
+    source = _download(force_refresh, allow_fallback)
+    raw = _load_titled_sheet(source, _SHEET_ACCEPTED_TYPE, _TITLE_ACCEPTED_TYPE)
+    table = _parse_period_table(raw, "household type", _classify_household_type, "household_type", "parent_type")
+    return _finish(table, source)
 
 
 _TABLES: dict[str, Callable[..., pd.DataFrame]] = {
@@ -795,6 +1188,12 @@ _TABLES: dict[str, Callable[..., pd.DataFrame]] = {
     "sales": get_new_dwelling_sales,
     "sales-district": get_new_dwelling_sales_by_district,
     "affordable-warmth": get_affordable_warmth,
+    "waiting-list-individuals": get_waiting_list_individuals,
+    "waiting-list-individuals-district": get_waiting_list_individuals_by_district,
+    "presentations-reason": get_presentations_by_reason,
+    "presentations-household-type": get_presentations_by_household_type,
+    "acceptances-reason": get_acceptances_by_reason,
+    "acceptances-household-type": get_acceptances_by_household_type,
 }
 
 

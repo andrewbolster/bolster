@@ -573,13 +573,21 @@ Housing Bulletin
 ~~~~~~~~~~~~~~~~
 
 NI Housing Bulletin (DfC) — quarterly housing statistics compiled from NIHE,
-LPS and NHBC administrative sources. Nine tables: social housing starts and
+LPS and NHBC administrative sources. Fifteen tables: social housing starts and
 completions by tenure, dwelling stock by tenure and district, the social
-housing waiting list and allocations, new dwelling sales and average prices,
-and the Affordable Warmth Scheme.
+housing waiting list and allocations (in households, and from the Jul-Sep 2026
+edition in individuals), new dwelling sales and average prices, the Affordable
+Warmth Scheme, and the quarterly homelessness tables (households presenting and
+accepted as homeless, by reason and by household type).
 
-Homelessness tables from the same workbook are not parsed here — the richer
-LGD-level series lives in :mod:`bolster.data_sources.nisra.homelessness`.
+The homelessness tables are Northern Ireland-wide and quarterly, by financial
+year, with a ``status`` column read from ``(P)``/``(R)`` period markers. The
+six-monthly, district-level presentations and acceptances are in
+:mod:`bolster.data_sources.nisra.homelessness`; for a shared period the
+Northern Ireland totals of the two publications are the same measure. Each new
+table is located by its title and a bulletin that lacks one raises
+:class:`~bolster.data_sources.nisra._base.NISRADataNotFoundError` naming the
+edition.
 
 .. code-block:: python
 
@@ -594,11 +602,17 @@ LGD-level series lives in :mod:`bolster.data_sources.nisra.homelessness`.
     housing_bulletin.list_tables()
     df = housing_bulletin.get_latest_data('waiting-list')
 
+    # Homelessness tables (Jul-Sep 2026 bulletin onwards)
+    reasons = housing_bulletin.get_presentations_by_reason()
+    types = housing_bulletin.get_acceptances_by_household_type()
+    individuals = housing_bulletin.get_waiting_list_individuals()
+
 .. code-block:: console
 
     $ bolster nisra housing-bulletin --list-tables
     $ bolster nisra housing-bulletin --table starts
     $ bolster nisra housing-bulletin --table sales --summary
+    $ bolster nisra housing-bulletin --table presentations-reason
 
 Homelessness
 ~~~~~~~~~~~~

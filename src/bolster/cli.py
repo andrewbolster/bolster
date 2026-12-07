@@ -8370,12 +8370,14 @@ def nisra_housing_bulletin_cmd(table, list_tables, output_format, force_refresh,
     \b
     Quarterly housing statistics from the Department for Communities - social
     housing starts and completions by tenure, the dwelling stock by tenure and
-    district, the social housing waiting list and allocations, new dwelling
-    sales and prices, and the Affordable Warmth Scheme.
+    district, the social housing waiting list and allocations (in households
+    and individuals), new dwelling sales and prices, the Affordable Warmth
+    Scheme, and the quarterly homelessness tables (households presenting and
+    accepted as homeless, by reason and by household type).
 
     \b
-    Homelessness tables are not included here; the richer LGD-level series is
-    available via `bolster nisra homelessness`.
+    The homelessness tables are Northern Ireland-wide; the six-monthly
+    LGD-level series is available via `bolster nisra homelessness`.
 
     Examples:
         Dwelling stock by tenure and district (default)::
@@ -8393,6 +8395,10 @@ def nisra_housing_bulletin_cmd(table, list_tables, output_format, force_refresh,
         New dwelling sales and average prices::
 
             bolster nisra housing-bulletin --table sales --summary
+
+        Households presenting as homeless, by reason::
+
+            bolster nisra housing-bulletin --table presentations-reason
 
         Save as JSON::
 
