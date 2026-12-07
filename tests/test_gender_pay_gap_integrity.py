@@ -121,9 +121,9 @@ class TestGenderPayGapData:
     def test_employer_size_valid_values(self, uk_data):
         """Employer size bands must be recognised values.
 
-        Note: the service has used both comma-formatted ("5000 to 19,999",
-        "20,000 or more") and plain ("5000 to 19999", "20000 or more") variants
-        across reporting years. Both forms are accepted here.
+        The service writes thousands separators inconsistently across reporting years
+        and bands (for example "5000 to 19999", "5000 to 19,999" and "5,000 to 19,999"),
+        so values are compared with commas removed.
         """
         valid_sizes = {
             "Less than 250",
@@ -131,13 +131,11 @@ class TestGenderPayGapData:
             "500 to 999",
             "1000 to 4999",
             "5000 to 19999",
-            "5000 to 19,999",
             "20000 or more",
-            "20,000 or more",
             "Not Provided",
         }
         actual_sizes = set(uk_data["employer_size"].dropna().unique())
-        unexpected = actual_sizes - valid_sizes
+        unexpected = {size for size in actual_sizes if size.replace(",", "") not in valid_sizes}
         assert not unexpected, f"Unexpected employer size values: {unexpected}"
 
     def test_submitted_after_deadline_is_bool(self, uk_data):
