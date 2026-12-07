@@ -15,9 +15,16 @@ publication, finds the ``.xlsx`` on it and reads these tables, located by their 
 - :func:`get_by_road_user` - MAIS 3+ by road user type, 1999-2024.
 - :func:`get_road_user_comparison` - MAIS 3+ beside PSNI serious injuries by road user type for the
   most recent five years.
+- :func:`get_by_age_and_sex` - MAIS 3+ and PSNI serious injuries by age band and sex for the most recent five
+  years (Table 5a).
+- :func:`get_admissions_by_road_user_and_severity` - admissions by road user type and AIS severity for the
+  most recent five years (Table 6b).
+- :func:`get_rolling_average_by_severity`, :func:`get_rolling_average_by_age` and
+  :func:`get_rolling_average_by_road_user` - the three-year rolling averages the workbook publishes as
+  Tables 1b, 4b and 6d.
 
-The three-year rolling averages and the age-by-sex proportions in the workbook are not read; they can be derived
-from the annual counts.
+The proportion tables (5b, 5c and the ``%age`` rows of 6a and 6b) are not read; they are ratios of counts that
+are read.
 
 Data Source:
     **Article page**: https://www.infrastructure-ni.gov.uk/articles/clinically-serious-injured-mais-3-road-casualties-northern-ireland
@@ -41,6 +48,13 @@ Definitions and caveats:
       2002); earlier PSNI cells are blank in the source and are omitted, not set to zero.
       The headline PSNI series in :func:`get_mais3_vs_police` starts in 1999.
     - The workbook applies no suppression or rounding: small counts, including zeros, are published as they are.
+    - Table 5a's PSNI total is 4,133 (the sum of its age bands and of its male and female columns) whereas
+      Table 5b and Table 6a publish 4,134 for the same period. The workbook does not explain the difference.
+      :func:`get_by_age_and_sex` returns Table 5a as published and never adjusts either number.
+    - The rolling averages are means of the year and the two before it, labelled by the three-year span
+      (``1999 - 2001``); the value is not centred on the middle year. Table 6d labels its spans as ``19-01``,
+      ``20-02``, ``20-03`` ... (the trailing two digits are the last year of the span) and its title omits the
+      dash in ``1999-2024``; the spans are taken from the trailing digits.
     - The road-user categories differ between tables: the 1999-2024 table separates ``other`` and ``unknown``;
       the five-year comparison merges them as ``other_unknown``.
 
@@ -321,10 +335,10 @@ def _open(force_refresh: bool) -> pd.ExcelFile:
     return load_workbook(url, download_file, force_refresh=force_refresh)
 
 
-def _check_total(df: pd.DataFrame, parts: list[str], total: str, where: str) -> None:
-    """Raise unless ``parts`` sum to ``total`` row by row (rows with a blank part are skipped)."""
+def _check_total(df: pd.DataFrame, parts: list[str], total: str, where: str, tolerance: float = 0.0) -> None:
+    """Raise unless ``parts`` sum to ``total`` row by row, within ``tolerance`` (rows with a blank part are skipped)."""
     complete = df.dropna(subset=[*parts, total])
-    off = complete[complete[parts].sum(axis=1) != complete[total]]
+    off = complete[(complete[parts].sum(axis=1) - complete[total]).abs() > tolerance]
     if not off.empty:
         raise Mais3ValidationError(f"{where}: components do not sum to the published total in {len(off)} row(s)")
 
@@ -614,6 +628,318 @@ def get_road_user_comparison(force_refresh: bool = False) -> pd.DataFrame:
         raise Mais3ValidationError("Road user comparison: road users do not sum to the published totals")
     validate_data(df, key=["road_user"], year_column=None)
     return df
+
+
+# --------------------------------------------------------------------------------------
+# Five-year tables (5a, 6b) and three-year rolling averages (1b, 4b, 6d)
+# --------------------------------------------------------------------------------------
+_WINDOW_FULL = re.compile(r"^(\d{4})\s*-\s*(\d{4})$")
+_WINDOW_SHORT = re.compile(r"^\d{2}\s*-\s*(\d{2})$")
+_ROLLING_TOLERANCE = 0.01
+
+
+def _title_period(title: str, where: str) -> tuple[int, int]:
+    """First and last year of the ``YYYY-YYYY`` period that ends a table title."""
+    periods = re.findall(r"(\d{4})\s*-\s*(\d{4})", title)
+    if not periods:
+        raise Mais3ValidationError(f"{where}: no period in title {title!r}")
+    return int(periods[-1][0]), int(periods[-1][1])
+
+
+def _parse_window(value) -> tuple[int, int] | None:
+    """``(first, last)`` year of a three-year span label, or ``None`` if the cell is not a span.
+
+    Accepts ``1999 - 2001`` and the short form ``19-01`` (the last two digits are the last year of the span).
+
+    Raises:
+        Mais3ValidationError: If the label is a span that does not cover exactly three years.
+    """
+    text = _txt(value)
+    full, short = _WINDOW_FULL.match(text), _WINDOW_SHORT.match(text)
+    if full:
+        first, last = int(full.group(1)), int(full.group(2))
+    elif short:
+        last = 2000 + int(short.group(1))
+        first = last - 2
+    else:
+        return None
+    if last - first != 2:
+        raise Mais3ValidationError(f"Rolling average span {text!r} does not cover three years")
+    return first, last
+
+
+def _starts_with_window(rows: pd.DataFrame) -> bool:
+    """Accept a table whose first column holds three-year span labels."""
+    return any(_parse_window(v) is not None for v in rows.iloc[:, 0])
+
+
+def _window_rows(rows: pd.DataFrame, columns: dict[int, str], where: str) -> pd.DataFrame:
+    """Data rows keyed by three-year span, as ``window_start``, ``window_end`` plus the named columns."""
+    records = []
+    for _, row in rows.iterrows():
+        window = _parse_window(row.iloc[0])
+        if window is None:
+            continue
+        record: dict[str, float | int | None] = {"window_start": window[0], "window_end": window[1]}
+        for idx, name in columns.items():
+            record[name] = _number(row.iloc[idx], f"{where} {window[0]}-{window[1]} {name}")
+        records.append(record)
+    return pd.DataFrame(records)
+
+
+def get_by_age_and_sex(force_refresh: bool = False) -> pd.DataFrame:
+    """MAIS 3+ casualties and PSNI serious injuries by age band and sex over the table's five-year period (Table 5a).
+
+    The period is read from the table title (2020-2024 in the current vintage). Age is the age at the time of the
+    collision. Table 5a publishes a PSNI total of 4,133 whereas Table 5b and Table 6a publish 4,134 for the same
+    period; this function returns Table 5a as published and does not reconcile the two.
+
+    Args:
+        force_refresh: Bypass the page and download caches.
+
+    Returns:
+        Long DataFrame with ``period_start``, ``period_end``, ``measure`` (``mais3_plus`` or
+        ``police_serious_injuries``), ``age_band`` (as published, e.g. ``"0-9"``, ``"70+"``), ``sex`` (``male`` or
+        ``female``) and ``count``. Blank cells are ``NaN``. The published ``Total`` row and column are not returned.
+
+    Raises:
+        Mais3DataNotFoundError: If the publication, workbook or table cannot be found.
+        Mais3ValidationError: If the layout is not as expected, cells are non-numeric, the sexes do not sum to the
+            published total, or the age bands do not sum to the published total row.
+    """
+    where = "age by sex table"
+    table = _find_table(
+        _open(force_refresh), ["psni reported serious injuries", "by age and sex"], excludes=["proportion"]
+    )
+    start, end = _title_period(table.title, where)
+    rows = table.rows
+
+    columns: dict[int, tuple[str, str]] = {}
+    measure = ""
+    for idx in range(1, rows.shape[1]):
+        if _txt(rows.iat[0, idx]):
+            measure = _measure(_txt(rows.iat[0, idx]))
+        label = _norm(rows.iat[1, idx])
+        if measure and label in {"male", "female", "total"}:
+            columns[idx] = (measure, label)
+    layout = {m: {s for k, s in columns.values() if k == m} for m, _ in columns.values()}
+    if set(layout) != {"mais3_plus", "police_serious_injuries"} or any(
+        sexes != {"male", "female", "total"} for sexes in layout.values()
+    ):
+        raise Mais3ValidationError(f"{where}: expected male, female and total columns for MAIS 3+ and PSNI")
+
+    records = []
+    published: dict[str, float | None] = {}
+    sums = dict.fromkeys(layout, 0.0)
+    blank: set[str] = set()  # measures with a blank band total: their sum is not comparable
+    for _, row in rows.iloc[2:].iterrows():
+        band = _txt(row.iloc[0])
+        if not band:
+            continue
+        cells = {key: _number(row.iloc[idx], f"{where} {band} {key}") for idx, key in columns.items()}
+        for measure in layout:
+            male, female, total = cells[(measure, "male")], cells[(measure, "female")], cells[(measure, "total")]
+            if band.lower() == "total":
+                published[measure] = total
+                continue
+            if male is not None and female is not None and total is not None and male + female != total:
+                raise Mais3ValidationError(f"{where}: {measure} {band} male + female differ from the published total")
+            if total is None:
+                blank.add(measure)
+            else:
+                sums[measure] += total
+            records += [
+                {"period_start": start, "period_end": end, "measure": measure, "age_band": band, "sex": sex, "count": n}
+                for sex, n in (("male", male), ("female", female))
+            ]
+    for measure, total in published.items():
+        if total is not None and measure not in blank and sums[measure] != total:
+            raise Mais3ValidationError(
+                f"{where}: {measure} age bands sum to {sums[measure]:g}, not the published {total:g}"
+            )
+    df = pd.DataFrame(records)
+    validate_data(df, key=["measure", "age_band", "sex"], year_column=None)
+    return df
+
+
+def get_admissions_by_road_user_and_severity(force_refresh: bool = False) -> pd.DataFrame:
+    """Hospital admissions by road user type and AIS severity over the table's five-year period (Table 6b).
+
+    The period is read from the table title (2020-2024 in the current vintage). The ``%age`` rows of the table are
+    not returned; they are ratios of the counts returned.
+
+    Args:
+        force_refresh: Bypass the page and download caches.
+
+    Returns:
+        DataFrame with ``period_start``, ``period_end``, ``road_user`` (``pedestrian``, ``pedal_cyclist``,
+        ``motorcyclist``, ``car``, ``other``, ``unknown``; this table spells ``motorcyclist`` as one word),
+        ``mais_1_2``, ``mais_3_plus``, ``mais_unknown`` and ``total`` (all admissions). The published ``Total`` row
+        is not returned.
+
+    Raises:
+        Mais3DataNotFoundError: If the publication, workbook or table cannot be found.
+        Mais3ValidationError: If cells are non-numeric, severities do not sum to the row total or road users do not
+            sum to the published total row.
+    """
+    where = "admissions by road user and severity"
+    table = _find_table(_open(force_refresh), ["by road user type and severity of injury"])
+    start, end = _title_period(table.title, where)
+    rows = table.rows
+    columns = _columns_by_header(
+        rows.iloc[0],
+        {"mais3+": "mais_3_plus", "mais1-2": "mais_1_2", "maisunknown": "mais_unknown", "total": "total"},
+        where,
+    )
+    records = []
+    published: dict[str, float | None] | None = None
+    for _, row in rows.iloc[1:].iterrows():
+        label = _txt(row.iloc[0])
+        if not label or _norm(row.iloc[1]) != "number":
+            continue
+        counts = {name: _number(row.iloc[idx], f"{where} {label} {name}") for idx, name in columns.items()}
+        if label.lower() == "total":
+            published = counts
+        else:
+            records.append({"period_start": start, "period_end": end, "road_user": _snake(label), **counts})
+    if not records:
+        raise Mais3DataNotFoundError(f"{where}: no road user rows found")
+    if published is None:
+        raise Mais3ValidationError(f"{where}: no published Total row")
+    df = pd.DataFrame(records)
+    _check_total(df, ["mais_1_2", "mais_3_plus", "mais_unknown"], "total", where)
+    for name, total in published.items():
+        if total is not None and df[name].notna().all() and df[name].sum() != total:
+            raise Mais3ValidationError(f"{where}: road users do not sum to the published total for {name}")
+    validate_data(df, key=["road_user"], year_column=None)
+    return df[["period_start", "period_end", "road_user", "mais_1_2", "mais_3_plus", "mais_unknown", "total"]]
+
+
+def get_rolling_average_by_severity(force_refresh: bool = False) -> pd.DataFrame:
+    """Three-year rolling average of hospital admissions by AIS severity (Table 1b).
+
+    Each row is the mean of the three calendar years ``window_start`` to ``window_end`` and is labelled by that span,
+    as the workbook publishes it; the mean is not centred on the middle year.
+
+    Args:
+        force_refresh: Bypass the page and download caches.
+
+    Returns:
+        DataFrame with ``window_start``, ``window_end``, ``mean_mais_1_2``, ``mean_mais_3_plus``,
+        ``mean_mais_unknown`` and ``mean_total``.
+
+    Raises:
+        Mais3DataNotFoundError: If the publication, workbook or table cannot be found.
+        Mais3ValidationError: If cells are non-numeric, spans are duplicated or malformed, or the severities do not
+            sum to the total.
+    """
+    where = "rolling average by severity"
+    table = _find_table(
+        _open(force_refresh), ["admissions to hospital", "severity of injury"], accept=_starts_with_window
+    )
+    columns = _columns_by_header(
+        table.rows.iloc[0],
+        {
+            "mais1-2": "mean_mais_1_2",
+            "mais3+": "mean_mais_3_plus",
+            "maisunknown": "mean_mais_unknown",
+            "total": "mean_total",
+        },
+        where,
+    )
+    df = _window_rows(table.rows, columns, where)
+    _check_total(
+        df, ["mean_mais_1_2", "mean_mais_3_plus", "mean_mais_unknown"], "mean_total", where, _ROLLING_TOLERANCE
+    )
+    validate_data(df, key=["window_end"], year_column="window_end")
+    return df[["window_start", "window_end", "mean_mais_1_2", "mean_mais_3_plus", "mean_mais_unknown", "mean_total"]]
+
+
+def get_rolling_average_by_age(force_refresh: bool = False) -> pd.DataFrame:
+    """Three-year rolling average of MAIS 3+ casualties by age band (Table 4b).
+
+    Each value is the mean of the three calendar years ``window_start`` to ``window_end``, labelled by that span
+    and not centred. Age is the age at the start of the admission.
+
+    Args:
+        force_refresh: Bypass the page and download caches.
+
+    Returns:
+        Long DataFrame with ``window_start``, ``window_end``, ``age_band`` (as published) and ``mean_mais_3_plus``.
+        Blank cells are ``NaN``. The published ``Total`` row is not returned.
+
+    Raises:
+        Mais3DataNotFoundError: If the publication, workbook or table cannot be found.
+        Mais3ValidationError: If cells are non-numeric, spans are malformed or duplicated, or the age bands do not
+            sum to the published total row.
+    """
+    where = "rolling average by age"
+    table = _find_table(_open(force_refresh), ["mais3+ casualties from road traffic collisions", "by age"])
+    rows = table.rows
+    windows = {idx: w for idx in range(1, rows.shape[1]) if (w := _parse_window(rows.iat[0, idx])) is not None}
+    if not windows:
+        raise Mais3DataNotFoundError(f"{where}: no three-year span columns in the header")
+
+    records = []
+    totals: dict[int, float | None] = {}
+    for _, row in rows.iloc[1:].iterrows():
+        band = _txt(row.iloc[0])
+        if not band:
+            continue
+        for idx, (first, last) in windows.items():
+            value = _number(row.iloc[idx], f"{where} {band} {first}-{last}")
+            if band.lower() == "total":
+                totals[last] = value
+            else:
+                records.append({"window_start": first, "window_end": last, "age_band": band, "mean_mais_3_plus": value})
+    if not records:
+        raise Mais3DataNotFoundError(f"{where}: no age band rows found")
+    df = pd.DataFrame(records)
+    stats = df.groupby("window_end")["mean_mais_3_plus"].agg(["sum", "count", "size"])
+    for last, total in totals.items():
+        complete = stats.at[last, "count"] == stats.at[last, "size"]
+        if total is not None and complete and abs(stats.at[last, "sum"] - total) > _ROLLING_TOLERANCE:
+            raise Mais3ValidationError(
+                f"{where}: age bands do not sum to the published total for the span ending {last}"
+            )
+    validate_data(df, key=["window_end", "age_band"], year_column="window_end")
+    return df.sort_values("window_end", kind="stable").reset_index(drop=True)
+
+
+def get_rolling_average_by_road_user(force_refresh: bool = False) -> pd.DataFrame:
+    """Three-year rolling average of MAIS 3+ casualties for the selected road user types (Table 6d).
+
+    Each value is the mean of the three calendar years ``window_start`` to ``window_end`` (see the module notes on
+    this table's span labels), not centred. The table publishes only the pedestrian, pedal cyclist, motor cyclist and
+    car columns.
+
+    Args:
+        force_refresh: Bypass the page and download caches.
+
+    Returns:
+        Long DataFrame with ``window_start``, ``window_end``, ``road_user`` (``pedestrian``, ``pedal_cyclist``,
+        ``motor_cyclist``, ``car``) and ``mean_mais_3_plus``.
+
+    Raises:
+        Mais3DataNotFoundError: If the publication, workbook or table cannot be found.
+        Mais3ValidationError: If cells are non-numeric or spans are malformed or duplicated.
+    """
+    where = "rolling average by road user"
+    table = _find_table(
+        _open(force_refresh), ["number of mais 3+ casualties by selected road user type"], accept=_starts_with_window
+    )
+    columns = {i: _snake(c) for i, c in enumerate(table.rows.iloc[0]) if i > 0 and _txt(c)}
+    if not columns:
+        raise Mais3ValidationError(f"{where}: header lacks road user columns")
+    wide = _window_rows(table.rows, columns, where)
+    long = wide.melt(
+        id_vars=["window_start", "window_end"],
+        value_vars=list(columns.values()),
+        var_name="road_user",
+        value_name="mean_mais_3_plus",
+    )
+    validate_data(long, key=["window_end", "road_user"], year_column="window_end")
+    return long.sort_values(["window_end", "road_user"]).reset_index(drop=True)
 
 
 def _number_or_none(value) -> float | None:

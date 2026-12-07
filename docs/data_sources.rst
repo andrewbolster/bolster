@@ -1889,10 +1889,27 @@ that must not be added together. Calendar years; the age and sex tables carry PS
     # MAIS 3+ beside police serious injuries by road user, latest five years
     latest = mais3_road_casualties.get_road_user_comparison()
 
+    # Latest five years: MAIS 3+ and police serious injuries by age band and sex (Table 5a)
+    age_sex = mais3_road_casualties.get_by_age_and_sex()
+
+    # Latest five years: admissions by road user type and AIS severity (Table 6b)
+    admissions = mais3_road_casualties.get_admissions_by_road_user_and_severity()
+
+    # Three-year rolling averages as published (Tables 1b, 4b and 6d)
+    by_severity = mais3_road_casualties.get_rolling_average_by_severity()
+    by_age_avg = mais3_road_casualties.get_rolling_average_by_age()
+    by_road_user_avg = mais3_road_casualties.get_rolling_average_by_road_user()
+
+Table 5a's PSNI total is 4,133 whereas Tables 5b and 6a publish 4,134 for the same period; the reader returns
+5a as published and does not reconcile them. Rolling averages are labelled by the three-year span (the year and
+the two before it), not centred.
+
 .. code-block:: console
 
     $ bolster dfi mais3-road-casualties
     $ bolster dfi mais3-road-casualties --table road-user --format json
+    $ bolster dfi mais3-road-casualties --table age-sex
+    $ bolster dfi mais3-road-casualties --table rolling-severity
 
 ----
 
