@@ -863,7 +863,8 @@ def get_move_to_uc_claims(release: str | None = None, force_refresh: bool = Fals
 
     Example:
         >>> df = get_move_to_uc_claims()
-        >>> df[(df["benefit_combination"] == "Total") & (df["household_type"] == "All")]["moved_to_uc"].iloc[0] > 0
+        >>> total = df[(df["benefit_combination"] == "Total") & (df["household_type"] == "All")]
+        >>> bool(total["moved_to_uc"].iloc[0] > 0)
         True
     """
     release_id, sheets = _open_release(release, force_refresh)
