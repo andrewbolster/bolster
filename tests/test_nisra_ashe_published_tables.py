@@ -20,6 +20,7 @@ import pytest
 
 from bolster.data_sources.nisra import ashe
 from bolster.data_sources.nisra._base import NISRADataError, NISRADataNotFoundError
+from tests.frames import ragged_frame
 
 HEADER = [
     "Description",
@@ -468,7 +469,7 @@ class TestLinkedGeographyYear:
 
     @staticmethod
     def _map_workbook(path: Path, subtitle: str) -> Path:
-        frame = pd.DataFrame(
+        frame = ragged_frame(
             [
                 ["Map A: headline"],
                 [subtitle],

@@ -15,6 +15,7 @@ from click.testing import CliRunner
 from bolster.cli import cli
 from bolster.data_sources.dfi import mais3_road_casualties as m
 from bolster.data_sources.dfi.mais3_road_casualties import Mais3DataNotFoundError, Mais3ValidationError
+from tests.frames import ragged_frame
 
 _PUB = "/publications/clinically-serious-injured-mais-3-road-casualties-northern-ireland-"
 
@@ -161,7 +162,7 @@ def default_sheets():
 def write_workbook(sheets, path):
     with pd.ExcelWriter(path) as writer:
         for name, rows in sheets.items():
-            pd.DataFrame(rows).to_excel(writer, sheet_name=name, index=False, header=False)
+            ragged_frame(rows).to_excel(writer, sheet_name=name, index=False, header=False)
     return path
 
 

@@ -17,6 +17,7 @@ from bolster.cli import cli
 from bolster.data_sources.nisra import housing_bulletin as hb
 from bolster.data_sources.nisra._base import NISRADataNotFoundError, NISRAValidationError
 from bolster.utils.fallback import FallbackWarning
+from tests.frames import ragged_frame
 
 URL = "https://example.org/system/files/2026-12/ni-housing-bulletin-jul-sep26-tables.ODS"
 
@@ -146,7 +147,7 @@ SHEETS = {
 def _write_workbook(path, sheets):
     with pd.ExcelWriter(path, engine="odf") as writer:
         for name, rows in sheets.items():
-            pd.DataFrame(rows).to_excel(writer, sheet_name=name, header=False, index=False)
+            ragged_frame(rows).to_excel(writer, sheet_name=name, header=False, index=False)
     return path
 
 
@@ -164,7 +165,7 @@ def _serve(monkeypatch, tmp_path, sheets):
 
 
 def _raw(rows):
-    return pd.DataFrame(rows)
+    return ragged_frame(rows)
 
 
 class TestLabelHandling:

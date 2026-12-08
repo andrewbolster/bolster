@@ -37,11 +37,11 @@ import tempfile
 from pathlib import Path
 
 import openpyxl
-import pandas as pd
 import pytest
 
 from bolster.data_sources.nisra import labour_market
 from bolster.data_sources.nisra.labour_market import NISRADataNotFoundError
+from tests.frames import ragged_frame
 
 
 class TestHelperFunctions:
@@ -777,7 +777,7 @@ class TestLGDTotalRowAndNaming:
         rows.append([total_label, 1000, 600, 580, 450, 130, 400, 60.0, 58.0, None])
         filler = [["filler"] + [None] * 9 for _ in range(5)]
         title = [["Table 1.17a: Labour market structure"] + [None] * 9]
-        sheet = pd.DataFrame(filler + title + [header + [None]] + rows)
+        sheet = ragged_frame(filler + title + [header + [None]] + rows)
         path = tmp_path / "lgd.xlsx"
         sheet.to_excel(path, sheet_name="2025", header=False, index=False)
 

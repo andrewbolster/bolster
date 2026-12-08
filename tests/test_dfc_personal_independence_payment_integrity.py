@@ -13,6 +13,7 @@ import pandas as pd
 import pytest
 
 from bolster.data_sources.dfc import personal_independence_payment as pip
+from tests.frames import ragged_frame
 
 _LGD_ROWS = [
     ["Antrim and Newtownabbey", "8,790", "7%", "16,340", "7%"],
@@ -54,7 +55,7 @@ def _write_ods(path, sheets):
     """Write ``[(name, rows)]`` as an ODS workbook (cells are plain text, as in the published files)."""
     with pd.ExcelWriter(path, engine="odf") as writer:
         for name, rows in sheets:
-            pd.DataFrame(rows).to_excel(writer, sheet_name=name, header=False, index=False)
+            ragged_frame(rows).to_excel(writer, sheet_name=name, header=False, index=False)
 
 
 def _write_xlsx(path, sheets):

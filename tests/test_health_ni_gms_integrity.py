@@ -182,15 +182,12 @@ class TestPracticeLevel:
         months = set(quarterly_by_practice.period.dropna().dt.month)
         assert months <= {3, 6, 9, 12}
 
-    def test_quarterly_by_practice_missing_header_raises(self) -> None:
-        class _EmptyWorkbook:
-            sheet_names = ["7.1"]
+    def test_quarterly_by_practice_missing_header_raises(self, tmp_path) -> None:
+        path = tmp_path / "no_header.xlsx"
+        pd.DataFrame([["not the header we expect"]]).to_excel(path, sheet_name="7.1", header=False, index=False)
 
-            def parse(self, *_args, **_kwargs):
-                return pd.DataFrame([["not the header we expect"]])
-
-        with pytest.raises(NISRADataNotFoundError, match="header row"):
-            gms.parse_quarterly_patients_by_practice(_EmptyWorkbook())
+        with pd.ExcelFile(path) as workbook, pytest.raises(NISRADataNotFoundError, match="header row"):
+            gms.parse_quarterly_patients_by_practice(workbook)
 
     def test_missing_sheet_71_raises(self) -> None:
         class _NoSheet:

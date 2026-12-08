@@ -11,6 +11,7 @@ import pandas as pd
 import pytest
 
 from bolster.data_sources.dfc import gambling_licensing as g
+from tests.frames import ragged_frame
 
 # ---------------------------------------------------------------------------
 # Offline: labels, titles, years and numbers
@@ -389,7 +390,7 @@ def _workbook(tables):
     with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
         pd.DataFrame([["Contents"]]).to_excel(writer, sheet_name="Contents", header=False, index=False)
         for name, rows in tables.items():
-            pd.DataFrame(rows).to_excel(writer, sheet_name=name, header=False, index=False)
+            ragged_frame(rows).to_excel(writer, sheet_name=name, header=False, index=False)
     buffer.seek(0)
     return pd.ExcelFile(buffer)
 
