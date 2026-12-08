@@ -12,12 +12,16 @@ Coverage: biannual (Apr–Sep and Oct–Mar), 2018/19 to present.
 from __future__ import annotations
 
 import re
+from typing import TYPE_CHECKING
 
 import pandas as pd
 import pytest
 
 from bolster.data_sources.nisra import homelessness
 from bolster.data_sources.nisra._base import NISRAValidationError
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 _ELEVEN_LGDS = {
     "Antrim and Newtownabbey",
@@ -35,7 +39,7 @@ _ELEVEN_LGDS = {
 
 # Known Apr–Sep 2025 figures from the DfC bulletin
 _NI_APR_SEP_2025_PRESENTATIONS = 8_217
-_NI_APR_SEP_2025_ACCEPTANCES = 5_366
+_NI_APR_SEP_2025_ACCEPTANCES = 5_813  # equals Apr-Jun + Jul-Sep 2025/26 in nisra.housing_bulletin
 _ANCHOR_TOLERANCE = 0.05  # ±5%
 
 
@@ -111,7 +115,7 @@ class TestAcceptancesIntegrity:
         assert not df.empty
 
     def test_required_columns(self, df: pd.DataFrame) -> None:
-        assert {"year", "period", "lgd", "acceptances", "rate_per_1000"}.issubset(set(df.columns))
+        assert list(df.columns) == ["year", "period", "lgd", "acceptances"]
 
     def test_ni_total_present(self, df: pd.DataFrame) -> None:
         assert "Northern Ireland" in df["lgd"].values
@@ -120,7 +124,7 @@ class TestAcceptancesIntegrity:
         assert (df["acceptances"].dropna() >= 0).all()
 
     def test_ni_total_apr_sep_2025_anchor(self, df: pd.DataFrame) -> None:
-        """NI total Apr–Sep 2025 acceptances should be ~5,366."""
+        """NI total Apr–Sep 2025 acceptances should be ~5,813."""
         ni_row = df[(df["lgd"] == "Northern Ireland") & (df["year"] == "2025/26") & (df["period"] == "Apr-Sep")]
         if ni_row.empty:
             pytest.skip("Apr–Sep 2025/26 data not present")
@@ -140,6 +144,12 @@ class TestAcceptancesIntegrity:
             assert ni_acc[idx] <= ni_pres[idx], (
                 f"{idx}: acceptances ({ni_acc[idx]:,}) > presentations ({ni_pres[idx]:,})"
             )
+
+    def test_every_presentations_period_has_acceptances(self, df: pd.DataFrame, presentations_df: pd.DataFrame) -> None:
+        """The acceptances sheet has one column per period, so no period may be skipped."""
+        assert set(zip(df["year"], df["period"], strict=True)) == set(
+            zip(presentations_df["year"], presentations_df["period"], strict=True)
+        )
 
     def test_validation_passes(self, df: pd.DataFrame) -> None:
         assert homelessness.validate_data(df, section="acceptances") is True
@@ -288,3 +298,146 @@ class TestNormalisePeriod:
     def test_passthrough_unknown(self) -> None:
         result = homelessness._normalise_period("Unknown Period")
         assert result == "Unknown Period"
+
+
+def _presentations_sheet() -> pd.DataFrame:
+    """Sheet 1.3 layout: year, period, description rows, then LGD rows; count + rate per period."""
+    count = "Households presenting as homeless"
+    rate = "Households presenting as homeless per 1,000 population"
+    nan = float("nan")
+    return pd.DataFrame(
+        [
+            ["1.3 Households presenting as homeless by local government district1", nan, nan, nan, nan],
+            [nan, "2023/242", nan, "2024/25", nan],
+            [nan, "October-March", nan, "Apr-Jun (Financial year Q1)\u00b2", nan],
+            ["Local government district (LGD)", count, rate, count, rate],
+            ["Belfast", 1000, 2.5, "*", "*"],
+            [nan, nan, nan, nan, nan],
+            ["Northern Ireland", "8,000", 4.25, 4000, "n/a"],
+            ["1. Population statistics taken from the most recent NISRA mid-year estimates.", nan, nan, nan, nan],
+        ]
+    )
+
+
+def _acceptances_sheet() -> pd.DataFrame:
+    """Sheet 2.3 layout: year row, then period row as header; one count column per period."""
+    nan = float("nan")
+    return pd.DataFrame(
+        [
+            ["2.3 Households accepted as homeless by local government district", nan, nan, nan],
+            [nan, "2023/242", "2024/25", "2024/25"],
+            ["Local government district (LGD)", "Oct-Mar", "Apr-Sep", "Oct-Mar"],
+            ["Belfast", 700, 650, "x"],
+            ["Northern Ireland", 5000, 5100, 4900],
+            ["Source: DfC", nan, nan, nan],
+            ["Note: revised", nan, nan, nan],
+        ]
+    )
+
+
+class TestParseLgdPeriodSheet:
+    """Offline tests pinning what each column of the presentations and acceptances sheets means."""
+
+    def test_presentations_pairs_count_with_per_1000_rate(self) -> None:
+        df = homelessness._parse_lgd_period_sheet(
+            _presentations_sheet(), "presentations", "1_3", "presenting", with_rate=True
+        )
+        assert list(df.columns) == ["year", "period", "lgd", "presentations", "rate_per_1000"]
+        assert df.astype(object).where(df.notna(), None).to_dict("records") == [
+            {"year": "2023/24", "period": "Oct-Mar", "lgd": "Belfast", "presentations": 1000, "rate_per_1000": 2.5},
+            {
+                "year": "2023/24",
+                "period": "Oct-Mar",
+                "lgd": "Northern Ireland",
+                "presentations": 8000,
+                "rate_per_1000": 4.25,
+            },
+            {
+                "year": "2024/25",
+                "period": "Apr-Jun",
+                "lgd": "Northern Ireland",
+                "presentations": 4000,
+                "rate_per_1000": None,
+            },
+        ]
+
+    def test_acceptances_has_one_count_column_per_period_and_no_rate(self) -> None:
+        df = homelessness._parse_lgd_period_sheet(
+            _acceptances_sheet(), "acceptances", "2_3", "accepted", with_rate=False
+        )
+        assert list(df.columns) == ["year", "period", "lgd", "acceptances"]
+        ni = df[df["lgd"] == "Northern Ireland"]
+        assert list(zip(ni["year"], ni["period"], ni["acceptances"], strict=True)) == [
+            ("2023/24", "Oct-Mar", 5000),
+            ("2024/25", "Apr-Sep", 5100),
+            ("2024/25", "Oct-Mar", 4900),
+        ]
+        # the unparseable Belfast value is skipped, not shifted into another period
+        assert len(df[df["lgd"] == "Belfast"]) == 2
+
+    def test_wrong_title_raises(self) -> None:
+        with pytest.raises(NISRAValidationError, match="does not mention 'accepted'"):
+            homelessness._parse_lgd_period_sheet(_presentations_sheet(), "acceptances", "2_3", "accepted", False)
+
+    def test_missing_header_row_raises(self) -> None:
+        sheet = _acceptances_sheet()
+        sheet.iat[2, 0] = "Area"
+        with pytest.raises(NISRAValidationError, match="no 'Local government district' header"):
+            homelessness._parse_lgd_period_sheet(sheet, "acceptances", "2_3", "accepted", False)
+
+    def test_header_rows_missing_above_raises(self) -> None:
+        sheet = _presentations_sheet().drop(index=[1, 2]).reset_index(drop=True)
+        with pytest.raises(NISRAValidationError, match="header rows are missing"):
+            homelessness._parse_lgd_period_sheet(sheet, "presentations", "1_3", "presenting", True)
+
+    def test_column_without_year_period_raises(self) -> None:
+        sheet = _acceptances_sheet()
+        sheet.iat[1, 1] = float("nan")
+        with pytest.raises(NISRAValidationError, match="no year/period header"):
+            homelessness._parse_lgd_period_sheet(sheet, "acceptances", "2_3", "accepted", False)
+
+    def test_presentations_count_without_rate_raises(self) -> None:
+        sheet = _presentations_sheet().iloc[:, :4]
+        with pytest.raises(NISRAValidationError, match="not a count followed by a rate"):
+            homelessness._parse_lgd_period_sheet(sheet, "presentations", "1_3", "presenting", True)
+
+    def test_presentations_starting_with_rate_raises(self) -> None:
+        sheet = _presentations_sheet()
+        sheet.iat[3, 1] = "per 1,000 population"
+        with pytest.raises(NISRAValidationError, match="not a count followed by a rate"):
+            homelessness._parse_lgd_period_sheet(sheet, "presentations", "1_3", "presenting", True)
+
+    def test_acceptances_with_rate_column_raises(self) -> None:
+        sheet = _acceptances_sheet()
+        sheet.iat[2, 3] = "Households accepted per 1,000 population"
+        with pytest.raises(NISRAValidationError, match="unexpected rate column"):
+            homelessness._parse_lgd_period_sheet(sheet, "acceptances", "2_3", "accepted", False)
+
+    def test_sheet_without_period_columns_raises(self) -> None:
+        sheet = _acceptances_sheet().iloc[:, :1]
+        with pytest.raises(NISRAValidationError, match="no period columns"):
+            homelessness._parse_lgd_period_sheet(sheet, "acceptances", "2_3", "accepted", False)
+
+
+class TestParseWorkbook:
+    """Offline tests for the workbook-level parsers using small workbooks written to disk."""
+
+    @staticmethod
+    def _workbook(path: Path, sheets: dict[str, pd.DataFrame]) -> Path:
+        with pd.ExcelWriter(path, engine="openpyxl") as writer:
+            for name, sheet in sheets.items():
+                sheet.to_excel(writer, sheet_name=name, header=False, index=False)
+        return path
+
+    def test_parse_both_sections(self, tmp_path: Path) -> None:
+        path = self._workbook(tmp_path / "wb.xlsx", {"1_3": _presentations_sheet(), "2_3": _acceptances_sheet()})
+        pres = homelessness.parse_presentations(path)
+        acc = homelessness.parse_acceptances(path)
+        assert "rate_per_1000" in pres.columns
+        assert "rate_per_1000" not in acc.columns
+        assert acc.loc[acc["lgd"] == "Northern Ireland", "acceptances"].tolist() == [5000, 5100, 4900]
+
+    def test_missing_sheet_raises(self, tmp_path: Path) -> None:
+        path = self._workbook(tmp_path / "wb.xlsx", {"1_3": _presentations_sheet()})
+        with pytest.raises(NISRAValidationError, match="no sheet '2_3'"):
+            homelessness.parse_acceptances(path)
