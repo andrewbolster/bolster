@@ -6441,11 +6441,31 @@ def nisra_direct_payments_cmd(dataset, output_format, save, force_refresh):
 @nisra.command(name="smoking-cessation")
 @click.option(
     "--dataset",
-    type=click.Choice(["national", "trust", "provider", "deprivation", "age-sex"], case_sensitive=False),
+    type=click.Choice(
+        [
+            "national",
+            "trust",
+            "provider",
+            "deprivation",
+            "age-sex",
+            "trust-sex",
+            "trust-age",
+            "month",
+            "maternity-trust",
+            "maternity-deprivation",
+            "weekday",
+            "weekend",
+            "deprivation-52w",
+        ],
+        case_sensitive=False,
+    ),
     default="national",
     show_default=True,
     help="national: NI series by year. trust: 4 and 52 week outcomes by HSC Trust. provider: 4 week quit % by "
-    "provider type. deprivation: share of adult quit dates by quintile. age-sex: latest year by sex and age band.",
+    "provider type. deprivation: share of adult quit dates by quintile. age-sex: latest year by sex and age band. "
+    "trust-sex / trust-age: quit dates by Trust and sex / age band. month: quit dates by month. "
+    "maternity-trust / maternity-deprivation: pregnant women by Trust / quintile. "
+    "weekday / weekend: outcomes by average cigarettes smoked. deprivation-52w: 4 and 52 week outcomes by quintile.",
 )
 @click.option(
     "--format",
@@ -6485,6 +6505,14 @@ def nisra_smoking_cessation_cmd(dataset, output_format, save):
         "provider": sc.get_by_provider_type,
         "deprivation": sc.get_by_deprivation,
         "age-sex": sc.get_by_age_sex,
+        "trust-sex": sc.get_by_trust_and_sex,
+        "trust-age": sc.get_by_trust_and_age,
+        "month": sc.get_by_month,
+        "maternity-trust": sc.get_maternity_by_trust,
+        "maternity-deprivation": sc.get_maternity_by_deprivation,
+        "weekday": lambda: sc.get_by_cigarettes_smoked("weekday"),
+        "weekend": lambda: sc.get_by_cigarettes_smoked("weekend"),
+        "deprivation-52w": sc.get_52w_by_deprivation,
     }
 
     try:
