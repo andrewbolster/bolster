@@ -1,5 +1,9 @@
 # Changelog
 
+## \[0.13.0\] - 2026-12-08
+
+- fix(nisra): correct the mislabelled rate_per_1000 column in homelessness (#2437)
+
 ## \[0.12.13\] - 2026-12-08
 
 - feat(dfc): add Move-to-UC and benefit cap tables to Universal Credit (#2434)
