@@ -79,6 +79,9 @@ Notes:
       effect of the change, and neither mentions the achieved sample size. This module has not established
       comparability across the 2023/24 to 2024/25 boundary; the ``survey`` column only marks which side of it a
       year falls on.
+    - Only Table 1 publishes a confidence interval. The other tables, including every perception table, carry an
+      estimate, an unweighted base and the significance flag for the latest change, and no interval, so
+      differences between years that the flag does not cover cannot be judged from them.
     - The publisher does not routinely publish estimates with an unweighted base under 100 (shown as ``n<100``)
       and marks other unavailable cells ``x``; both are NaN here, never zero, and the base is kept. The
       Table 10 and Table 11 "A lot more" and "A little more" rows are the two components of the "More crime"
