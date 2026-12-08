@@ -212,6 +212,18 @@ class TestAccessors:
             df.loc[(df["year"] == 2002) & (df["measure"] == "mais3_plus") & (df["sex"] == "male"), "count"].iloc[0] == 5
         )
 
+    def test_by_sex_rows_follow_the_source_column_order(self, build):
+        # Row order must not depend on PYTHONHASHSEED: measures come in the order of the source column groups.
+        with build():
+            df = m.get_by_sex()
+        assert df.loc[df["year"] == 2002, "measure"].drop_duplicates().tolist() == [
+            "admissions",
+            "mais3_plus",
+            "police_serious_injuries",
+        ]
+        first_year = df[df["year"] == 2001]
+        assert first_year["sex"].tolist() == ["male", "female", "male", "female"]
+
     def test_by_age_drops_total_and_percentage_rows(self, build):
         with build():
             df = m.get_by_age()
