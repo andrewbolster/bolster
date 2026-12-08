@@ -1,5 +1,9 @@
 # Changelog
 
+## \[0.12.14\] - 2026-12-08
+
+- fix(dfi): return mais3 get_by_sex rows in source column order (#2436)
+
 ## \[0.12.13\] - 2026-12-08
 
 - feat(dfc): add Move-to-UC and benefit cap tables to Universal Credit (#2434)
