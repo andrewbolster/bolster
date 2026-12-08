@@ -449,7 +449,7 @@ def get_by_sex(force_refresh: bool = False) -> pd.DataFrame:
         wide: dict[tuple[str, str], float | None] = {
             key: _number(row.iloc[idx], f"sex table {year} {key}") for idx, key in columns.items()
         }
-        for measure in {m for m, _ in columns.values()}:
+        for measure in dict.fromkeys(m for m, _ in columns.values()):  # source column order, not set order
             male, female = wide.get((measure, "male")), wide.get((measure, "female"))
             if male is None and female is None:
                 continue
