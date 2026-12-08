@@ -504,7 +504,7 @@ def get_annual_vacancies() -> pd.DataFrame:
     """
     matrix, label_column = _GEOGRAPHIES["hsct"]
     df = _read_matrix(matrix)
-    code_column = df.columns[df.columns.get_loc(label_column) - 1]
+    code_column = df.columns[cast("int", df.columns.get_loc(label_column)) - 1]
     ni = df[df[code_column] == _NI_CODE]
     if ni.empty:
         raise VacanciesDataNotFoundError(f"PxStat matrix {matrix} has no Northern Ireland total rows")
@@ -533,7 +533,7 @@ def get_vacancies_by_geography(geography: str = "lgd") -> pd.DataFrame:
         raise VacanciesDataError(f"Unknown geography {geography!r}; choose from {', '.join(_GEOGRAPHIES)}")
     matrix, label_column = _GEOGRAPHIES[geography]
     df = _read_matrix(matrix)
-    code_column = df.columns[df.columns.get_loc(label_column) - 1]
+    code_column = df.columns[cast("int", df.columns.get_loc(label_column)) - 1]
     areas = df[df[code_column] != _NI_CODE]
     out = areas.rename(
         columns={
