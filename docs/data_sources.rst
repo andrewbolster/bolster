@@ -622,9 +622,11 @@ acceptances by Local Government District, sourced from Northern Ireland
 Housing Executive casework records. Each six-month period (Apr–Sep, Oct–Mar)
 is published roughly three months after it ends, covering 2018/19 to present.
 
-Rows carry both the absolute count and a ``rate_per_1000`` population rate, for
-the 11 LGDs plus a ``'Northern Ireland'`` total. This data is not available via
-the NISRA PxStat API — DfC publish it directly as Excel workbooks.
+Counts are households, for the 11 LGDs plus a ``'Northern Ireland'`` total.
+Presentation rows also carry ``rate_per_1000`` (households presenting per 1,000
+population, as published by DfC). The acceptances sheet publishes counts only, so
+acceptances rows have no rate column. This data is not available via the NISRA
+PxStat API — DfC publish it directly as Excel workbooks.
 
 .. code-block:: python
 
