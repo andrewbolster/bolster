@@ -105,6 +105,128 @@ def confidence_rows():
     ]
 
 
+def perception_rows(title, label, items, base_label="Unweighted base", base=(1095, 2735, 3285, 3273, 3276)):
+    """A perception table: header, indicator rows ``(label, five values, flag)`` and one base row."""
+    return [
+        *_preamble(title),
+        [label, *_YEARS, _SIG],
+        *[[name, *values, flag] for name, values, flag in items],
+        [base_label, *base, "x"],
+    ]
+
+
+# (key, accessor, worksheet, contents title, rows, expected indicator codes)
+PERCEPTION_TABLES = [
+    (
+        "crime-change",
+        "get_perceived_change_in_crime",
+        "10",
+        "Perceptions of change in overall crime levels (%) in Northern Ireland, 2020/21 to 2024/25",
+        perception_rows(
+            "Table 10: Perceptions of change in overall crime levels (%) in Northern Ireland, 2020/21 to 2024/25",
+            "Percentage saying there is",
+            [
+                ("More crime [Note 23]", (54.8, 57.3, 59.7, 67.9, 68.3), "ns"),
+                ("A lot more crime", (20.8, 22.1, 23.4, 30.1, 34.3), "s"),
+                ("Same", (35.4, 32.8, 30.9, 26.6, 26.6), "ns"),
+            ],
+        ),
+        {"more_crime", "a_lot_more_crime", "same"},
+    ),
+    (
+        "local-crime-change",
+        "get_perceived_change_in_local_crime",
+        "11",
+        "Perceptions of change in local crime levels (%) in Northern Ireland, 2020/21 to 2024/25",
+        perception_rows(
+            "Table 11: Perceptions of change in local crime levels (%) in Northern Ireland, 2020/21 to 2024/25",
+            "Percentage saying there is",
+            [
+                ("More crime [Note 23]", (24.7, 24.8, 22.0, 24.0, 23.1), "ns"),
+                ("Less crime", (11.6, 13.3, 13.5, 11.5, 10.7), "ns"),
+            ],
+        ),
+        {"more_crime", "less_crime"},
+    ),
+    (
+        "asb",
+        "get_antisocial_behaviour_perceptions",
+        "12",
+        "Perceptions of different types of anti-social behaviour as very or fairly big problems (%) NI, 2020/21 to 2024/25",
+        perception_rows(
+            "Table 12: Perceptions of different types of anti-social behaviour as very or fairly big problems (%)",
+            "Percentage saying very or fairly big problem",
+            [("Perceived high level of ASB [Note 25]", (6.4, 7.0, 5.8, 6.8, 7.0), "ns")],
+            base_label="Unweighted base [Note 26]",
+        ),
+        {"perceived_high_level_of_asb"},
+    ),
+    (
+        "fear-effect",
+        "get_fear_of_crime_impact",
+        "14",
+        "Perceptions of the effect of 'fear of crime' on quality of life (%) NI, 2020/21 to 2024/25",
+        perception_rows(
+            "Table 14: Perceptions of the effect of 'fear of crime' on quality of life (%) NI, 2020/21 to 2024/25",
+            "Percentage saying",
+            [("Minimal", (73.1, 73.0, 75.6, 76.4, 79.2), "s"), ("Great", (4.0, 4.0, 3.2, 2.9, 2.7), "ns")],
+        ),
+        {"minimal", "great"},
+    ),
+    (
+        "police-job",
+        "get_police_performance_rating",
+        "16",
+        "Perceptions of how good a job the local police are doing (%) NI, 2020/21 to 2024/25",
+        perception_rows(
+            "Table 16: Perceptions of how good a job the local police are doing (%) NI, 2020/21 to 2024/25",
+            "Percentage saying local police are doing",
+            [("An excellent or good job", (61.5, 55.4, 54.0, 52.4, 52.2), "ns")],
+        ),
+        {"an_excellent_or_good_job"},
+    ),
+    (
+        "local-police",
+        "get_confidence_in_local_police",
+        "17",
+        "Confidence in the local police (%) NI, 2020/21 to 2024/25",
+        perception_rows(
+            "Table 17: Confidence in the local police (%) NI, 2020/21 to 2024/25",
+            "Percentage saying strongly agree or tend to agree local police",
+            [("Overall confidence in the local police [Note 34]", (75.5, 72.0, 70.0, 68.4, 65.8), "s")],
+            base_label="Unweighted base [Note 35]",
+        ),
+        {"overall_confidence_in_the_local_police"},
+    ),
+    (
+        "partnerships",
+        "get_confidence_in_police_partnerships",
+        "18",
+        "Confidence in the local police and other agencies working in partnership on anti-social behaviour and crime issues (%) NI, 2020/21 to 2024/25",
+        perception_rows(
+            "Table 18: Confidence in the local police and other agencies working in partnership",
+            "Percentage saying strongly agree or tend to agree",
+            [("Overall confidence in engagement [Note 37]", (46.1, 42.2, 37.1, 32.7, 30.0), "s")],
+        ),
+        {"overall_confidence_in_engagement"},
+    ),
+    (
+        "justice-system",
+        "get_confidence_in_justice_system",
+        "19",
+        "Confidence in the fairness and effectiveness of the criminal justice system (%) NI, 2020/21 to 2024/25",
+        perception_rows(
+            "Table 19: Confidence in the fairness and effectiveness of the criminal justice system (%)",
+            "Percentage saying very or fairly confident",
+            [("Fair", (72.5, 65.5, 66.0, 63.3, 61.9), "ns"), ("Effective", (67.2, 63.8, 62.3, 60.0, 57.5), "ns")],
+        ),
+        {"fair", "effective"},
+    ),
+]
+PERCEPTION_IDS = [t[0] for t in PERCEPTION_TABLES]
+PERCEPTION_PARAMS = ("key", "accessor", "sheet", "title", "rows", "codes")
+
+
 def build_workbook(path, tables, toc_extra=(), skip_toc=False):
     """Write a workbook: ``tables`` maps sheet name -> (contents title, rows)."""
     wb = openpyxl.Workbook()
@@ -148,6 +270,7 @@ def full_tables():
             "Confidence in the police and police accountability arrangements (%) NI, 2020/21 to 2024/25",
             confidence_rows(),
         ),
+        **{sheet: (title, rows) for _, _, sheet, title, rows, _ in PERCEPTION_TABLES},
     }
 
 
@@ -241,6 +364,72 @@ class TestAccessors:
         with patch.object(scs, "get_data_file_url", return_value="u") as url:
             scs.get_confidence_in_police(publication_url="https://example.org/p", force_refresh=True)
         url.assert_called_once_with("https://example.org/p", force_refresh=True)
+
+
+class TestPerceptionAccessors:
+    @pytest.mark.parametrize(PERCEPTION_PARAMS, PERCEPTION_TABLES, ids=PERCEPTION_IDS)
+    def test_shape_bases_and_survey(self, workbook, key, accessor, sheet, title, rows, codes):
+        df = getattr(scs, accessor)()
+        assert set(df["indicator_code"]) == codes
+        assert set(df["financial_year"]) == set(_YEARS)
+        assert (df["geography_code"] == scs.NI_CODE).all()
+        assert (df["unweighted_base"] > 1000).all()
+        assert df["base_population"].str.startswith("Unweighted base").all()
+        first = df[df["indicator_code"] == sorted(codes)[0]]
+        assert list(first["survey"]) == ["NISCTS"] * 4 + ["NISCS"]
+        assert first["latest_change_significant"].iloc[:4].isna().all()
+        assert first["latest_change_significant"].iloc[4] in (True, False)
+
+    def test_values_and_published_significance(self, workbook):
+        df = scs.get_perceived_change_in_crime()
+        more = df[df["indicator_code"] == "more_crime"].set_index("financial_year")
+        assert more.loc["2024/25", "pct"] == 68.3
+        assert more.loc["2024/25", "unweighted_base"] == 3276
+        assert not more.loc["2024/25", "latest_change_significant"]
+        lot = df[df["indicator_code"] == "a_lot_more_crime"].set_index("financial_year")
+        assert lot.loc["2024/25", "latest_change_significant"]
+
+    def test_suppressed_cell_is_nan_and_base_is_kept(self, tmp_path):
+        tables = full_tables()
+        rows = [list(r) for r in tables["16"][1]]
+        rows[6][1] = "n<100"
+        tables["16"] = (tables["16"][0], rows)
+        ctx = patched(tmp_path, tables)
+        with ctx[0], ctx[1]:
+            df = scs.get_police_performance_rating().set_index("financial_year")
+        assert math.isnan(df.loc["2020/21", "pct"])
+        assert df.loc["2020/21", "unweighted_base"] == 1095
+        assert df.loc["2021/22", "pct"] == 55.4
+
+    @pytest.mark.parametrize(PERCEPTION_PARAMS, PERCEPTION_TABLES, ids=PERCEPTION_IDS)
+    def test_missing_table_raises_not_substituted(self, tmp_path, key, accessor, sheet, title, rows, codes):
+        tables = {k: v for k, v in full_tables().items() if k != sheet}
+        ctx = patched(tmp_path, tables)
+        with ctx[0], ctx[1], pytest.raises(SafeCommunitySurveyNotFoundError, match="No table titled"):
+            getattr(scs, accessor)()
+
+    @pytest.mark.parametrize(PERCEPTION_PARAMS, PERCEPTION_TABLES, ids=PERCEPTION_IDS)
+    def test_history_variant_is_ignored(self, tmp_path, key, accessor, sheet, title, rows, codes):
+        tables = full_tables()
+        tables[f"{sheet}a"] = (title.replace("2020/21 to 2024/25", "1998 to 2019/20"), [["x"]])
+        ctx = patched(tmp_path, tables)
+        with ctx[0], ctx[1]:
+            assert set(getattr(scs, accessor)()["indicator_code"]) == codes
+
+    @pytest.mark.parametrize(PERCEPTION_PARAMS, PERCEPTION_TABLES, ids=PERCEPTION_IDS)
+    def test_malformed_table_raises(self, tmp_path, key, accessor, sheet, title, rows, codes):
+        tables = full_tables()
+        tables[sheet] = (title, [["Table: x"], ["Row", 1, 2]])
+        ctx = patched(tmp_path, tables)
+        with ctx[0], ctx[1], pytest.raises(SafeCommunitySurveyValidationError, match="no header row"):
+            getattr(scs, accessor)()
+
+    def test_similar_titles_do_not_collide(self, workbook):
+        assert set(scs.get_confidence_in_local_police()["indicator_code"]) == {"overall_confidence_in_the_local_police"}
+        assert set(scs.get_confidence_in_police_partnerships()["indicator_code"]) == {
+            "overall_confidence_in_engagement"
+        }
+        assert set(scs.get_confidence_in_police()["indicator_code"]) == {"overall_confidence_rating"}
 
 
 class TestLocatingTables:
@@ -428,7 +617,7 @@ class TestHelpers:
     def test_number(self, value, expected):
         assert scs._number(value) == expected
 
-    @pytest.mark.parametrize("value", [None, float("nan"), "x", "[x]", "N/A", " "])
+    @pytest.mark.parametrize("value", [None, float("nan"), "x", "[x]", "N/A", " ", "n<100"])
     def test_number_not_available(self, value):
         assert math.isnan(scs._number(value))
 
@@ -465,7 +654,9 @@ class TestValidateData:
 
 
 class TestCli:
-    @pytest.mark.parametrize("dataset", ["victimisation", "victimisation-ci", "reporting", "worry", "confidence"])
+    @pytest.mark.parametrize(
+        "dataset", ["victimisation", "victimisation-ci", "reporting", "worry", "confidence", *PERCEPTION_IDS]
+    )
     def test_datasets_csv(self, workbook, dataset):
         result = CliRunner().invoke(cli, ["justice", "safe-community-survey", "--dataset", dataset])
         assert result.exit_code == 0, result.output
@@ -493,3 +684,6 @@ def test_live_smoke_latest_release():
     series = scs.get_victimisation_series()
     assert series["year_start"].max() >= 2024
     assert series["pct"].dropna().between(0, 100).all()
+    job = scs.get_police_performance_rating()
+    assert set(job["survey"]) == {"NISCTS", "NISCS"}
+    assert job["unweighted_base"].min() > 1000
