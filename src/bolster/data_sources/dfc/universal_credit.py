@@ -2,8 +2,9 @@
 
 Provides access to the Department for Communities (DfC) quarterly *Universal Credit
 statistics* for Northern Ireland: monthly claimants (in total, by local government
-district and by age band), a claimant age-by-gender snapshot, and monthly household
-series (households, family types, average payments, new claim advances and sanctions).
+district and by age band), a claimant age-by-gender snapshot, monthly household
+series (households, family types, average payments, new claim advances and sanctions),
+the Move to UC (legacy-benefit migration) notification and claim tables, and the benefit cap tables.
 
 Data Source:
     **Topic page**:
@@ -40,6 +41,13 @@ Reference Period: monthly series from the start of the window to the release mon
     :func:`bolster.data_sources.dfc.benefit_statistics_summary.get_claimants_by_extract_date`
     carries the legacy benefits, not Universal Credit.
 
+.. note::
+    The Move to UC tables are cumulative snapshots at the release month (October 2023 onwards),
+    not monthly series, and exist from the May 2024 workbook; earlier releases raise
+    :class:`UCTableNotFoundError`. Their layout changed in February 2025 and the publisher revised
+    the counting method in February 2026, so figures for the same snapshot are not comparable
+    across that revision. The benefit cap tables exist from the August 2025 workbook.
+
 Example:
     >>> from bolster.data_sources.dfc import universal_credit as uc
     >>> df = uc.get_claimants_by_lgd()
@@ -57,6 +65,7 @@ import pandas as pd
 from bolster.utils.cache import CachedDownloader, bind_download_file
 from bolster.utils.geography import LGDS, UnknownLGDError, lgd_code, lgd_name
 from bolster.utils.text import MONTH_TOKEN_PATTERN, clean_column_name, month_number
+from bolster.utils.timestamps import as_timestamp
 from bolster.utils.web import fetch_soup, make_absolute_url, scrape_file_links
 
 from .personal_independence_payment import Sheets, read_sheets
@@ -107,7 +116,54 @@ _TITLE_LGD = (re.compile(r"^claimants by local government districts?"), "claiman
 _TITLE_AGE = (re.compile(r"^claimants by age(?!\s+and)"), "claimants by age")
 _TITLE_AGE_SEX = (re.compile(r"^claimants by age and gender"), "claimants by age and gender")
 
+_TITLE_MOVE_NOTIFICATIONS = (re.compile(r"^'?move to uc'? notifications"), "move to UC notifications")
+_TITLE_MOVE_CLAIMS = (re.compile(r"^'?move to uc'? (?:claims|household claim rate)"), "move to UC claims")
+
+_CAP_TITLES: dict[str, tuple[re.Pattern[str], str]] = {
+    "households": (re.compile(r"^households capped(?!\s+by)"), "households capped"),
+    "average_amount": (re.compile(r"^average amount capped"), "average amount capped"),
+    "amount_bands": (re.compile(r"^amount capped in bandings"), "amount capped in bandings"),
+    "children": (
+        re.compile(r"^number of children in capped households"),
+        "number of children in capped households",
+    ),
+    "family_type": (re.compile(r"^family type\b"), "family type"),
+    "supplementary_payments": (
+        re.compile(r"^individuals receiving a benefit cap administrative welfare supplementary payment"),
+        "individuals receiving a benefit cap administrative welfare supplementary payment",
+    ),
+}
+_TITLE_CAP_LGD = (
+    re.compile(r"^number of households capped by local government districts?"),
+    "number of households capped by local government district",
+)
+
 SeriesName = Literal["claimants", "households", "family_types", "average_payment", "advances", "sanctions"]
+
+BenefitCapSeriesName = Literal[
+    "households", "average_amount", "amount_bands", "children", "family_type", "supplementary_payments"
+]
+
+# Row labels of the Move to UC notifications table; releases differ in case and wording
+_MOVE_STATUSES = {
+    "total": "Total notifications",
+    "total notifications": "Total notifications",
+    "claim still to be made": "Claim still to be made",
+    "process stopped": "Process stopped",
+    "claim pending": "Claim pending",
+    "claim closed (before verification)": "Claim closed (before verification)",
+    "claim to uc": "Claim to UC",
+    "claimed uc": "Claim to UC",
+}
+_MOVE_NOTIFICATION_COLUMNS = (
+    ("notifications_sent", "notifications sent"),
+    ("households", "all households"),
+    ("households_deadline_reached", "households that had reached"),
+    ("households_deadline_not_reached", "households that had not reached"),
+)
+_MOVE_HOUSEHOLD_TYPES = ("Single", "Couple", "All")
+_DEADLINE_LONG_RE = re.compile(rf"(\d{{1,2}})\s+({MONTH_TOKEN_PATTERN})\s+(\d{{4}})", re.IGNORECASE)
+_DEADLINE_SHORT_RE = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{2})\b")
 
 # Published labels for claimants whose district or age is not known
 _UNALLOCATED = frozenset({"unknown", "na", "not listed", "not known"})
@@ -378,12 +434,17 @@ def parse_monthly(rows: list[list[str]], release: str, what: str) -> pd.DataFram
 
 
 def _melt_monthly(
-    rows: list[list[str]], release: str, what: str, label_column: str, total_column: str = "total_claimants"
+    rows: list[list[str]],
+    release: str,
+    what: str,
+    label_column: str,
+    total_column: str = "total_claimants",
+    value_column: str = "claimants",
 ) -> pd.DataFrame:
-    """Wide month-by-category table to long ``release, month, <label>, claimants, total_claimants``."""
+    """Wide month-by-category table to long ``release, month, <label>, <value>, <total>``."""
     wide = parse_monthly(rows, release, what)
     if total_column not in wide.columns:
-        raise UCDataError(f"The {release} '{what}' table has no 'Total Claimants' column")
+        raise UCDataError(f"The {release} '{what}' table has no '{total_column.replace('_', ' ').title()}' column")
     header = rows[_header_index(rows, "Month", release, what)][1:]
     labels = {clean_column_name(_NOTE_MARKER_RE.sub("", h)): _NOTE_MARKER_RE.sub("", h).strip() for h in header}
     categories = [c for c in wide.columns if c not in ("release", "month", total_column)]
@@ -391,7 +452,7 @@ def _melt_monthly(
         id_vars=["release", "month", total_column],
         value_vars=categories,
         var_name=label_column,
-        value_name="claimants",
+        value_name=value_column,
     )
     long[label_column] = pd.Categorical(
         long[label_column].map(labels), categories=[labels[c] for c in categories], ordered=True
@@ -414,13 +475,195 @@ def parse_lgd_table(rows: list[list[str]], release: str) -> pd.DataFrame:
         UCDataError: If a district is unrecognised or one of the eleven districts is missing.
     """
     long = _melt_monthly(rows, release, "claimants by local government districts", "district")
+    long = _with_district_codes(long, release)
+    return long[["release", "month", "district", "lgd_code", "lgd_name", "claimants", "total_claimants"]]
+
+
+def _with_district_codes(long: pd.DataFrame, release: str) -> pd.DataFrame:
+    """Add ``lgd_code`` and ``lgd_name`` to a long frame with a ``district`` column; all eleven must be present."""
     codes = {label: _district_codes(label) for label in long["district"].unique()}
     long["lgd_code"] = long["district"].map(lambda d: codes[d][0])
     long["lgd_name"] = long["district"].map(lambda d: codes[d][1])
     missing = sorted(set(LGD_NAMES) - set(long["lgd_name"].dropna()))
     if missing:
         raise UCDataError(f"The {release} district table is missing districts: {missing}")
-    return long[["release", "month", "district", "lgd_code", "lgd_name", "claimants", "total_claimants"]]
+    return long
+
+
+def parse_cap_lgd_table(rows: list[list[str]], release: str) -> pd.DataFrame:
+    """Parse the households-capped-by-district table.
+
+    Returns:
+        Long frame, one row per month and published district column, with ``release``, ``month``,
+        ``district`` (as published), ``lgd_code`` and ``lgd_name`` (``NaN`` for the unallocated
+        ``Unknown`` column), ``households`` and ``total_households`` (the published total for the month).
+        Counts are rounded to 10.
+
+    Raises:
+        UCDataError: If a district is unrecognised or one of the eleven districts is missing.
+    """
+    long = _melt_monthly(
+        rows, release, "households capped by local government district", "district", "total_households", "households"
+    )
+    long = _with_district_codes(long, release)
+    return long[["release", "month", "district", "lgd_code", "lgd_name", "households", "total_households"]]
+
+
+def _find_column_header(rows: list[list[str]], column: int, first_cell: str, release: str, what: str) -> int:
+    """Index of the header row whose cell at ``column`` equals ``first_cell`` (case-insensitive)."""
+    for i, row in enumerate(rows[:12]):
+        if len(row) > column and row[column].strip().lower() == first_cell.lower():
+            return i
+    raise UCTableNotFoundError(
+        f"The {release} '{what}' table has no header row with '{first_cell}' in column {column + 1}"
+    )
+
+
+def _data_rows(rows: list[list[str]]) -> list[list[str]]:
+    """Rows up to the first one with no value cells (the blank line or footnote that ends a table)."""
+    out = []
+    for row in rows:
+        if len(row) < 2 or all(not c.strip() for c in row[1:]):
+            break
+        out.append(row)
+    return out
+
+
+def _deadline_date(text: str) -> pd.Timestamp | None:
+    """Parse ``"31 August 2026"`` or ``"31/05/24"`` from a header into a date; ``None`` if absent."""
+    long = _DEADLINE_LONG_RE.search(text)
+    if long:
+        return as_timestamp(
+            pd.Timestamp(year=int(long.group(3)), month=month_number(long.group(2)), day=int(long.group(1)))
+        )
+    short = _DEADLINE_SHORT_RE.search(text)
+    if short:
+        return as_timestamp(
+            pd.Timestamp(year=2000 + int(short.group(3)), month=int(short.group(2)), day=int(short.group(1)))
+        )
+    return None
+
+
+def _release_month(release: str) -> pd.Timestamp:
+    year, month = release.split("-")
+    return as_timestamp(pd.Timestamp(year=int(year), month=int(month), day=1))
+
+
+def parse_move_to_uc_notifications(rows: list[list[str]], release: str) -> pd.DataFrame:
+    """Parse the Move to UC notifications table (a snapshot cumulative from October 2023).
+
+    Returns:
+        One row per notification status (``Total notifications``, ``Claim still to be made``,
+        ``Process stopped``, ``Claim pending``, ``Claim closed (before verification)`` (from
+        February 2025), ``Claim to UC``) with ``release``, ``month`` (the release month, the snapshot),
+        ``deadline_date`` (the date households are classed as having reached their migration deadline by),
+        ``status``, ``notifications_sent`` (notifications), and three household counts: ``households``,
+        ``households_deadline_reached`` and ``households_deadline_not_reached``. Counts are rounded to 10.
+
+    Raises:
+        UCTableNotFoundError: If there is no ``Notifications Sent`` header.
+        UCDataError: If the columns are not the four expected, the deadline date is missing, a status is
+            unrecognised or the table has no rows.
+    """
+    what = "move to UC notifications"
+    start = _find_column_header(rows, 1, "Notifications Sent", release, what)
+    header = [_NOTE_MARKER_RE.sub("", h).strip().lower() for h in rows[start]]
+    for offset, (_, prefix) in enumerate(_MOVE_NOTIFICATION_COLUMNS, 1):
+        if len(header) <= offset or not header[offset].startswith(prefix):
+            raise UCDataError(f"The {release} '{what}' table has unexpected columns: {header[1:]}")
+    deadline = _deadline_date(rows[start][3])
+    if deadline is None:
+        raise UCDataError(f"The {release} '{what}' table header has no migration deadline date: {rows[start][3]!r}")
+
+    records = []
+    for row in _data_rows(rows[start + 1 :]):
+        label = _NOTE_MARKER_RE.sub("", row[0]).strip()
+        status = _MOVE_STATUSES.get(label.lower())
+        if status is None:
+            raise UCDataError(f"The {release} '{what}' table has unrecognised status {label!r}")
+        records.append(
+            {
+                "release": release,
+                "month": _release_month(release),
+                "deadline_date": deadline,
+                "status": status,
+                **{
+                    name: parse_count(row[i]) if i < len(row) else np.nan
+                    for i, (name, _) in enumerate(_MOVE_NOTIFICATION_COLUMNS, 1)
+                },
+            }
+        )
+    if not records:
+        raise UCDataError(f"The {release} '{what}' table has no rows")
+    return pd.DataFrame.from_records(records)
+
+
+def _move_claim_record(release: str, combination: str, household_type: str, counts: list[str]) -> dict:
+    notifications, moved, rate = (parse_count(c) for c in counts)
+    return {
+        "release": release,
+        "month": _release_month(release),
+        "benefit_combination": combination,
+        "household_type": household_type,
+        "notifications": notifications,
+        "moved_to_uc": moved,
+        "move_rate_pct": rate,
+    }
+
+
+def parse_move_to_uc_claims(rows: list[list[str]], release: str) -> pd.DataFrame:
+    """Parse the Move to UC claims table (households that had reached their migration deadline).
+
+    Two layouts are published. From February 2025 the table has one row per legacy-benefit
+    combination (``ESA & HB``, ``Tax Credit Only``, ... and ``Total``) with Single, Couple and All
+    column groups; in May and August 2024 it has only the ``Single``, ``Couple`` and ``Total`` rows, which
+    are returned with ``benefit_combination`` ``"Total"``.
+
+    Returns:
+        Long frame with ``release``, ``month`` (the release month, the snapshot), ``benefit_combination``
+        (a row the publisher left unlabelled is ``"Not stated"``), ``household_type`` (``Single``,
+        ``Couple`` or ``All``), ``notifications`` (notifications sent), ``moved_to_uc`` and ``move_rate_pct``
+        (whole percent as published). Counts are rounded to 10; suppressed cells are ``NaN``.
+
+    Raises:
+        UCTableNotFoundError: If the table has neither header layout.
+        UCDataError: If a household column group is missing or the table has no rows.
+    """
+    what = "move to UC claims"
+    first = [r[0].strip().lower() if r else "" for r in rows[:12]]
+    records = []
+    if "benefit combination" in first:
+        start = first.index("benefit combination")
+        header = [_NOTE_MARKER_RE.sub("", h).strip().lower() for h in rows[start]]
+        groups = {}
+        for household_type in _MOVE_HOUSEHOLD_TYPES:
+            names = (
+                f"{household_type.lower()} - total notifications sent",
+                f"{household_type.lower()} - moved to uc",
+                f"{household_type.lower()} - move rate (%)",
+            )
+            if any(n not in header for n in names):
+                raise UCDataError(f"The {release} '{what}' table has no '{household_type}' column group: {header}")
+            groups[household_type] = [header.index(n) for n in names]
+        for row in _data_rows(rows[start + 1 :]):
+            label = _NOTE_MARKER_RE.sub("", row[0]).strip() or "Not stated"
+            for household_type, idx in groups.items():
+                counts = [row[i] if i < len(row) else "" for i in idx]
+                records.append(_move_claim_record(release, label, household_type, counts))
+    elif "households" in first:
+        start = first.index("households")
+        for row in _data_rows(rows[start + 1 :]):
+            label = _NOTE_MARKER_RE.sub("", row[0]).strip()
+            household_type = "All" if label.lower() == "total" else label
+            counts = [row[i] if i < len(row) else "" for i in (1, 2, 3)]
+            records.append(_move_claim_record(release, "Total", household_type, counts))
+    else:
+        raise UCTableNotFoundError(
+            f"The {release} '{what}' table has neither a 'Benefit Combination' nor a 'Households' header row"
+        )
+    if not records:
+        raise UCDataError(f"The {release} '{what}' table has no rows")
+    return pd.DataFrame.from_records(records)
 
 
 def parse_age_table(rows: list[list[str]], release: str) -> pd.DataFrame:
@@ -579,12 +822,125 @@ def get_claimants_by_age_sex(release: str | None = None, force_refresh: bool = F
     return parse_age_sex_table(find_table(sheets, _TITLE_AGE_SEX, release_id), release_id)
 
 
+def get_move_to_uc_notifications(release: str | None = None, force_refresh: bool = False) -> pd.DataFrame:
+    """Move to UC notifications by status, cumulative from October 2023 to the release month.
+
+    Move to UC is the managed migration of legacy-benefit claimants (tax credits, ESA, Income Support,
+    JSA, Housing Benefit) to Universal Credit. The table is a snapshot, so each release gives one set of
+    rows; stack several releases to see the progression.
+
+    Args:
+        release: ``"YYYY-MM"`` release; the latest if omitted.
+        force_refresh: Bypass the cache.
+
+    Returns:
+        See :func:`parse_move_to_uc_notifications`.
+
+    Raises:
+        UCTableNotFoundError: If the release has no Move to UC table (releases before May 2024).
+
+    Example:
+        >>> df = get_move_to_uc_notifications()
+        >>> "Claim to UC" in set(df["status"])
+        True
+    """
+    release_id, sheets = _open_release(release, force_refresh)
+    return parse_move_to_uc_notifications(find_table(sheets, _TITLE_MOVE_NOTIFICATIONS, release_id), release_id)
+
+
+def get_move_to_uc_claims(release: str | None = None, force_refresh: bool = False) -> pd.DataFrame:
+    """Move to UC claims: households past their migration deadline that moved to UC, by legacy benefit.
+
+    Args:
+        release: ``"YYYY-MM"`` release; the latest if omitted.
+        force_refresh: Bypass the cache.
+
+    Returns:
+        See :func:`parse_move_to_uc_claims`.
+
+    Raises:
+        UCTableNotFoundError: If the release has no Move to UC table (releases before May 2024).
+
+    Example:
+        >>> df = get_move_to_uc_claims()
+        >>> df[(df["benefit_combination"] == "Total") & (df["household_type"] == "All")]["moved_to_uc"].iloc[0] > 0
+        True
+    """
+    release_id, sheets = _open_release(release, force_refresh)
+    return parse_move_to_uc_claims(find_table(sheets, _TITLE_MOVE_CLAIMS, release_id), release_id)
+
+
+def get_benefit_cap(
+    series: BenefitCapSeriesName, release: str | None = None, force_refresh: bool = False
+) -> pd.DataFrame:
+    """A monthly benefit cap series, wide, over the release's window.
+
+    Args:
+        series: One of
+
+            * ``"households"``: ``housing_benefit_caseload``, ``universal_credit_caseload`` and
+              ``total_caseload``, households whose payment was capped.
+            * ``"average_amount"``: ``weekly_average_amount_capped`` in pounds.
+            * ``"amount_bands"``: ``total_households`` and a column per band of weekly amount capped
+              (``up_to_10``, ``10_to_20`` ... ``120_plus``).
+            * ``"children"``: ``total_households`` by number of children (``0_to_2`` ... ``7_or_above``).
+            * ``"family_type"``: ``total_households`` by ``single_with_children``, ``couple_with_children``
+              and ``single_no_children``.
+            * ``"supplementary_payments"``: ``total_wsps``, ``universal_credit_wsps`` and
+              ``housing_benefit_wsps``, individuals receiving a benefit cap Administrative Welfare
+              Supplementary Payment (individuals, not households).
+        release: ``"YYYY-MM"`` release; the latest if omitted.
+        force_refresh: Bypass the cache.
+
+    Returns:
+        ``release``, ``month`` (first day of the month) and the columns above. Counts are rounded to 10;
+        suppressed cells are ``NaN``.
+
+    Raises:
+        UCDataError: If ``series`` is unknown.
+        UCTableNotFoundError: If the release has no such table (releases before August 2025).
+
+    Example:
+        >>> df = get_benefit_cap("households")
+        >>> {"month", "total_caseload"} <= set(df.columns)
+        True
+    """
+    if series not in _CAP_TITLES:
+        raise UCDataError(f"Unknown benefit cap series {series!r}; expected one of {sorted(_CAP_TITLES)}")
+    release_id, sheets = _open_release(release, force_refresh)
+    title = _CAP_TITLES[series]
+    return parse_monthly(find_table(sheets, title, release_id), release_id, title[1])
+
+
+def get_benefit_cap_by_lgd(release: str | None = None, force_refresh: bool = False) -> pd.DataFrame:
+    """Households whose payment was capped, by local government district and month.
+
+    Args:
+        release: ``"YYYY-MM"`` release; the latest if omitted.
+        force_refresh: Bypass the cache.
+
+    Returns:
+        See :func:`parse_cap_lgd_table`. Join to other datasets on ``lgd_code``.
+
+    Raises:
+        UCTableNotFoundError: If the release has no such table (releases before August 2025).
+
+    Example:
+        >>> df = get_benefit_cap_by_lgd()
+        >>> validate_data(df)
+        True
+    """
+    release_id, sheets = _open_release(release, force_refresh)
+    return parse_cap_lgd_table(find_table(sheets, _TITLE_CAP_LGD, release_id), release_id)
+
+
 def validate_data(df: pd.DataFrame) -> bool:
     """Check a long district or age frame is consistent with its published monthly totals.
 
-    Counts are rounded to 10 individually, so for each month the summed ``claimants`` may differ from
-    ``total_claimants`` by up to 5 per published column. Works on one release's frame from
-    :func:`get_claimants_by_lgd` or :func:`get_claimants_by_age`.
+    Counts are rounded to 10 individually, so for each month the summed ``claimants`` (or ``households``
+    for the benefit cap) may differ from ``total_claimants`` (``total_households``) by up to 5 per published
+    column. Works on one release's frame from :func:`get_claimants_by_lgd`, :func:`get_claimants_by_age` or
+    :func:`get_benefit_cap_by_lgd`.
 
     Raises:
         UCValidationError: If the frame is empty, spans several releases, lacks the total column, has
@@ -598,16 +954,61 @@ def validate_data(df: pd.DataFrame) -> bool:
         raise UCValidationError("Frame is empty")
     if df["release"].nunique() != 1:
         raise UCValidationError("validate_data takes a single release; validate each release separately")
-    if "total_claimants" not in df.columns:
-        raise UCValidationError("Frame has no 'total_claimants' column to reconcile against")
-    if (df["claimants"].dropna() < 0).any():
-        raise UCValidationError("Negative claimant counts")
+    value = "households" if "households" in df.columns and "claimants" not in df.columns else "claimants"
+    total = f"total_{value}"
+    if total not in df.columns:
+        raise UCValidationError(f"Frame has no '{total}' column to reconcile against")
+    if (df[value].dropna() < 0).any():
+        raise UCValidationError(f"Negative {value.rstrip(chr(115))} counts")
     for month, group in df.groupby("month"):
         tolerance = ROUNDING / 2 * len(group)
-        summed = float(group["claimants"].sum())
-        published = float(group["total_claimants"].iloc[0])
+        summed = float(group[value].sum())
+        published = float(group[total].iloc[0])
         if abs(summed - published) > tolerance:
             raise UCValidationError(
-                f"{cast('pd.Timestamp', month):%Y-%m}: claimants sum to {summed:,.0f} but the published total is {published:,.0f}"
+                f"{cast('pd.Timestamp', month):%Y-%m}: {value} sum to {summed:,.0f} but the published total is {published:,.0f}"
             )
     return True
+
+
+def validate_move_to_uc(df: pd.DataFrame) -> bool:
+    """Check a Move to UC frame from :func:`get_move_to_uc_notifications` or :func:`get_move_to_uc_claims`.
+
+    Notifications: in each count column the statuses other than ``Total notifications`` must add up to
+    the total within rounding (5 per published cell). Claims: counts are not negative, ``moved_to_uc``
+    does not exceed ``notifications`` and ``move_rate_pct`` is within 0 to 100.
+
+    Raises:
+        UCValidationError: If the frame is empty, spans several releases, is neither frame, or a check fails.
+
+    Example:
+        >>> validate_move_to_uc(get_move_to_uc_notifications())
+        True
+    """
+    if df.empty:
+        raise UCValidationError("Frame is empty")
+    if df["release"].nunique() != 1:
+        raise UCValidationError("validate_move_to_uc takes a single release; validate each release separately")
+    if "status" in df.columns:
+        parts = df[df["status"] != "Total notifications"]
+        total_rows = df[df["status"] == "Total notifications"]
+        if len(total_rows) != 1:
+            raise UCValidationError("Notifications frame needs exactly one 'Total notifications' row")
+        for column in (name for name, _ in _MOVE_NOTIFICATION_COLUMNS):
+            if (df[column].dropna() < 0).any():
+                raise UCValidationError(f"Negative counts in {column}")
+            summed, published = float(parts[column].sum()), float(total_rows[column].iloc[0])
+            if abs(summed - published) > ROUNDING / 2 * (len(parts) + 1):
+                raise UCValidationError(
+                    f"{column}: statuses sum to {summed:,.0f} but the published total is {published:,.0f}"
+                )
+        return True
+    if "moved_to_uc" in df.columns:
+        if (df[["notifications", "moved_to_uc"]].dropna() < 0).any().any():
+            raise UCValidationError("Negative counts in the claims frame")
+        if (df["moved_to_uc"] > df["notifications"]).any():
+            raise UCValidationError("moved_to_uc exceeds notifications")
+        if not df["move_rate_pct"].dropna().between(0, 100).all():
+            raise UCValidationError("move_rate_pct outside 0 to 100")
+        return True
+    raise UCValidationError("Frame is neither a Move to UC notifications nor claims frame")
