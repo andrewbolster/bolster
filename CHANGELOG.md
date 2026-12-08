@@ -1,5 +1,10 @@
 # Changelog
 
+## \[0.12.12\] - 2026-12-08
+
+- feat(health_ni): read the remaining smoking cessation matrices (#2432)
+- feat(dfi): read the remaining MAIS 3+ workbook tables (#2423)
+
 ## \[0.12.11\] - 2026-12-07
 
 - feat(dfi): read the remaining MAIS 3+ workbook tables (#2423)
