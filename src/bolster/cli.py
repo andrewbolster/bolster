@@ -13846,12 +13846,33 @@ def justice_yja_workload_cmd(dataset, year, list_tables, output_format, force_re
 @justice.command(name="safe-community-survey")
 @click.option(
     "--dataset",
-    type=click.Choice(["victimisation", "victimisation-ci", "reporting", "worry", "confidence"], case_sensitive=False),
+    type=click.Choice(
+        [
+            "victimisation",
+            "victimisation-ci",
+            "reporting",
+            "worry",
+            "confidence",
+            "crime-change",
+            "local-crime-change",
+            "asb",
+            "fear-effect",
+            "police-job",
+            "local-police",
+            "partnerships",
+            "justice-system",
+        ],
+        case_sensitive=False,
+    ),
     default="victimisation",
     show_default=True,
     help="victimisation: crime prevalence 2020/21-2024/25. victimisation-ci: latest year with 95% confidence "
     "intervals. reporting: share of crimes reported to police. worry: worry about crime. confidence: confidence "
-    "in the police.",
+    "in the police. crime-change / local-crime-change: perceived change in overall / local crime. asb: "
+    "anti-social behaviour seen as a problem. fear-effect: effect of fear of crime on quality of life. "
+    "police-job: rating of the local police. local-police: agreement with statements about the local police. "
+    "partnerships: confidence in police and partner agencies. justice-system: confidence in the criminal "
+    "justice system.",
 )
 @click.option(
     "--format",
@@ -13868,8 +13889,10 @@ def justice_safe_community_survey_cmd(dataset, output_format, force_refresh, sav
     \b
     Survey estimates for Northern Ireland as a whole: the percentage of
     households or adults victimised, the share of crimes reported to the
-    police, worry about crime and confidence in the police. Estimates carry
-    their unweighted base; the confidence-interval dataset adds the 95% interval.
+    police, worry about crime, perceptions of crime and anti-social behaviour,
+    and confidence in the police and the criminal justice system. Estimates
+    carry their unweighted base; the confidence-interval dataset adds the 95%
+    interval. The workbook has no age, sex or area breakdown.
 
     Examples:
         Victimisation by crime type and year::
@@ -13884,6 +13907,10 @@ def justice_safe_community_survey_cmd(dataset, output_format, force_refresh, sav
 
             bolster justice safe-community-survey --dataset confidence
 
+        How good a job the local police are doing::
+
+            bolster justice safe-community-survey --dataset police-job
+
     Source:
         https://www.justice-ni.gov.uk/publications/experience-crime-and-perceptions-crime-policing-and-justice-and-organised-crime-findings-202425-northern-ireland-safe-community-survey-niscs
     """
@@ -13897,6 +13924,14 @@ def justice_safe_community_survey_cmd(dataset, output_format, force_refresh, sav
         "reporting": scs.get_reporting_rate,
         "worry": scs.get_worry_about_crime,
         "confidence": scs.get_confidence_in_police,
+        "crime-change": scs.get_perceived_change_in_crime,
+        "local-crime-change": scs.get_perceived_change_in_local_crime,
+        "asb": scs.get_antisocial_behaviour_perceptions,
+        "fear-effect": scs.get_fear_of_crime_impact,
+        "police-job": scs.get_police_performance_rating,
+        "local-police": scs.get_confidence_in_local_police,
+        "partnerships": scs.get_confidence_in_police_partnerships,
+        "justice-system": scs.get_confidence_in_justice_system,
     }
 
     try:

@@ -2012,10 +2012,19 @@ Findings from the Department of Justice's Northern Ireland Safe Community
 Survey (NISCS) data tables, for Northern Ireland as a whole: the percentage of
 households or adults victimised by crime type (2020/21 to 2024/25, plus the
 latest year with 95% confidence intervals), the share of crimes reported to the
-police, worry about crime and confidence in the police. Every estimate carries
+police, worry about crime and confidence in the police, plus eight perception
+tables (perceived change in overall and local crime, anti-social behaviour
+problems, the effect of fear of crime on quality of life, how good a job the
+local police are doing, agreement with statements about the local police,
+confidence in police and partner agencies, and confidence in the criminal
+justice system), all 2020/21 to 2024/25. The workbook has no age, sex or area
+breakdown, so these are Northern Ireland totals. Every estimate carries
 its unweighted base; cells the publisher marks not available are NaN. The
 ``survey`` column separates the telephone surveys (``NISCTS``, to 2023/24) from
-``NISCS`` (2024/25). The workbook has no district breakdown (the PxStat
+``NISCS`` (2024/25); the workbook's ``Cover_sheet`` calls the 2024/25 findings
+"broadly comparable" with the telephone survey years while saying the change
+"should still be borne in mind", and this module has not established
+comparability. The workbook has no district breakdown (the PxStat
 ``NISCS*LGD`` matrices end at 2019/20 and are not read). The workbook is found
 by scraping the publication page and tables are located by title in its
 contents sheet; a missing page, workbook or table raises
@@ -2030,10 +2039,14 @@ contents sheet; a missing page, workbook or table raises
     reporting = safe_community_survey.get_reporting_rate()
     worry = safe_community_survey.get_worry_about_crime()
     confidence = safe_community_survey.get_confidence_in_police()
+    police_job = safe_community_survey.get_police_performance_rating()
+    local_police = safe_community_survey.get_confidence_in_local_police()
+    crime_change = safe_community_survey.get_perceived_change_in_crime()
 
 .. code-block:: console
 
     $ bolster justice safe-community-survey
+    $ bolster justice safe-community-survey --dataset police-job
     $ bolster justice safe-community-survey --dataset victimisation-ci
     $ bolster justice safe-community-survey --dataset confidence
 
