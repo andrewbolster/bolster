@@ -256,7 +256,7 @@ def parse_stacked_tables(rows: list[list[str]]) -> pd.DataFrame:
 
     The shared reshaping core behind :func:`parse_csv_tables` — split out so
     non-CSV sources with the same layout (e.g. an Excel sheet parsed with
-    ``pandas.ExcelFile.parse(sheet_name, header=None)`` and converted to rows
+    ``pandas.read_excel(workbook, sheet_name=sheet_name, header=None)`` and converted to rows
     via ``.fillna("").astype(str).values.tolist()``) can reuse it directly
     without a CSV round-trip.
 
@@ -599,7 +599,7 @@ def excel_sheet_rows(workbook: pd.ExcelFile, sheet_name: str, *, strip_scroll_hi
     Returns:
         One list of stripped strings per row, with trailing blank cells removed.
     """
-    raw = parse_sheet(workbook, sheet_name, header=None).fillna("")
+    raw = parse_sheet(workbook, sheet_name, header=None).astype(object).fillna("")
     rows = [[str(cell).strip() for cell in row] for row in raw.itertuples(index=False, name=None)]
     if strip_scroll_hint:
         rows = [[cell for cell in row if not cell.startswith(_SCROLL_HINT_PREFIX)] for row in rows]

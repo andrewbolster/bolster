@@ -9,7 +9,7 @@ reads one named sheet with a DataFrame return type.
 """
 
 from collections.abc import Callable
-from typing import Any, cast
+from typing import Any
 
 import pandas as pd
 
@@ -17,19 +17,17 @@ import pandas as pd
 def parse_sheet(workbook: pd.ExcelFile, sheet_name: str, **kwargs: Any) -> pd.DataFrame:
     """Parse one named sheet of ``workbook`` as a DataFrame.
 
-    ``pandas.ExcelFile.parse`` is annotated as returning a DataFrame or a dict of
-    DataFrames, because ``sheet_name`` may also be a list or ``None``. A single
-    sheet name always yields a DataFrame, which this wrapper states in its type.
+    A single sheet name always yields a DataFrame (never a dict of them), which this wrapper states in its type.
 
     Args:
         workbook: An open workbook.
         sheet_name: The name of the sheet to parse.
-        **kwargs: Passed to ``ExcelFile.parse`` (``header``, ``skiprows``, ``nrows``...).
+        **kwargs: Passed to ``pandas.read_excel`` (``header``, ``skiprows``, ``nrows``...).
 
     Returns:
         The parsed sheet.
     """
-    return cast("pd.DataFrame", workbook.parse(sheet_name, **kwargs))
+    return pd.read_excel(workbook, sheet_name=sheet_name, **kwargs)
 
 
 def find_marker_row(sheet: pd.DataFrame, predicate: Callable[[object], bool], max_rows: int = 10) -> int | None:

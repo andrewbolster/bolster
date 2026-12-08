@@ -381,11 +381,11 @@ def cleanup_with_munged_quarters_and_total_rows(df: pd.DataFrame, offset=3) -> p
     """
     df = df.copy()
     df.iloc[:, 1] = df.iloc[:, 1].str.replace("Quarter ([1-4])", r"Q\1", regex=True)
-    df = df[~df.iloc[:, 1].str.contains("Total", na=False)]
+    # .copy() so the column assignment below writes to an owned frame, not a view of the filtered one
+    df = df[~df.iloc[:, 1].str.contains("Total", na=False)].copy()
     # Lose the year new-lines (needs astype because non str lines are
     # correctly inferred to be ints, so .str methods nan-out
-    with pd.option_context("mode.chained_assignment", None):
-        df.iloc[:, 0] = df.iloc[:, 0].astype(str).str.replace("\n", "")
+    df.iloc[:, 0] = df.iloc[:, 0].astype(str).str.replace("\n", "")
 
     return basic_cleanup(df, offset=offset)
 

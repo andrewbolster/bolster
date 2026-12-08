@@ -13,6 +13,7 @@ import pytest
 
 from bolster.data_sources.dfi import school_travel
 from bolster.data_sources.dfi.school_travel import SchoolTravelValidationError
+from tests.frames import ragged_frame
 
 
 class TestDetailDataIntegrity:
@@ -235,7 +236,7 @@ class TestWorksheetParsingEdgeCases:
         assert counts == {"Female": 1200}
 
     def test_worksheet_without_ci_table_yields_empty_frame(self):
-        sheet = pd.DataFrame([["Worksheet 1: Q"], ["Car", 50.0]])
+        sheet = ragged_frame([["Worksheet 1: Q"], ["Car", 50.0]])
         assert school_travel._parse_worksheet(sheet, "1").empty
 
 
