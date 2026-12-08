@@ -13,6 +13,7 @@ import pandas as pd
 import pytest
 
 from bolster.data_sources.dfc import universal_credit as uc
+from tests.frames import ragged_frame
 
 _DISTRICTS = [
     "Antrim and Newtownabbey",
@@ -123,7 +124,7 @@ def _current_sheets(lgd_title="Table 07 - Claimants by Local Government District
 def _write_ods(path, sheets):
     with pd.ExcelWriter(path, engine="odf") as writer:
         for name, rows in sheets:
-            pd.DataFrame(rows).to_excel(writer, sheet_name=name, header=False, index=False)
+            ragged_frame(rows).to_excel(writer, sheet_name=name, header=False, index=False)
 
 
 def _write_xlsx(path, sheets):

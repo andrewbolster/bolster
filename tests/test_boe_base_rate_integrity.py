@@ -12,18 +12,18 @@ from bolster.data_sources import boe_base_rate
 from bolster.data_sources.boe_base_rate import BoEDataError, BoEValidationError
 
 
-class _StubWorkbook:
-    """Minimal stand-in for ``pandas.ExcelFile`` exposing ``parse(sheet_name)``.
+def _workbook(path, sheets: dict[str, pd.DataFrame]) -> pd.ExcelFile:
+    """Write ``sheets`` to an xlsx file and open it as a real ``pandas.ExcelFile``.
 
-    Lets the parse/coalesce branches be exercised without an xls writer (xlrd
-    can only read .xls and there is no .xls writer in the dev environment).
+    Lets the parse/coalesce branches be exercised through the same ``pandas.read_excel`` path as production
+    without needing the live .xls (xlrd can only read .xls and there is no .xls writer in the dev environment).
+    The frames are written one row down so that the column names sit on the sheet's second row, as the
+    published workbook's ``header=1`` expects.
     """
-
-    def __init__(self, sheets: dict[str, pd.DataFrame]):
-        self._sheets = sheets
-
-    def parse(self, sheet_name, header=0):  # noqa: ARG002 - header ignored; frames pre-shaped
-        return self._sheets[sheet_name]
+    with pd.ExcelWriter(path, engine="openpyxl") as writer:
+        for name, frame in sheets.items():
+            frame.to_excel(writer, sheet_name=name, index=False, startrow=1)
+    return pd.ExcelFile(path)
 
 
 class TestDataIntegrity:
@@ -151,7 +151,7 @@ class TestDataIntegrity:
 class TestInternals:
     """Unit tests for parse/coalesce helpers using stub workbooks (no network)."""
 
-    def test_coalesce_takes_rightmost_non_null(self):
+    def test_coalesce_takes_rightmost_non_null(self, tmp_path):
         raw = pd.DataFrame(
             {
                 "Date": pd.to_datetime(["1973-01-01", "2003-02-06", "2024-01-01"]),
@@ -162,24 +162,24 @@ class TestInternals:
                 "Official Bank Rate": [None, None, 5.25],
             }
         )
-        wb = _StubWorkbook({boe_base_rate.RAW_DATA_SHEET: raw})
+        wb = _workbook(tmp_path / "wb.xlsx", {boe_base_rate.RAW_DATA_SHEET: raw})
         daily = boe_base_rate._coalesce_daily(wb)
         assert daily["value"].tolist() == [9.0, 3.75, 5.25]
         assert pd.api.types.is_float_dtype(daily["value"])
 
-    def test_coalesce_missing_date_column_raises(self):
+    def test_coalesce_missing_date_column_raises(self, tmp_path):
         raw = pd.DataFrame({"Bank Rate": [9.0]})
-        wb = _StubWorkbook({boe_base_rate.RAW_DATA_SHEET: raw})
+        wb = _workbook(tmp_path / "wb.xlsx", {boe_base_rate.RAW_DATA_SHEET: raw})
         with pytest.raises(BoEDataError, match="Date"):
             boe_base_rate._coalesce_daily(wb)
 
-    def test_coalesce_no_rate_columns_raises(self):
+    def test_coalesce_no_rate_columns_raises(self, tmp_path):
         raw = pd.DataFrame({"Date": pd.to_datetime(["1973-01-01"]), "Zero line": [0]})
-        wb = _StubWorkbook({boe_base_rate.RAW_DATA_SHEET: raw})
+        wb = _workbook(tmp_path / "wb.xlsx", {boe_base_rate.RAW_DATA_SHEET: raw})
         with pytest.raises(BoEDataError, match="rate columns"):
             boe_base_rate._coalesce_daily(wb)
 
-    def test_coalesce_all_null_rows_raises(self):
+    def test_coalesce_all_null_rows_raises(self, tmp_path):
         raw = pd.DataFrame(
             {
                 "Date": pd.to_datetime([None, None]),
@@ -187,7 +187,7 @@ class TestInternals:
                 "Official Bank Rate": [None, None],
             }
         )
-        wb = _StubWorkbook({boe_base_rate.RAW_DATA_SHEET: raw})
+        wb = _workbook(tmp_path / "wb.xlsx", {boe_base_rate.RAW_DATA_SHEET: raw})
         with pytest.raises(BoEDataError, match="No usable rows"):
             boe_base_rate._coalesce_daily(wb)
 
