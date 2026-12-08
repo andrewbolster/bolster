@@ -189,7 +189,7 @@ Education:
 [`ophthalmic_services`](https://bolster.readthedocs.io/en/latest/data_sources.html#ni-general-ophthalmic-and-dental-services-statistics) (sight tests, vouchers, repairs, practices and practitioners by trust, LGD or age/sex; quarterly and annual),
 [`dental_services`](https://bolster.readthedocs.io/en/latest/data_sources.html#ni-general-ophthalmic-and-dental-services-statistics) (dental registrations, treatments, practices and dentists by trust, LGD, assembly area or age/sex; quarterly and annual),
 [`direct_payments`](https://bolster.readthedocs.io/en/latest/data_sources.html#direct-payments) (quarterly social care Direct Payments: number and amount paid by HSC Trust and client group, 2016 Q4 onwards),
-[`smoking_cessation`](https://bolster.readthedocs.io/en/latest/data_sources.html#smoking-cessation-services) (stop smoking service quit dates and 4/52 week outcomes: NI series, HSC Trust, provider type, deprivation quintile, age/sex; PxStat)
+[`smoking_cessation`](https://bolster.readthedocs.io/en/latest/data_sources.html#smoking-cessation-services) (stop smoking service quit dates and 4/52 week outcomes: NI series, HSC Trust by sex/age, provider type, deprivation quintile, age/sex, month, pregnant women, cigarettes smoked; PxStat)
 
 ### PSNI — Police Service of Northern Ireland
 

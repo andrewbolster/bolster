@@ -1131,10 +1131,17 @@ Smoking Cessation Services
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 People setting a quit date with an HSC stop smoking service and their
-self-reported 4 week outcome, from five NISRA PxStat matrices: ``SMKCES03``
-(Northern Ireland, 2011/12-2024/25), ``SMKCES23B`` (HSC Trust, 4 and 52 week
-outcomes, 2023/24 only), ``SMKCES10`` (provider type), ``SMKCES13`` (deprivation
-quintile, adults) and ``SMKCES0104`` (sex and age band). PxStat lags the
+self-reported 4 week outcome, from thirteen NISRA PxStat matrices: ``SMKCES03``
+(Northern Ireland, 2011/12-2024/25), ``SMKCES23B`` and ``SMKCES23C`` (4 and 52
+week outcomes by HSC Trust and by deprivation quintile, 2023/24 only),
+``SMKCES10`` (provider type), ``SMKCES13`` (deprivation quintile, adults),
+``SMKCES0104`` (sex and age band), ``SMKCES05A`` and ``SMKCES05B`` (HSC Trust by
+sex and by age band), ``SMKCES06`` (month, 2017/18-2024/25), ``SMKCES14`` and
+``SMKCES15`` (pregnant women by Trust and by quintile) and ``SMKCES17`` and
+``SMKCES18`` (average cigarettes per weekday and per weekend day). The sources
+do not all agree: the 52 week matrices count 9,395 quit dates for 2023/24
+against 9,196 in the national series, and each accessor returns its own matrix
+as published. PxStat lags the
 Department's Excel bulletin, which already carries 2025/26 and is not read; the
 latest year is whatever PxStat holds and is shown in ``financial_year``. A
 missing or empty matrix raises ``NISRADataNotFoundError``; no other year or
@@ -1153,6 +1160,7 @@ Government Districts.
 
     $ bolster nisra smoking-cessation
     $ bolster nisra smoking-cessation --dataset trust
+    $ bolster nisra smoking-cessation --dataset month
 
 HSC Workforce
 ~~~~~~~~~~~~~
