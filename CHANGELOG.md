@@ -1,5 +1,9 @@
 # Changelog
 
+## \[0.12.15\] - 2026-12-08
+
+- feat(justice): read more Safe Community Survey tables (#2439)
+
 ## \[0.12.14\] - 2026-12-08
 
 - fix(dfi): return mais3 get_by_sex rows in source column order (#2436)
