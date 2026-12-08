@@ -647,7 +647,8 @@ def validate_against_monthly_births(
     if monthly_df is None:
         from . import births
 
-        monthly_data = births.get_latest_births(event_type="registration")
+        # event_type="registration" returns a single DataFrame (the dict is only for "both")
+        monthly_data = cast("pd.DataFrame", births.get_latest_births(event_type="registration"))
         # Get Persons total for each month
         monthly_df = monthly_data[monthly_data["sex"] == "Persons"].copy()
         monthly_df["year"] = monthly_df["month"].dt.year

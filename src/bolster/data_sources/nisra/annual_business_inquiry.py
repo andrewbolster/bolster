@@ -56,6 +56,7 @@ Example:
 
 import logging
 from collections.abc import Callable
+from typing import cast
 
 import pandas as pd
 
@@ -129,7 +130,7 @@ def _tidy(raw: pd.DataFrame, code_column: str, out_code: str, out_label: str) ->
         )
 
     # PxStat writes each dimension as a code column immediately followed by its label column.
-    label_column = raw.columns[raw.columns.get_loc(code_column) + 1]
+    label_column = raw.columns[cast("int", raw.columns.get_loc(code_column)) + 1]
     labels = raw.groupby(code_column, sort=False)[label_column].first()
     code_order = {code: position for position, code in enumerate(labels.index)}
 
