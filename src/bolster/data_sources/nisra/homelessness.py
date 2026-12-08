@@ -15,6 +15,11 @@ Publisher:
     Department for Communities NI (DfC) / Northern Ireland Housing Executive (NIHE).
     Publication hub: https://www.communities-ni.gov.uk/articles/northern-ireland-homelessness-bulletin
 
+Units:
+    All counts are households. ``rate_per_1000`` (presentations only) is households
+    presenting per 1,000 population, as published by DfC using the latest NISRA
+    mid-year estimates. The acceptances sheet publishes counts only, with no rate.
+
 Coverage:
     Biannual, 2018/19 to present.
     Geography: 11 Local Government Districts (LGDs) + NI total.
@@ -132,44 +137,117 @@ def get_latest_publication_url(allow_fallback: bool = False) -> str:
     return _resolve_publication_url(allow_fallback).url
 
 
-def _parse_lgd_period_sheet(sheet_df: pd.DataFrame, value_col_name: str) -> pd.DataFrame:
+_RATE_HEADER_MARKER = "per 1,000"
+_LGD_HEADER_PREFIX = "local government district"
+
+
+def _find_header_row(sheet_df: pd.DataFrame, sheet: str) -> int:
+    """Return the index of the row whose first cell is the LGD column header.
+
+    Raises:
+        NISRAValidationError: If no such row exists in the sheet.
+    """
+    for idx in range(len(sheet_df)):
+        cell = sheet_df.iat[idx, 0]
+        if isinstance(cell, str) and cell.strip().lower().startswith(_LGD_HEADER_PREFIX):
+            return idx
+    raise NISRAValidationError(f"Sheet {sheet!r}: no 'Local government district' header row found")
+
+
+def _clean_year(raw: object) -> str:
+    """Strip a trailing footnote digit from a year label: ``'2023/242'`` -> ``'2023/24'``."""
+    return re.sub(r"^(\d{4}/\d{2})\d+$", r"\1", str(raw).strip())
+
+
+def _parse_lgd_period_sheet(
+    sheet_df: pd.DataFrame,
+    value_col_name: str,
+    sheet: str,
+    title_word: str,
+    with_rate: bool,
+) -> pd.DataFrame:
     """Parse a homelessness LGD-by-period sheet into long format.
 
-    These sheets have a composite header where:
-    - Row 0 (``iloc[0]``): title row, skipped
-    - Row 1 (``iloc[1]``): year labels (each spanning two data columns via merged cells → NaNs)
-    - Row 2 (``iloc[2]``): period labels (same pattern)
-    - Row 3 (``iloc[3]``): column descriptions (LGD name, count, rate per 1000, count, rate ...)
-    - Row 4+ (``iloc[4:]``): one row per LGD, last row = Northern Ireland total
+    Two layouts are published, selected by ``with_rate``:
+
+    - ``with_rate=True`` (sheet 1.3, presentations): each period spans two columns,
+      a household count and "households presenting as homeless per 1,000 population".
+      The header rows are the year row, the period row, then the column
+      description row (the LGD header row). The year and period labels sit on the
+      count column only, so they are forward-filled onto the rate column.
+    - ``with_rate=False`` (sheet 2.3, acceptances): each period is a single
+      household-count column; the year row is followed directly by the period
+      row, which is the LGD header row. No rate is published.
+
+    Data rows follow the header, one per LGD, ending with Northern Ireland.
 
     Args:
         sheet_df: Raw DataFrame read with ``header=None``.
         value_col_name: Name for the count column (e.g. ``'presentations'``).
+        sheet: Sheet name, used in error messages.
+        title_word: Word that must appear in the sheet title (``'presenting'`` /
+            ``'accepted'``), guarding against reading the wrong table.
+        with_rate: Whether the layout has a rate column after each count column.
 
     Returns:
-        Long-format DataFrame with columns: year, period, lgd, <value_col_name>,
-        rate_per_1000. Rows with '*' suppressed values are dropped.
-    """
-    years_raw = list(sheet_df.iloc[1])
-    periods_raw = list(sheet_df.iloc[2])
+        Long-format DataFrame with columns year, period, lgd, ``value_col_name``
+        and, when ``with_rate`` is true, ``rate_per_1000`` (households per 1,000
+        population, as published). Rows with '*' suppressed counts are dropped.
 
-    # Forward-fill: year/period headers sit on the count column; rate column has NaN
-    years_filled: list[str | None] = []
-    periods_filled: list[str | None] = []
+    Raises:
+        NISRAValidationError: If the title, header rows or column layout are not
+            the expected ones.
+    """
+    title = str(sheet_df.iat[0, 0]).lower()
+    if title_word not in title:
+        raise NISRAValidationError(f"Sheet {sheet!r}: title {sheet_df.iat[0, 0]!r} does not mention {title_word!r}")
+
+    header_row = _find_header_row(sheet_df, sheet)
+    period_row = header_row - 1 if with_rate else header_row
+    if period_row < 1:
+        raise NISRAValidationError(f"Sheet {sheet!r}: header rows are missing above the LGD header row")
+    years_raw = list(sheet_df.iloc[period_row - 1])
+    periods_raw = list(sheet_df.iloc[period_row])
+    descriptions = [str(v) for v in sheet_df.iloc[header_row]]
+    n_cols = sheet_df.shape[1]
+
+    # Forward-fill: year/period labels may sit on the count column only
+    years: list[str | None] = []
+    periods: list[str | None] = []
     current_year: str | None = None
     current_period: str | None = None
-    for y, p in zip(years_raw, periods_raw, strict=False):
+    for y, p in zip(years_raw, periods_raw, strict=True):
         if pd.notna(y):
-            # Strip footnote digit appended to year ranges: "2023/242" → "2023/24"
-            current_year = re.sub(r"^(\d{4}/\d{2})\d+$", r"\1", str(y).strip())
+            current_year = _clean_year(y)
         if pd.notna(p):
             current_period = str(p).strip()
-        years_filled.append(current_year)
-        periods_filled.append(current_period)
+        years.append(current_year)
+        periods.append(current_period)
 
-    # Data rows: row index 4 onwards (row 3 = col headers, which we skip)
+    # (count column, rate column or None) for every period
+    layout: list[tuple[int, int | None]] = []
+    col = 1
+    while col < n_cols:
+        if years[col] is None or periods[col] is None:
+            raise NISRAValidationError(f"Sheet {sheet!r}: column {col} has no year/period header")
+        is_rate = _RATE_HEADER_MARKER in descriptions[col].lower()
+        if with_rate:
+            if is_rate or col + 1 >= n_cols or _RATE_HEADER_MARKER not in descriptions[col + 1].lower():
+                raise NISRAValidationError(f"Sheet {sheet!r}: column {col} is not a count followed by a rate column")
+            layout.append((col, col + 1))
+            col += 2
+        else:
+            if any(
+                _RATE_HEADER_MARKER in str(v).lower() for v in (sheet_df.iat[header_row, col], sheet_df.iat[0, col])
+            ):
+                raise NISRAValidationError(f"Sheet {sheet!r}: unexpected rate column at {col}")
+            layout.append((col, None))
+            col += 1
+    if not layout:
+        raise NISRAValidationError(f"Sheet {sheet!r}: no period columns found")
+
     records = []
-    for row_idx in range(4, len(sheet_df)):
+    for row_idx in range(header_row + 1, len(sheet_df)):
         row = sheet_df.iloc[row_idx]
         lgd = str(row.iloc[0]).strip() if pd.notna(row.iloc[0]) else None
         if not lgd or lgd in ("nan", "None", "") or lgd.lower().startswith("source"):
@@ -178,43 +256,28 @@ def _parse_lgd_period_sheet(sheet_df: pd.DataFrame, value_col_name: str) -> pd.D
         if re.match(r"^\d+\.", lgd) or lgd.lower().startswith("note"):
             continue
 
-        # Walk pairs of (count, rate) columns starting at col index 1
-        col_idx = 1
-        while col_idx < len(row) - 1:
-            year_label = years_filled[col_idx]
-            period_label = periods_filled[col_idx]
-            if year_label is None or period_label is None:
-                col_idx += 2
-                continue
-
-            raw_count = row.iloc[col_idx]
-            raw_rate = row.iloc[col_idx + 1]
-
+        for count_col, rate_col in layout:
+            raw_count = row.iloc[count_col]
             # Skip suppressed ('*') or missing values
             if str(raw_count).strip() in ("*", "nan", "None", ""):
-                col_idx += 2
                 continue
-
             try:
                 count = int(str(raw_count).replace(",", "").strip())
             except ValueError:
-                col_idx += 2
                 continue
 
-            rate: float | None = None
-            with contextlib.suppress(ValueError, TypeError):
-                rate = float(str(raw_rate).replace(",", "").strip())
-
-            records.append(
-                {
-                    "year": year_label,
-                    "period": _normalise_period(period_label),
-                    "lgd": lgd,
-                    value_col_name: count,
-                    "rate_per_1000": rate,
-                }
-            )
-            col_idx += 2
+            record: dict[str, object] = {
+                "year": years[count_col],
+                "period": _normalise_period(cast("str", periods[count_col])),
+                "lgd": lgd,
+                value_col_name: count,
+            }
+            if rate_col is not None:
+                rate: float | None = None
+                with contextlib.suppress(ValueError, TypeError):
+                    rate = float(str(row.iloc[rate_col]).replace(",", "").strip())
+                record["rate_per_1000"] = rate
+            records.append(record)
 
     return pd.DataFrame(records)
 
@@ -264,6 +327,18 @@ def _normalise_period(period: str) -> str:
     return period
 
 
+def _read_sheet(file_path: str | Path, sheet: str) -> pd.DataFrame:
+    """Read one sheet of the workbook with ``header=None``.
+
+    Raises:
+        NISRAValidationError: If the workbook has no sheet called ``sheet``.
+    """
+    xl = pd.ExcelFile(file_path, engine="openpyxl")
+    if sheet not in xl.sheet_names:
+        raise NISRAValidationError(f"Workbook has no sheet {sheet!r}; found {xl.sheet_names}")
+    return parse_sheet(xl, sheet, header=None)
+
+
 def parse_presentations(file_path: str | Path) -> pd.DataFrame:
     """Parse the presentations-by-LGD sheet from a homelessness bulletin workbook.
 
@@ -271,8 +346,12 @@ def parse_presentations(file_path: str | Path) -> pd.DataFrame:
         file_path: Path to the downloaded Excel file.
 
     Returns:
-        Long-format DataFrame with columns: year, period, lgd,
-        presentations, rate_per_1000.
+        Long-format DataFrame with columns: year, period, lgd, presentations
+        (households) and rate_per_1000 (households presenting per 1,000 population,
+        as published in the sheet).
+
+    Raises:
+        NISRAValidationError: If the sheet is missing or does not have the expected layout.
 
     Example:
         >>> path = download_file(get_latest_publication_url(), cache_ttl_hours=24)
@@ -280,9 +359,8 @@ def parse_presentations(file_path: str | Path) -> pd.DataFrame:
         >>> set(df.columns) >= {'year', 'period', 'lgd', 'presentations'}
         True
     """
-    xl = pd.ExcelFile(file_path, engine="openpyxl")
-    raw = parse_sheet(xl, _SHEET_PRESENTATIONS_LGD, header=None)
-    return _parse_lgd_period_sheet(raw, "presentations")
+    raw = _read_sheet(file_path, _SHEET_PRESENTATIONS_LGD)
+    return _parse_lgd_period_sheet(raw, "presentations", _SHEET_PRESENTATIONS_LGD, "presenting", with_rate=True)
 
 
 def parse_acceptances(file_path: str | Path) -> pd.DataFrame:
@@ -292,8 +370,11 @@ def parse_acceptances(file_path: str | Path) -> pd.DataFrame:
         file_path: Path to the downloaded Excel file.
 
     Returns:
-        Long-format DataFrame with columns: year, period, lgd,
-        acceptances, rate_per_1000.
+        Long-format DataFrame with columns: year, period, lgd, acceptances
+        (households). The sheet publishes no rate, so there is no rate column.
+
+    Raises:
+        NISRAValidationError: If the sheet is missing or does not have the expected layout.
 
     Example:
         >>> path = download_file(get_latest_publication_url(), cache_ttl_hours=24)
@@ -301,9 +382,8 @@ def parse_acceptances(file_path: str | Path) -> pd.DataFrame:
         >>> set(df.columns) >= {'year', 'period', 'lgd', 'acceptances'}
         True
     """
-    xl = pd.ExcelFile(file_path, engine="openpyxl")
-    raw = parse_sheet(xl, _SHEET_ACCEPTANCES_LGD, header=None)
-    return _parse_lgd_period_sheet(raw, "acceptances")
+    raw = _read_sheet(file_path, _SHEET_ACCEPTANCES_LGD)
+    return _parse_lgd_period_sheet(raw, "acceptances", _SHEET_ACCEPTANCES_LGD, "accepted", with_rate=False)
 
 
 def get_latest_data(
@@ -333,11 +413,15 @@ def get_latest_data(
         - **lgd** (str): Local Government District name, or ``'Northern Ireland'``
           for the NI-wide total.
         - **presentations** (int): Households presenting as homeless.
-        - **rate_per_1000** (float): Presentations per 1,000 population.
+        - **rate_per_1000** (float): Households presenting per 1,000 population,
+          as published by DfC (population from the latest NISRA mid-year estimates).
 
         For ``section='acceptances'``, ``'presentations'`` is replaced by
-        ``'acceptances'``. For ``section='all'``, both are included with a
-        ``'section'`` column (``'presentations'`` or ``'acceptances'``).
+        ``'acceptances'`` (households accepted as homeless) and there is no
+        ``rate_per_1000`` column: the source sheet publishes counts only. For
+        ``section='all'``, both are stacked in a ``'count'`` column with a
+        ``'section'`` column (``'presentations'`` or ``'acceptances'``);
+        ``rate_per_1000`` is NaN on acceptances rows.
 
     Raises:
         ValueError: If ``section`` is not one of the accepted values.
