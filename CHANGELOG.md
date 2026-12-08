@@ -1,5 +1,9 @@
 # Changelog
 
+## \[0.12.13\] - 2026-12-08
+
+- feat(dfc): add Move-to-UC and benefit cap tables to Universal Credit (#2434)
+
 ## \[0.12.12\] - 2026-12-08
 
 - feat(health_ni): read the remaining smoking cessation matrices (#2432)
