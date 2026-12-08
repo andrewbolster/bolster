@@ -5,8 +5,9 @@ Community Survey as a data-tables workbook (47 worksheets for the 2024/25
 release). Experience and perceptions of crime are reported for Northern
 Ireland as a whole; the workbook has no district breakdown (the PxStat
 ``NISCS*LGD`` matrices that carry one end at 2019/20, so they are not read
-here). Five tables are parsed, each located through the workbook's own table
-of contents by its title, never by table number or worksheet position:
+here), and it publishes no breakdown by age, sex or area type. Thirteen tables
+are parsed, each located through the workbook's own table of contents by its
+title, never by table number or worksheet position:
 
 ``get_victimisation_with_ci``
     Households or adults victimised once or more by crime type for the latest
@@ -20,6 +21,20 @@ of contents by its title, never by table number or worksheet position:
     High worry about crime and feeling very unsafe, 2020/21 to 2024/25.
 ``get_confidence_in_police``
     Confidence in the police and police accountability bodies, 2020/21 to 2024/25.
+``get_perceived_change_in_crime`` / ``get_perceived_change_in_local_crime``
+    Perceived change in overall (Table 10) and local (Table 11) crime levels, 2020/21 to 2024/25.
+``get_antisocial_behaviour_perceptions``
+    Anti-social behaviour types seen as very or fairly big problems (Table 12), 2020/21 to 2024/25.
+``get_fear_of_crime_impact``
+    Effect of fear of crime on quality of life (Table 14), 2020/21 to 2024/25.
+``get_police_performance_rating``
+    How good a job the local police are doing (Table 16), 2020/21 to 2024/25.
+``get_confidence_in_local_police``
+    Agreement with statements about the local police (Table 17), 2020/21 to 2024/25.
+``get_confidence_in_police_partnerships``
+    Confidence in the local police and partner agencies on anti-social behaviour and crime (Table 18).
+``get_confidence_in_justice_system``
+    Confidence in the fairness and effectiveness of the criminal justice system (Table 19).
 
 Update Frequency: Annual (the 2024/25 findings were published 9 October 2026)
 Geographic Coverage: Northern Ireland only
@@ -53,6 +68,22 @@ Notes:
       crime base, so reporting rates for individual crime types rest on
       smaller, unpublished numbers of victims.
     - Years are financial years of interview (April to March).
+    - Series break. The workbook's ``Cover_sheet`` states: "From 2020/21, interviews moved to telephone mode,
+      remaining that way until 2023/24. This has resulted in a break in the time series and these four survey
+      years will be referred to as the Northern Ireland Safe Community Telephone Survey (NISCTS)", that data for
+      2020/21 to 2023/24 "are not directly comparable with previous years", and that "For 2024/25, the survey
+      moved to a mixed-mode methodology whereby respondents could opt for either a telephone or a face-to-face
+      interview. While the findings for 2024/25 are considered to be broadly comparable with the telephone
+      survey years, the change should still be borne in mind when comparing the findings." It points to the
+      main report for the methodology. Neither the ``Cover_sheet`` nor the ``Notes`` worksheet quantifies the
+      effect of the change, and neither mentions the achieved sample size. This module has not established
+      comparability across the 2023/24 to 2024/25 boundary; the ``survey`` column only marks which side of it a
+      year falls on.
+    - The publisher does not routinely publish estimates with an unweighted base under 100 (shown as ``n<100``)
+      and marks other unavailable cells ``x``; both are NaN here, never zero, and the base is kept. The
+      Table 10 and Table 11 "A lot more" and "A little more" rows are the two components of the "More crime"
+      row. Table 17's base row cites a note that does not say which question it counts, so it is the table's
+      single published base. No table title in the contents sheet names a subgroup split.
 
 Example:
     >>> from bolster.data_sources.justice import safe_community_survey
@@ -94,12 +125,20 @@ _TABLE_TITLES = {
     "reporting": r"proportion of crimes reported to the police",
     "worry": r"worry about crime and personal safety",
     "confidence": r"confidence in the police and police accountability",
+    "change_overall": r"perceptions of change in overall crime levels",
+    "change_local": r"perceptions of change in local crime levels",
+    "asb": r"perceptions of different types of anti-social behaviour",
+    "fear_effect": r"perceptions of the effect of .fear of crime. on quality of life",
+    "police_job": r"perceptions of how good a job the local police are doing",
+    "local_police": r"confidence in the local police \(%\)",
+    "partnership": r"confidence in the local police and other agencies",
+    "justice": r"confidence in the fairness and effectiveness of the criminal justice system",
 }
 
 _YEAR_RE = re.compile(r"^(\d{4})/(\d{2})$")
 _INTERVIEW_YEAR_RE = re.compile(r"(\d{4}/\d{2}) interviews", re.IGNORECASE)
 _TELEPHONE_RE = re.compile(r"(\d{4}/\d{2}) to (\d{4}/\d{2}) Northern Ireland Safe Community Telephone", re.IGNORECASE)
-_NOT_AVAILABLE = {"", "x", "[x]", "[c]", "[z]", "z", "c", ":", "-", "n/a"}
+_NOT_AVAILABLE = {"", "x", "n<100", "[x]", "[c]", "[z]", "z", "c", ":", "-", "n/a"}
 
 # Annual publication: a long cache is safe
 _CACHE_TTL_HOURS = 24 * 30
@@ -394,6 +433,116 @@ def get_confidence_in_police(publication_url: str = PUBLICATION_URL, force_refre
         SafeCommunitySurveyValidationError: If the table is not shaped as expected.
     """
     return _period_table("confidence", publication_url, force_refresh)
+
+
+def get_perceived_change_in_crime(publication_url: str = PUBLICATION_URL, force_refresh: bool = False) -> pd.DataFrame:
+    """Perceived change in overall crime levels in Northern Ireland, by year.
+
+    Same columns as :func:`get_victimisation_series`; ``pct`` is the percentage giving each answer. "A lot more"
+    and "A little more" crime are the two components of "More crime".
+
+    Raises:
+        SafeCommunitySurveyNotFoundError: If the page, workbook or table cannot be found.
+        SafeCommunitySurveyValidationError: If the table is not shaped as expected.
+    """
+    return _period_table("change_overall", publication_url, force_refresh)
+
+
+def get_perceived_change_in_local_crime(
+    publication_url: str = PUBLICATION_URL, force_refresh: bool = False
+) -> pd.DataFrame:
+    """Perceived change in crime levels in the respondent's local area, by year.
+
+    Same columns as :func:`get_victimisation_series`. The workbook restricts this table to respondents who had
+    lived in their area for more than three years.
+
+    Raises:
+        SafeCommunitySurveyNotFoundError: If the page, workbook or table cannot be found.
+        SafeCommunitySurveyValidationError: If the table is not shaped as expected.
+    """
+    return _period_table("change_local", publication_url, force_refresh)
+
+
+def get_antisocial_behaviour_perceptions(
+    publication_url: str = PUBLICATION_URL, force_refresh: bool = False
+) -> pd.DataFrame:
+    """Percentage seeing each type of anti-social behaviour as a very or fairly big problem, by year.
+
+    Same columns as :func:`get_victimisation_series`. ``unweighted_base`` is the table's single base row, which
+    refers to rubbish or litter lying around; the workbook says other bases will be similar.
+
+    Raises:
+        SafeCommunitySurveyNotFoundError: If the page, workbook or table cannot be found.
+        SafeCommunitySurveyValidationError: If the table is not shaped as expected.
+    """
+    return _period_table("asb", publication_url, force_refresh)
+
+
+def get_fear_of_crime_impact(publication_url: str = PUBLICATION_URL, force_refresh: bool = False) -> pd.DataFrame:
+    """Perceived effect of fear of crime on quality of life (minimal, moderate, great), by year.
+
+    Same columns as :func:`get_victimisation_series`.
+
+    Raises:
+        SafeCommunitySurveyNotFoundError: If the page, workbook or table cannot be found.
+        SafeCommunitySurveyValidationError: If the table is not shaped as expected.
+    """
+    return _period_table("fear_effect", publication_url, force_refresh)
+
+
+def get_police_performance_rating(publication_url: str = PUBLICATION_URL, force_refresh: bool = False) -> pd.DataFrame:
+    """How good a job respondents think the local police are doing, by year.
+
+    Same columns as :func:`get_victimisation_series`; ``pct`` is the percentage giving each rating.
+
+    Raises:
+        SafeCommunitySurveyNotFoundError: If the page, workbook or table cannot be found.
+        SafeCommunitySurveyValidationError: If the table is not shaped as expected.
+    """
+    return _period_table("police_job", publication_url, force_refresh)
+
+
+def get_confidence_in_local_police(publication_url: str = PUBLICATION_URL, force_refresh: bool = False) -> pd.DataFrame:
+    """Percentage agreeing with statements about the local police, by year.
+
+    Same columns as :func:`get_victimisation_series`. ``unweighted_base`` is the table's single published base
+    row.
+
+    Raises:
+        SafeCommunitySurveyNotFoundError: If the page, workbook or table cannot be found.
+        SafeCommunitySurveyValidationError: If the table is not shaped as expected.
+    """
+    return _period_table("local_police", publication_url, force_refresh)
+
+
+def get_confidence_in_police_partnerships(
+    publication_url: str = PUBLICATION_URL, force_refresh: bool = False
+) -> pd.DataFrame:
+    """Confidence that the local police and partner agencies engage on and deal with anti-social behaviour and crime.
+
+    Same columns as :func:`get_victimisation_series`. ``unweighted_base`` refers to the "seeking people's views"
+    item; the workbook says the base for "dealing with" is similar.
+
+    Raises:
+        SafeCommunitySurveyNotFoundError: If the page, workbook or table cannot be found.
+        SafeCommunitySurveyValidationError: If the table is not shaped as expected.
+    """
+    return _period_table("partnership", publication_url, force_refresh)
+
+
+def get_confidence_in_justice_system(
+    publication_url: str = PUBLICATION_URL, force_refresh: bool = False
+) -> pd.DataFrame:
+    """Confidence in the fairness and effectiveness of the criminal justice system as a whole, by year.
+
+    Same columns as :func:`get_victimisation_series`. ``unweighted_base`` refers to the fairness rating; the
+    workbook says the base for effectiveness is similar.
+
+    Raises:
+        SafeCommunitySurveyNotFoundError: If the page, workbook or table cannot be found.
+        SafeCommunitySurveyValidationError: If the table is not shaped as expected.
+    """
+    return _period_table("justice", publication_url, force_refresh)
 
 
 def get_victimisation_with_ci(publication_url: str = PUBLICATION_URL, force_refresh: bool = False) -> pd.DataFrame:
