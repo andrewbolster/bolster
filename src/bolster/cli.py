@@ -11504,6 +11504,15 @@ def dfc_pip_cmd(table, release, show_history, since, list_releases, output_forma
             "average-payment",
             "advances",
             "sanctions",
+            "move-to-uc-notifications",
+            "move-to-uc-claims",
+            "cap-households",
+            "cap-average-amount",
+            "cap-amount-bands",
+            "cap-children",
+            "cap-family-type",
+            "cap-supplementary-payments",
+            "cap-lgd",
         ],
         case_sensitive=False,
     ),
@@ -11511,7 +11520,9 @@ def dfc_pip_cmd(table, release, show_history, since, list_releases, output_forma
     show_default=True,
     help=(
         "claimants: monthly claimants; lgd / age: claimants by district / age band; age-sex: age band by gender at "
-        "the release month; households, family-types, average-payment, advances, sanctions: monthly household series"
+        "the release month; households, family-types, average-payment, advances, sanctions: monthly household series; "
+        "move-to-uc-notifications / move-to-uc-claims: legacy-benefit migration snapshots (from the 2024-05 release); "
+        "cap-*: benefit cap series and cap-lgd by district (from the 2025-08 release)"
     ),
 )
 @click.option("--release", help="Release as YYYY-MM (default: latest)")
@@ -11550,6 +11561,14 @@ def dfc_universal_credit_cmd(table, release, list_releases, output_format, force
 
             bolster dfc universal-credit --table average-payment
 
+        Move to UC notifications by status at the release month::
+
+            bolster dfc universal-credit --table move-to-uc-notifications
+
+        Households whose payment is capped, by month::
+
+            bolster dfc universal-credit --table cap-households
+
     Source:
         https://www.communities-ni.gov.uk/articles/universal-credit-statistics
     """
@@ -11577,6 +11596,14 @@ def dfc_universal_credit_cmd(table, release, list_releases, output_format, force
                 df = uc.get_claimants_by_age(release, force_refresh=force_refresh)
             elif table == "age-sex":
                 df = uc.get_claimants_by_age_sex(release, force_refresh=force_refresh)
+            elif table == "move-to-uc-notifications":
+                df = uc.get_move_to_uc_notifications(release, force_refresh=force_refresh)
+            elif table == "move-to-uc-claims":
+                df = uc.get_move_to_uc_claims(release, force_refresh=force_refresh)
+            elif table == "cap-lgd":
+                df = uc.get_benefit_cap_by_lgd(release, force_refresh=force_refresh)
+            elif table.startswith("cap-"):
+                df = uc.get_benefit_cap(table[4:].replace("-", "_"), release, force_refresh=force_refresh)  # type: ignore[arg-type]
             else:
                 df = uc.get_series(table.replace("-", "_"), release, force_refresh=force_refresh)  # type: ignore[arg-type]
 

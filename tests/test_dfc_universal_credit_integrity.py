@@ -497,6 +497,438 @@ class TestCli:
         assert "2026-08" in result.output and "2026-02" in result.output
 
 
+_NOTIFICATION_HEADER = [
+    "",
+    "Notifications Sent",
+    "All households",
+    "Households that had reached their migration deadline by 31 August 2026",
+    "Households that had NOT reached their migration deadline by 31 August 2026",
+]
+_NOTIFICATION_ROWS = [
+    ["Total notifications", "1,000", "800", "700", "100"],
+    ["Claim still to be made", "10", "10", "-", "10"],
+    ["Process stopped", "100", "80", "70", "10"],
+    ["Claim pending", "20", "10", "10", "-"],
+    ["Claim closed (Before verification)", "10", "10", "10", "-"],
+    ["Claim to UC", "860", "690", "610", "80"],
+]
+_CLAIMS_HEADER = [
+    "Benefit Combination",
+    *[
+        f"{g} - {c}"
+        for g in ("Single", "Couple", "All")
+        for c in ("Total Notifications Sent", "Moved to UC", "Move Rate (%)")
+    ],
+]
+_CLAIMS_ROWS = [
+    ["ESA & HB", "100", "90", "90", "20", "10", "50", "120", "100", "83"],
+    ["", "-", "-", "-", "-", "-", "-", "-", "-", "-"],
+    ["Short", "10"],
+    ["Total", "110", "90", "82", "20", "10", "50", "130", "100", "77"],
+]
+_CAP_MONTHS = ["Jul 2026", "Aug 2026"]
+
+
+def _cap_sheet(number, title, header, rows):
+    return (number, [[f"Table {number} - {title}", "", "Contents"], header, *rows, ["Note: footnote text"]])
+
+
+def _move_cap_sheets(households_aug="2,240", households_number="30"):
+    """The 2026 layout: Move to UC tables 27/28 and benefit cap tables from 30 (32 in the 2025-26 workbooks)."""
+    lgd_rows = [[m, "660", *[str((i + 1) * 10) for i in range(11)], "-"] for m in _CAP_MONTHS]
+    return [
+        ("Notes", [["Notes"], ["Note number", "Note text"]]),
+        (
+            "27",
+            [
+                ["Table 27 - Move to UC Notifications, October 2023 to August 2026 [notes 2, 3, 4]", "", "Contents"],
+                _NOTIFICATION_HEADER,
+                *_NOTIFICATION_ROWS,
+                ["Note: methodology revised"],
+                ["Total notifications", "9", "9", "9", "9"],
+            ],
+        ),
+        (
+            "28",
+            [["Table 28 - Move to UC Claims, October 2023 to August 2026 [notes 2, 5]"], _CLAIMS_HEADER, *_CLAIMS_ROWS],
+        ),
+        _cap_sheet(
+            households_number,
+            "Households Capped, August 2021 to August 2026",
+            ["Month", "Housing Benefit Caseload", "Universal Credit caseload", "Total Caseload"],
+            [["Jul 2026", "-", "2,180", "2,180"], ["Aug 2026", "-", households_aug, households_aug]],
+        ),
+        _cap_sheet(
+            "31",
+            "Average Amount Capped, August 2021 to August 2026",
+            ["Month", "Weekly Average Amount Capped"],
+            [["Aug 2026", "£81"]],
+        ),
+        _cap_sheet(
+            "32",
+            "Amount Capped in bandings, August 2021 to August 2026",
+            ["Month", "Total Households", "Up to £10", "£10 to £20", "£120 plus"],
+            [["Aug 2026", "2,240", "240", "150", "10"]],
+        ),
+        _cap_sheet(
+            "33",
+            "Number of Children in capped households, August 2021 to August 2026",
+            ["Month", "Total Households", "0 to 2", "7 or above"],
+            [["Aug 2026", "2,240", "470", "10"]],
+        ),
+        _cap_sheet(
+            "34",
+            "Family Type, August 2021 to August 2026",
+            ["Month", "Total Households", "Single with children", "Couple with children", "Single no children"],
+            [["Aug 2026", "2,240", "2,010", "220", "10"]],
+        ),
+        _cap_sheet(
+            "35",
+            "Number of Households capped by Local Government District, August 2021 to August 2026",
+            ["Month", "Total Households", *_DISTRICTS, "Unknown"],
+            lgd_rows,
+        ),
+        _cap_sheet(
+            "36",
+            "Number of Households capped by Parliament Constituency, August 2021 to August 2026",
+            ["Month", "Total Households", "Belfast East"],
+            [["Aug 2026", "2,240", "140"]],
+        ),
+        _cap_sheet(
+            "37",
+            "Individuals receiving a Benefit Cap Administrative Welfare Supplementary Payment, Aug 2021 to Aug 2026 [notes 6, 7, 8]",
+            ["Month", "Total WSPs", "Universal Credit WSPs", "Housing Benefit WSPs"],
+            [["Aug 2026", "2,350", "2,350", "-"]],
+        ),
+    ]
+
+
+def _old_move_sheets():
+    """The May 2024 layout: lettered numbers, quoted titles, a short date, Single/Couple/Total claims rows."""
+    return [
+        (
+            "9a",
+            [
+                ["Table 9a - 'Move to UC' Notifications, October 2023 to May 2024"],
+                [
+                    "",
+                    "Notifications Sent",
+                    "All households",
+                    "Households that had reached their migration deadline by 31/05/24",
+                    "Households that had NOT reached their migration deadline by 31/05/24",
+                ],
+                ["Total", "48,030", "32,600", "14,250", "18,350"],
+                ["Claim still to be made", "11,800", "7,800", "-", "7,800"],
+                ["Process stopped", "9,200", "5,970", "4,060", "1,910"],
+                ["Claim Pending", "1,760", "1,030", "230", "800"],
+                ["Claimed UC", "25,270", "17,800", "9,970", "7,830"],
+                ["Note"],
+            ],
+        ),
+        (
+            "9b",
+            [
+                ["Table 9b - 'Move to UC' Household Claim rate, October 2023 to May 2024"],
+                ["Households", "Total Notifications", "Claim to UC", "Proportion of Households Claimed"],
+                ["Single", "8,550", "6,520", "76%"],
+                ["Couple", "5,700", "3,450", "61%"],
+                ["Total", "14,250", "9,970", "70%"],
+                ["Please note this relates to households that had reached their migration deadline"],
+            ],
+        ),
+    ]
+
+
+class TestMoveToUc:
+    def test_notifications_current_layout(self):
+        df = uc.parse_move_to_uc_notifications([["t"], _NOTIFICATION_HEADER, *_NOTIFICATION_ROWS, ["Note"]], "2026-08")
+        assert len(df) == 6
+        assert set(df["month"]) == {pd.Timestamp("2026-08-01")}
+        assert set(df["deadline_date"]) == {pd.Timestamp("2026-08-31")}
+        claimed = df[df["status"] == "Claim to UC"].iloc[0]
+        assert claimed["notifications_sent"] == 860 and claimed["households_deadline_reached"] == 610
+        still = df[df["status"] == "Claim still to be made"].iloc[0]
+        assert math.isnan(still["households_deadline_reached"]) and still["households_deadline_not_reached"] == 10
+        assert uc.validate_move_to_uc(df)
+
+    def test_notifications_old_layout_labels_and_short_date(self):
+        sheets = _old_move_sheets()
+        df = uc.parse_move_to_uc_notifications(
+            uc.find_table(sheets, uc._TITLE_MOVE_NOTIFICATIONS, "2024-05"), "2024-05"
+        )
+        assert list(df["status"]) == [
+            "Total notifications",
+            "Claim still to be made",
+            "Process stopped",
+            "Claim pending",
+            "Claim to UC",
+        ]
+        assert set(df["deadline_date"]) == {pd.Timestamp("2024-05-31")}
+        assert uc.validate_move_to_uc(df)
+
+    def test_notifications_errors(self):
+        with pytest.raises(uc.UCTableNotFoundError, match="2026-08 'move to UC notifications' table has no header"):
+            uc.parse_move_to_uc_notifications([["t"], ["Status"], []], "2026-08")
+        with pytest.raises(uc.UCDataError, match="unexpected columns"):
+            uc.parse_move_to_uc_notifications([["t"], ["", "Notifications Sent", "All households"]], "2026-08")
+        header = [
+            *_NOTIFICATION_HEADER[:3],
+            "Households that had reached their migration deadline",
+            "Households that had NOT reached",
+        ]
+        with pytest.raises(uc.UCDataError, match="no migration deadline date"):
+            uc.parse_move_to_uc_notifications([["t"], header], "2026-08")
+        with pytest.raises(uc.UCDataError, match="unrecognised status 'Mystery'"):
+            uc.parse_move_to_uc_notifications([["t"], _NOTIFICATION_HEADER, ["Mystery", "1", "1", "1", "1"]], "2026-08")
+        with pytest.raises(uc.UCDataError, match="has no rows"):
+            uc.parse_move_to_uc_notifications([["t"], _NOTIFICATION_HEADER], "2026-08")
+
+    def test_notifications_short_row_is_nan(self):
+        df = uc.parse_move_to_uc_notifications([["t"], _NOTIFICATION_HEADER, ["Total", "10", "10"]], "2026-08")
+        assert math.isnan(df["households_deadline_reached"].iloc[0])
+
+    def test_claims_current_layout(self):
+        df = uc.parse_move_to_uc_claims([["t"], _CLAIMS_HEADER, *_CLAIMS_ROWS], "2026-08")
+        assert list(df["household_type"].unique()) == ["Single", "Couple", "All"]
+        assert list(df["benefit_combination"].unique()) == ["ESA & HB", "Not stated", "Short", "Total"]
+        total = df[(df["benefit_combination"] == "Total") & (df["household_type"] == "All")].iloc[0]
+        assert total["notifications"] == 130 and total["moved_to_uc"] == 100 and total["move_rate_pct"] == 77
+        unlabelled = df[df["benefit_combination"] == "Not stated"]
+        assert unlabelled[["notifications", "moved_to_uc", "move_rate_pct"]].isna().all().all()
+        short = df[(df["benefit_combination"] == "Short") & (df["household_type"] == "Couple")].iloc[0]
+        assert math.isnan(short["notifications"])
+        assert uc.validate_move_to_uc(df)
+
+    def test_claims_old_layout_uses_total_combination(self):
+        sheets = _old_move_sheets()
+        df = uc.parse_move_to_uc_claims(uc.find_table(sheets, uc._TITLE_MOVE_CLAIMS, "2024-05"), "2024-05")
+        assert set(df["benefit_combination"]) == {"Total"}
+        assert list(df["household_type"]) == ["Single", "Couple", "All"]
+        assert list(df["move_rate_pct"]) == [76, 61, 70]
+        assert uc.validate_move_to_uc(df)
+
+    def test_claims_errors(self):
+        with pytest.raises(uc.UCTableNotFoundError, match="neither a 'Benefit Combination' nor a 'Households'"):
+            uc.parse_move_to_uc_claims([], "2025-02")
+        with pytest.raises(uc.UCDataError, match="no 'Couple' column group"):
+            uc.parse_move_to_uc_claims(
+                [["Benefit Combination", *_CLAIMS_HEADER[1:4]], ["Total", "1", "1", "1"]], "2026-08"
+            )
+        with pytest.raises(uc.UCDataError, match="has no rows"):
+            uc.parse_move_to_uc_claims([_CLAIMS_HEADER], "2026-08")
+        with pytest.raises(uc.UCDataError, match="has no rows"):
+            uc.parse_move_to_uc_claims([["Households", "a", "b", "c"]], "2026-08")
+
+    def test_claims_household_layout_short_row(self):
+        df = uc.parse_move_to_uc_claims([["Households", "a", "b", "c"], ["Single", "10"]], "2026-08")
+        assert df["notifications"].iloc[0] == 10 and math.isnan(df["moved_to_uc"].iloc[0])
+
+    def test_titles_do_not_collide(self):
+        sheets = [*_move_cap_sheets(), *_old_move_sheets()]
+        assert len([1 for n, _ in sheets if n in ("27", "9a")]) == 2
+        for title in (uc._TITLE_MOVE_NOTIFICATIONS, uc._TITLE_MOVE_CLAIMS):
+            matches = [n for n, rows in sheets if title[0].search(uc._title_of(rows))]
+            assert len(matches) == 2
+
+
+class TestBenefitCap:
+    def test_each_series(self, tmp_path):
+        path = tmp_path / "cap.ods"
+        _write_ods(path, _move_cap_sheets())
+        sheets = uc.read_sheets(path)
+        expected = {
+            "households": ("total_caseload", 2240),
+            "average_amount": ("weekly_average_amount_capped", 81),
+            "amount_bands": ("120_plus", 10),
+            "children": ("7_or_above", 10),
+            "family_type": ("couple_with_children", 220),
+            "supplementary_payments": ("universal_credit_wsps", 2350),
+        }
+        for series, (column, value) in expected.items():
+            title = uc._CAP_TITLES[series]
+            df = uc.parse_monthly(uc.find_table(sheets, title, "2026-08"), "2026-08", title[1])
+            assert df[column].iloc[-1] == value, series
+        households = uc.parse_monthly(uc.find_table(sheets, uc._CAP_TITLES["households"], "r"), "r", "w")
+        assert households["housing_benefit_caseload"].isna().all()
+        assert len(households) == 2  # the footnote row ends the table
+
+    def test_family_type_title_is_not_matched_by_uc_family_type_tables(self):
+        uc_family = [["Table 12 - Households by Family Type (in payment) at Each Month"]]
+        assert not uc._CAP_TITLES["family_type"][0].search(uc._title_of(uc_family))
+        by_district = [["Table 35 - Number of Households capped by Local Government District"]]
+        assert not uc._CAP_TITLES["households"][0].search(uc._title_of(by_district))
+
+    def test_lgd_table(self, tmp_path):
+        path = tmp_path / "cap.ods"
+        _write_ods(path, _move_cap_sheets())
+        sheets = uc.read_sheets(path)
+        df = uc.parse_cap_lgd_table(uc.find_table(sheets, uc._TITLE_CAP_LGD, "2026-08"), "2026-08")
+        assert list(df.columns) == [
+            "release",
+            "month",
+            "district",
+            "lgd_code",
+            "lgd_name",
+            "households",
+            "total_households",
+        ]
+        assert len(df) == 2 * 12
+        assert df[df["district"] == "Unknown"]["households"].isna().all()
+        assert set(df["lgd_name"].dropna()) == set(uc.LGD_NAMES)
+        assert uc.validate_data(df)
+
+    def test_lgd_table_errors(self):
+        header = ["Month", "Total Households", *_DISTRICTS[:10], "Unknown"]
+        with pytest.raises(uc.UCDataError, match="missing districts"):
+            uc.parse_cap_lgd_table([["t"], header, ["Aug 2026", "1", *["1"] * 10, "-"]], "2026-08")
+        with pytest.raises(uc.UCDataError, match="no 'Total Households' column"):
+            uc.parse_cap_lgd_table([["t"], ["Month", *_DISTRICTS], ["Aug 2026", *["1"] * 11]], "2026-08")
+
+    def test_same_table_has_different_number_and_value_across_releases(self, tmp_path):
+        newer, older = tmp_path / "newer.ods", tmp_path / "older.xlsx"
+        _write_ods(newer, _move_cap_sheets(households_aug="2,240", households_number="30"))
+        _write_xlsx(older, _move_cap_sheets(households_aug="2,150", households_number="32"))
+        frames = {}
+        for release, path in (("2026-08", newer), ("2026-05", older)):
+            sheets = uc.read_sheets(path)
+            title = uc._CAP_TITLES["households"]
+            frames[release] = uc.parse_monthly(uc.find_table(sheets, title, release), release, title[1])
+            number = next(n for n, rows in sheets if uc._CAP_TITLES["households"][0].search(uc._title_of(rows)))
+            assert number == ("30" if release == "2026-08" else "32")
+        aug = {r: f.loc[f["month"] == "2026-08-01", "total_caseload"].iloc[0] for r, f in frames.items()}
+        assert aug == {"2026-08": 2240, "2026-05": 2150}
+        assert set(frames["2026-05"]["release"]) == {"2026-05"}
+
+
+class TestMoveCapPublicApi:
+    @pytest.fixture
+    def offline(self, tmp_path, monkeypatch):
+        path = tmp_path / "current.ods"
+        _write_ods(path, _move_cap_sheets())
+        monkeypatch.setattr(uc, "_open_release", lambda release, force_refresh: ("2026-08", uc.read_sheets(path)))
+
+    def test_accessors(self, offline):
+        assert uc.get_move_to_uc_notifications()["status"].iloc[0] == "Total notifications"
+        assert uc.get_move_to_uc_claims()["household_type"].nunique() == 3
+        assert uc.get_benefit_cap("households")["total_caseload"].iloc[-1] == 2240
+        assert uc.get_benefit_cap("family_type")["single_no_children"].iloc[0] == 10
+        assert uc.get_benefit_cap_by_lgd()["lgd_code"].nunique() == 11
+
+    def test_unknown_series(self, offline):
+        with pytest.raises(uc.UCDataError, match="Unknown benefit cap series 'rent'"):
+            uc.get_benefit_cap("rent")  # type: ignore[arg-type]
+
+    def test_releases_without_the_tables_raise_naming_the_release(self, tmp_path, monkeypatch):
+        old = tmp_path / "old.xlsx"
+        _write_xlsx(old, _old_sheets())
+        monkeypatch.setattr(uc, "_open_release", lambda release, force_refresh: ("2024-08", uc.read_sheets(old)))
+        for call in (
+            uc.get_move_to_uc_notifications,
+            uc.get_move_to_uc_claims,
+            uc.get_benefit_cap_by_lgd,
+            lambda: uc.get_benefit_cap("households"),
+        ):
+            with pytest.raises(uc.UCTableNotFoundError, match="2024-08 workbook has no table titled like"):
+                call()
+
+    def test_old_layout_workbook_is_parsed(self, tmp_path, monkeypatch):
+        old = tmp_path / "old.xlsx"
+        _write_xlsx(old, _old_move_sheets())
+        monkeypatch.setattr(uc, "_open_release", lambda release, force_refresh: ("2024-05", uc.read_sheets(old)))
+        assert uc.get_move_to_uc_notifications()["households"].iloc[0] == 32600
+        assert uc.get_move_to_uc_claims()["move_rate_pct"].iloc[-1] == 70
+
+
+class TestMoveToUcValidation:
+    def _notifications(self):
+        return uc.parse_move_to_uc_notifications([["t"], _NOTIFICATION_HEADER, *_NOTIFICATION_ROWS], "2026-08")
+
+    def _claims(self):
+        return uc.parse_move_to_uc_claims([["t"], _CLAIMS_HEADER, *_CLAIMS_ROWS], "2026-08")
+
+    def test_failures(self):
+        with pytest.raises(uc.UCValidationError, match="empty"):
+            uc.validate_move_to_uc(pd.DataFrame())
+        both = pd.concat([self._claims(), self._claims().assign(release="s")])
+        with pytest.raises(uc.UCValidationError, match="single release"):
+            uc.validate_move_to_uc(both)
+        with pytest.raises(uc.UCValidationError, match="neither a Move to UC"):
+            uc.validate_move_to_uc(pd.DataFrame({"release": ["r"]}))
+
+    def test_notification_failures(self):
+        df = self._notifications()
+        with pytest.raises(uc.UCValidationError, match="exactly one 'Total notifications'"):
+            uc.validate_move_to_uc(df[df["status"] != "Total notifications"])
+        negative = df.copy()
+        negative.loc[1, "households"] = -10.0
+        with pytest.raises(uc.UCValidationError, match="Negative counts in households"):
+            uc.validate_move_to_uc(negative)
+        off = df.copy()
+        off.loc[0, "notifications_sent"] = 2000.0
+        with pytest.raises(uc.UCValidationError, match="notifications_sent: statuses sum to 1,000 but the published"):
+            uc.validate_move_to_uc(off)
+
+    def test_claims_failures(self):
+        df = self._claims()
+        negative = df.copy()
+        negative.loc[0, "notifications"] = -1.0
+        with pytest.raises(uc.UCValidationError, match="Negative counts"):
+            uc.validate_move_to_uc(negative)
+        over = df.copy()
+        over.loc[0, "moved_to_uc"] = 999.0
+        with pytest.raises(uc.UCValidationError, match="exceeds notifications"):
+            uc.validate_move_to_uc(over)
+        rate = df.copy()
+        rate.loc[0, "move_rate_pct"] = 150.0
+        with pytest.raises(uc.UCValidationError, match="outside 0 to 100"):
+            uc.validate_move_to_uc(rate)
+
+    def test_validate_data_on_households_frames(self):
+        frame = pd.DataFrame(
+            {
+                "release": ["r", "r"],
+                "month": pd.to_datetime(["2026-08-01"] * 2),
+                "households": [100.0, 100.0],
+                "total_households": 200.0,
+            }
+        )
+        assert uc.validate_data(frame)
+        with pytest.raises(uc.UCValidationError, match="no 'total_households'"):
+            uc.validate_data(frame.drop(columns="total_households"))
+        with pytest.raises(uc.UCValidationError, match="Negative household counts"):
+            uc.validate_data(frame.assign(households=[-5.0, 205.0]))
+        with pytest.raises(uc.UCValidationError, match="households sum to 300 but the published total is 200"):
+            uc.validate_data(frame.assign(households=[100.0, 200.0]))
+
+
+class TestMoveCapCli:
+    @pytest.mark.parametrize(
+        ("table", "expected"),
+        [
+            ("move-to-uc-notifications", "Claim to UC"),
+            ("move-to-uc-claims", "ESA & HB"),
+            ("cap-households", "total_caseload"),
+            ("cap-average-amount", "weekly_average_amount_capped"),
+            ("cap-amount-bands", "up_to_10"),
+            ("cap-children", "7_or_above"),
+            ("cap-family-type", "single_with_children"),
+            ("cap-supplementary-payments", "total_wsps"),
+            ("cap-lgd", "N09000003"),
+        ],
+    )
+    def test_tables(self, tmp_path, monkeypatch, table, expected):
+        from click.testing import CliRunner
+
+        from bolster.cli import cli
+
+        path = tmp_path / "current.ods"
+        _write_ods(path, _move_cap_sheets())
+        monkeypatch.setattr(uc, "_open_release", lambda release, force_refresh: ("2026-08", uc.read_sheets(path)))
+        result = CliRunner().invoke(cli, ["dfc", "universal-credit", "--table", table, "--format", "csv"])
+        assert result.exit_code == 0, result.output
+        assert expected in result.output
+
+
 @pytest.mark.integration
 class TestLiveSmoke:
     """One light live check: the latest release's district and age tables reconcile with the claimant series."""
@@ -517,3 +949,16 @@ class TestLiveSmoke:
         last = series["month"].max()
         assert lgd[lgd["month"] == last]["total_claimants"].iloc[0] == series["claimants"].iloc[-1]
         assert age[age["month"] == last]["total_claimants"].iloc[0] == series["claimants"].iloc[-1]
+
+    def test_move_to_uc_and_benefit_cap(self, latest):
+        notifications = uc.get_move_to_uc_notifications(latest["release"])
+        cap = uc.get_benefit_cap_by_lgd(latest["release"])
+        assert uc.validate_move_to_uc(notifications) and uc.validate_move_to_uc(
+            uc.get_move_to_uc_claims(latest["release"])
+        )
+        assert uc.validate_data(cap)
+        households = uc.get_benefit_cap("households", latest["release"])
+        assert (
+            cap[cap["month"] == households["month"].max()]["total_households"].iloc[0]
+            == households["total_caseload"].iloc[-1]
+        )
