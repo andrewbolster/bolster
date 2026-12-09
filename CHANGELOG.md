@@ -1,5 +1,15 @@
 # Changelog
 
+## \[0.12.19\] - 2026-12-09
+
+- feat(dfe): read ApprenticeshipsNI bulletin starts and participants tables (#2451)
+- feat(dfe): add further education activity bulletin tables (#2445)
+- fix(companies-house): do not crash on records with a blank postcode (#2447)
+- fix(nisra): serve households homelessness tables from the latest release that has them and add the individuals tables (#2446)
+- fix: stop using deprecated pandas 3.1 APIs (#2443)
+- fix: type-check cleanly under pandas 3.1 (#2441)
+- feat(justice): read more Safe Community Survey tables (#2439)
+
 ## \[0.12.18\] - 2026-12-09
 
 - feat(dfe): add further education activity bulletin tables (#2445)
