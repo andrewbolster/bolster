@@ -82,7 +82,8 @@ def companies_house_record_might_be_farset(r: dict) -> bool:
 
     Almost certainly incomplete and needs more testing/validation.
     """
-    if r["RegAddress.PostCode"].lower().replace(" ", "") != "bt125gh":
+    # Companies House leaves the postcode blank (None or "") for some records; a missing column still raises KeyError
+    if (r["RegAddress.PostCode"] or "").lower().replace(" ", "") != "bt125gh":
         return False
     address_line = ",".join(
         map(
