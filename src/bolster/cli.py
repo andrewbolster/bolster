@@ -12164,11 +12164,26 @@ def education_suspensions_cmd(year, output_format, force_refresh, save, summary)
 @dfe.command(name="apprenticeships-ni")
 @click.option(
     "--dataset",
-    type=click.Choice(["lgd", "assembly-area", "lgd-by-type", "stem"], case_sensitive=False),
+    type=click.Choice(
+        [
+            "lgd",
+            "assembly-area",
+            "lgd-by-type",
+            "stem",
+            "bulletin-starts-level",
+            "bulletin-starts-provider",
+            "bulletin-quarterly",
+            "bulletin-lgd",
+            "bulletin-constituency",
+        ],
+        case_sensitive=False,
+    ),
     default="lgd",
     show_default=True,
     help="lgd: occupancy by district and level. assembly-area: occupancy by Assembly Area and level. "
-    "lgd-by-type: ApprenticeshipsNI plus HLA starts and occupancy by district. stem: narrow-STEM by sex.",
+    "lgd-by-type: ApprenticeshipsNI plus HLA starts and occupancy by district. stem: narrow-STEM by sex. "
+    "bulletin-*: tables from the latest Excel bulletin (starts by level or provider, quarterly participants, "
+    "participants by district or constituency).",
 )
 @click.option(
     "--format",
@@ -12177,14 +12192,16 @@ def education_suspensions_cmd(year, output_format, force_refresh, save, summary)
     default="csv",
     help="Output format (default: csv)",
 )
+@click.option("--force-refresh", is_flag=True, help="Bypass the cache (bulletin-* datasets)")
 @click.option("--save", help="Save data to file (specify filename)")
-def dfe_apprenticeships_ni_cmd(dataset, output_format, save):
-    r"""ApprenticeshipsNI statistics from NISRA PxStat.
+def dfe_apprenticeships_ni_cmd(dataset, output_format, force_refresh, save):
+    r"""ApprenticeshipsNI statistics from NISRA PxStat and the DfE Excel bulletin.
 
     \b
     Department for the Economy ApprenticeshipsNI occupancy by district,
-    Assembly Area and level, and the combined ApprenticeshipsNI/HLA starts
-    and STEM-by-sex series.
+    Assembly Area and level, the combined ApprenticeshipsNI/HLA starts
+    and STEM-by-sex series, and starts and participants tables from the
+    latest bulletin workbook.
 
     Examples:
         Occupancy by district and level::
@@ -12194,6 +12211,10 @@ def dfe_apprenticeships_ni_cmd(dataset, output_format, save):
         Narrow-STEM apprenticeships by sex::
 
             bolster dfe apprenticeships-ni --dataset stem
+
+        Participants by parliamentary constituency in the latest quarter::
+
+            bolster dfe apprenticeships-ni --dataset bulletin-constituency
 
     Source:
         https://www.economy-ni.gov.uk/articles/apprenticeshipsni-statistics
@@ -12208,10 +12229,20 @@ def dfe_apprenticeships_ni_cmd(dataset, output_format, save):
         "lgd-by-type": ani.get_by_lgd_and_type,
         "stem": ani.get_stem_by_sex,
     }
+    bulletin_getters = {
+        "bulletin-starts-level": ani.get_bulletin_starts_by_level,
+        "bulletin-starts-provider": ani.get_bulletin_starts_by_provider,
+        "bulletin-quarterly": ani.get_participants_by_quarter,
+        "bulletin-lgd": ani.get_participants_by_lgd,
+        "bulletin-constituency": ani.get_participants_by_constituency,
+    }
 
     try:
         with console.status(f"[bold green]Fetching ApprenticeshipsNI ({dataset})..."):
-            data = getters[dataset]()
+            if dataset in bulletin_getters:
+                data = bulletin_getters[dataset](force_refresh=force_refresh)
+            else:
+                data = getters[dataset]()
 
         console.print("[green]ApprenticeshipsNI data retrieved successfully[/green]")
         console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")

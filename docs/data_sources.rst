@@ -1790,8 +1790,24 @@ Assembly Area (``APPSNIAA``) and level for calendar years 2019-2024, plus
 ApprenticeshipsNI combined with Higher Level Apprenticeships as starts and
 occupancy by district (``ALLAPPLGD``) and by narrow STEM and sex
 (``ALLAPPSTEM``) for academic years 2017/18-2024/25. PxStat ends earlier than
-the department's Excel bulletin. A missing or empty matrix raises
-``DfEDataNotFoundError``; no other matrix or year is substituted.
+the department's Excel bulletin.
+
+The quarterly bulletin workbook carries 2025/26 and April 2026. Five of its
+tables are read, located by title: starts by level, starts by level and type of
+provider (FE college or other), participants by level and sex for every
+quarter (``Aug-Oct 19`` to ``Feb-Apr 26``; the workbook has no monthly series),
+and participants by Local Government District and by parliamentary
+constituency at the latest quarter. Participants are the workbook's occupancy,
+those on provision on the last Friday of the quarter. The starts tables mark
+the current academic year ``[p]`` (part year, to the end of the latest
+quarter), returned as ``part_year=True``; the workbook labels nothing else
+provisional or revised. Its 2024/25 starts equal PxStat ``ALLAPPLGD``; its
+2022/23 and 2023/24 starts differ slightly. Constituencies carry no code and
+the repository has no constituency crosswalk to districts, so that frame does
+not join to the district frames. Other bulletin tables (age and gender, STEM,
+framework, equality, deprivation, leavers, qualifications) are not read. A
+missing or empty matrix, workbook or table raises ``DfEDataNotFoundError``; no
+other matrix, table or year is substituted.
 
 .. code-block:: python
 
@@ -1801,11 +1817,17 @@ the department's Excel bulletin. A missing or empty matrix raises
     by_area = apprenticeships_ni.get_occupancy_by_assembly_area()
     combined = apprenticeships_ni.get_by_lgd_and_type()
     stem = apprenticeships_ni.get_stem_by_sex()
+    starts = apprenticeships_ni.get_bulletin_starts_by_level()
+    quarterly = apprenticeships_ni.get_participants_by_quarter()
+    districts = apprenticeships_ni.get_participants_by_lgd()
+    constituencies = apprenticeships_ni.get_participants_by_constituency()
 
 .. code-block:: console
 
     $ bolster dfe apprenticeships-ni
     $ bolster dfe apprenticeships-ni --dataset assembly-area
+    $ bolster dfe apprenticeships-ni --dataset bulletin-quarterly
+    $ bolster dfe apprenticeships-ni --dataset bulletin-constituency
 
 Further Education Sector Activity
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

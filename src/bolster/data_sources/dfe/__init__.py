@@ -6,7 +6,8 @@ series in this package are ultimately sourced from HESA (the Higher
 Education Statistics Agency) and share the same annual release programme.
 
 - apprenticeships_ni: ApprenticeshipsNI occupancy by district, Assembly Area and level, plus the combined
-  ApprenticeshipsNI/HLA starts and STEM-by-sex series (NISRA PxStat).
+  ApprenticeshipsNI/HLA starts and STEM-by-sex series (NISRA PxStat), plus starts and participants tables
+  from the latest Excel bulletin (including parliamentary constituency).
 - further_education_activity: Regulated FE enrolments and achievements by district, Assembly Area, District
   Electoral Area and Health and Social Care Trust (NISRA PxStat), plus college-level tables from the
   latest Excel bulletin.
