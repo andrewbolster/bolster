@@ -39,6 +39,12 @@ class TestFarsetHeuristicFunction:
         }
         assert companies_house_record_might_be_farset(record) is True
 
+    @pytest.mark.parametrize("postcode", [None, ""])
+    def test_farset_heuristic_missing_postcode(self, postcode):
+        """A record with no postcode is not a Farset match and must not raise."""
+        record = {"RegAddress.PostCode": postcode, "RegAddress.AddressLine1": "Farset Labs"}
+        assert not companies_house.companies_house_record_might_be_farset(record)
+
     def test_farset_heuristic_wrong_postcode(self):
         """Test that records with wrong postcode return False."""
         record = {
