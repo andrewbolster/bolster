@@ -12247,12 +12247,28 @@ def dfe_apprenticeships_ni_cmd(dataset, output_format, save):
             "achievements-assembly-area",
             "activity-lgd",
             "activity-assembly-area",
+            "enrolments-dea",
+            "achievements-dea",
+            "activity-dea",
+            "enrolments-hsct",
+            "achievements-hsct",
+            "activity-hsct",
+            "college-enrolments",
+            "college-students",
+            "college-regulated-students",
+            "college-achievements",
+            "college-regulated-status",
+            "college-performance",
         ],
         case_sensitive=False,
     ),
     default="activity-lgd",
     show_default=True,
-    help="Regulated FE enrolments, achievements, or both joined, by district (lgd) or Assembly Area.",
+    help=(
+        "Regulated FE enrolments, achievements, or both joined, by district (lgd), Assembly Area, District "
+        "Electoral Area (dea) or Health and Social Care Trust (hsct) from PxStat; or the bulletin's "
+        "college-level tables (college-*), which include 2025/26."
+    ),
 )
 @click.option(
     "--format",
@@ -12261,13 +12277,16 @@ def dfe_apprenticeships_ni_cmd(dataset, output_format, save):
     default="csv",
     help="Output format (default: csv)",
 )
+@click.option("--force-refresh", is_flag=True, help="Bypass the cache (college-* datasets)")
 @click.option("--save", help="Save data to file (specify filename)")
-def dfe_further_education_activity_cmd(dataset, output_format, save):
-    r"""Further Education sector activity by district and Assembly Area from NISRA PxStat.
+def dfe_further_education_activity_cmd(dataset, output_format, force_refresh, save):
+    r"""Further Education sector activity from NISRA PxStat and the DfE Excel bulletin.
 
     \b
     Department for the Economy regulated FE college enrolments and
-    achievements by Local Government District and Assembly Area of residence.
+    achievements by Local Government District, Assembly Area, District
+    Electoral Area and Health and Social Care Trust of residence (PxStat), and
+    college-level tables from the latest bulletin workbook.
 
     Examples:
         Enrolments and achievements by district::
@@ -12278,8 +12297,12 @@ def dfe_further_education_activity_cmd(dataset, output_format, save):
 
             bolster dfe further-education-activity --dataset enrolments-assembly-area
 
+        Retention, achievement and success rates by college::
+
+            bolster dfe further-education-activity --dataset college-performance
+
     Source:
-        https://www.economy-ni.gov.uk/articles/further-education-sector-activity-northern-ireland
+        https://www.economy-ni.gov.uk/articles/further-education-college-statistics
     """
     from bolster.data_sources.dfe import further_education_activity as fea
 
@@ -12292,11 +12315,28 @@ def dfe_further_education_activity_cmd(dataset, output_format, save):
         "achievements-assembly-area": fea.get_achievements_by_assembly_area,
         "activity-lgd": fea.get_activity_by_lgd,
         "activity-assembly-area": fea.get_activity_by_assembly_area,
+        "enrolments-dea": fea.get_enrolments_by_dea,
+        "achievements-dea": fea.get_achievements_by_dea,
+        "activity-dea": fea.get_activity_by_dea,
+        "enrolments-hsct": fea.get_enrolments_by_hsct,
+        "achievements-hsct": fea.get_achievements_by_hsct,
+        "activity-hsct": fea.get_activity_by_hsct,
+    }
+    bulletin_getters = {
+        "college-enrolments": fea.get_college_enrolments,
+        "college-students": fea.get_college_students,
+        "college-regulated-students": fea.get_college_regulated_students,
+        "college-achievements": fea.get_college_achievements,
+        "college-regulated-status": fea.get_enrolments_and_students_by_regulated_status,
+        "college-performance": fea.get_college_performance,
     }
 
     try:
         with console.status(f"[bold green]Fetching FE sector activity ({dataset})..."):
-            data = getters[dataset]()
+            if dataset in bulletin_getters:
+                data = bulletin_getters[dataset](force_refresh=force_refresh)
+            else:
+                data = getters[dataset]()
 
         console.print("[green]FE sector activity data retrieved successfully[/green]")
         console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")

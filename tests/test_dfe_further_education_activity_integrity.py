@@ -222,6 +222,103 @@ class TestCli:
         assert result.exit_code != 0
 
 
+def dea_fixture(statistic="FEENROLn", scale=1.0, label="Macedon"):
+    return pd.DataFrame(
+        [
+            {
+                "STATISTIC": statistic,
+                "TLIST(A1)": ay,
+                "DEA2014": code,
+                "District Electoral Area": name,
+                "VALUE": value * scale,
+            }
+            for ay in ("2023/24", "2024/25")
+            for code, name, value in (("N10000106", label, 40.0), ("N92000002", "Northern Ireland", 160.0))
+        ]
+    )
+
+
+def hsct_fixture(statistic="FEENROLn", scale=1.0, belfast_label="Belfast"):
+    return pd.DataFrame(
+        [
+            {
+                "STATISTIC": statistic,
+                "TLIST(A1)": ay,
+                "HSCT": code,
+                "Health and Social Care Trust": name,
+                "VALUE": value * scale,
+            }
+            for ay in ("2023/24", "2024/25")
+            for code, name, value in (
+                ("BHSCT", belfast_label, 60.0),
+                ("SEHSCT", "South Eastern", 40.0),
+                ("N92000002", "Northern Ireland", 160.0),
+            )
+        ]
+    )
+
+
+class TestDeaAndHsct:
+    def test_dea_accessors_keep_published_label(self):
+        with patch(_PATCH, return_value=dea_fixture(label="Macedon And Others")):
+            df = fea.get_enrolments_by_dea()
+        assert list(df.columns) == ["academic_year", "year_start", "dea_code", "dea", "enrolments"]
+        assert df.loc[df["dea_code"] == "N10000106", "dea"].iloc[0] == "Macedon And Others"
+        with patch(_PATCH, return_value=dea_fixture("FEACHMn")):
+            assert "achievements" in fea.get_achievements_by_dea().columns
+
+    def test_hsct_label_is_short_name_whatever_the_source_label(self):
+        long_label = "Belfast Health and Social Care Trust"
+        with patch(_PATCH, return_value=hsct_fixture("FEACHMn", belfast_label=long_label)):
+            df = fea.get_achievements_by_hsct()
+        assert list(df.columns) == ["academic_year", "year_start", "hsct_code", "hsct", "achievements"]
+        assert df.loc[df["hsct_code"] == "BHSCT", "hsct"].iloc[0] == "Belfast"
+        assert df.loc[df["hsct_code"] == "SEHSCT", "hsct"].iloc[0] == "South Eastern"
+        assert df.loc[df["hsct_code"] == fea.NI_CODE, "hsct"].iloc[0] == "Northern Ireland"
+
+    def test_hsct_enrolments(self):
+        with patch(_PATCH, return_value=hsct_fixture()):
+            assert "enrolments" in fea.get_enrolments_by_hsct().columns
+
+    def test_activity_by_dea_and_hsct(self):
+        reader = by_matrix(
+            FEENROLDEA=dea_fixture(),
+            FEACHMDEA=dea_fixture("FEACHMn", scale=0.5),
+            FEENROLHSCT=hsct_fixture(),
+            FEACHMHSCT=hsct_fixture("FEACHMn", scale=0.25),
+        )
+        with patch(_PATCH, side_effect=reader):
+            dea = fea.get_activity_by_dea()
+            hsct = fea.get_activity_by_hsct()
+        assert (dea["achievements_per_enrolment"] == 0.5).all()
+        assert (hsct["achievements_per_enrolment"] == 0.25).all()
+        assert {"dea_code", "dea"} <= set(dea.columns)
+        assert {"hsct_code", "hsct"} <= set(hsct.columns)
+
+    def test_missing_dea_matrix_raises(self):
+        with (
+            patch(_PATCH, side_effect=PxStatError("rejected")),
+            pytest.raises(DfEDataNotFoundError, match="FEENROLDEA"),
+        ):
+            fea.get_enrolments_by_dea()
+
+    @pytest.mark.parametrize(
+        "dataset",
+        ["enrolments-dea", "achievements-dea", "activity-dea", "enrolments-hsct", "achievements-hsct", "activity-hsct"],
+    )
+    def test_cli(self, dataset):
+        reader = by_matrix(
+            FEENROLDEA=dea_fixture(),
+            FEACHMDEA=dea_fixture("FEACHMn"),
+            FEENROLHSCT=hsct_fixture(),
+            FEACHMHSCT=hsct_fixture("FEACHMn"),
+        )
+        with patch(_PATCH, side_effect=reader):
+            result = CliRunner().invoke(cli, ["dfe", "further-education-activity", "--dataset", dataset])
+        assert result.exit_code == 0, result.output
+        assert "academic_year" in result.output
+
+
 @pytest.mark.network
 def test_live_smoke_activity_by_lgd():
     df = fea.get_activity_by_lgd()
