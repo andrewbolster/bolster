@@ -16,12 +16,15 @@ Publisher:
     Publication hub: https://www.communities-ni.gov.uk/articles/northern-ireland-homelessness-bulletin
 
 Units:
-    All counts are households. ``rate_per_1000`` (presentations only) is households
+    The households tables count households. The individuals tables (Apr-Sep 2026 bulletin onwards, see
+    :func:`get_individuals_table`) count individuals, except that sheet 2.2 is titled households (see :func:`get_individuals_table`).
+    All households-table counts are households. ``rate_per_1000`` (presentations only) is households
     presenting per 1,000 population, as published by DfC using the latest NISRA
     mid-year estimates. The acceptances sheet publishes counts only, with no rate.
 
 Coverage:
-    Biannual, 2018/19 to present.
+    Households tables: biannual, 2018/19 to the latest release that has them (Oct-Mar 2025/26).
+    Individuals tables: Apr-Sep 2026/27 onwards (one period so far).
     Geography: 11 Local Government Districts (LGDs) + NI total.
 
 Example:
@@ -36,18 +39,23 @@ from __future__ import annotations
 import contextlib
 import logging
 import re
-from typing import TYPE_CHECKING, cast
+import warnings
+from dataclasses import dataclass
+from functools import partial
+from typing import TYPE_CHECKING, Any, cast
 
 import pandas as pd
 from bs4 import Tag  # noqa: TC002 (used inside `cast(...)`, evaluated at runtime)
 
 from bolster.utils.excel import parse_sheet
-from bolster.utils.fallback import PinnedRelease, ResolvedUrl, mark_fallback, resolve_url
+from bolster.utils.fallback import FallbackWarning, PinnedRelease, ResolvedUrl, mark_fallback, resolve_url
+from bolster.utils.geography import UnknownLGDError, lgd_code
 from bolster.utils.web import fetch_soup, make_absolute_url, scrape_file_links
 
 from ._base import NISRADataNotFoundError, NISRAValidationError, download_file  # noqa: F401
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
 
 logger = logging.getLogger(__name__)
@@ -56,72 +64,147 @@ _SITE_ROOT = "https://www.communities-ni.gov.uk"
 
 _HUB_URL = f"{_SITE_ROOT}/articles/northern-ireland-homelessness-bulletin"
 
-# Pinned edition, served only with allow_fallback=True.
+# Pinned editions, served only with allow_fallback=True.
 _PINNED_EDITION = "Oct-Mar 2025/26 bulletin"
 _FALLBACK_URL = (
     "https://www.communities-ni.gov.uk/system/files/2026-06/ni-homelessness-bulletin-oct-mar-2026-tables.xlsx"
 )
+_PINNED_INDIVIDUALS_EDITION = "Apr-Sep 2026/27 bulletin (individuals tables)"
+_PINNED_INDIVIDUALS_URL = "https://www.communities-ni.gov.uk/system/files/2026-12/ni-homelessness-bulletin-apr-sep-2026-tables-individuals.xlsx"
 
-# Sheet names for each section
+# Sheet names for each section of the households workbook
 _SHEET_PRESENTATIONS_LGD = "1_3"
 _SHEET_ACCEPTANCES_LGD = "2_3"
 
-
-def _scrape_publication_url() -> str:
-    """Find the most recent tables workbook on the DfC homelessness hub page."""
-    candidates = [
-        link["url"]
-        for link in scrape_file_links(_HUB_URL, ".xlsx", base_url=_SITE_ROOT)
-        if "homelessness-bulletin" in link["url"].lower() and "tables" in link["url"].lower()
-    ]
-
-    if not candidates:
-        # Try following the first publication link on the hub page
-        for a_tag in cast("list[Tag]", fetch_soup(_HUB_URL).find_all("a", href=True)):
-            href = cast("str", a_tag["href"])
-            if "homelessness-bulletin" in href.lower() and "publications" in href.lower():
-                pub_url = make_absolute_url(href, _SITE_ROOT)
-                candidates = [
-                    link["url"]
-                    for link in scrape_file_links(pub_url, ".xlsx", base_url=_SITE_ROOT)
-                    if "table" in link["url"].lower()
-                ]
-                if candidates:
-                    break
-
-    if not candidates:
-        raise NISRADataNotFoundError("no tables .xlsx link on the hub page or its first publication page")
-
-    # Prefer the most recent by embedded date in path (YYYY-MM)
-    def _date_key(u: str) -> str:
-        m = re.search(r"/(\d{4}-\d{2})/", u)
-        return m.group(1) if m else "0000-00"
-
-    candidates.sort(key=_date_key, reverse=True)
-    logger.info("Discovered homelessness bulletin URL: %s", candidates[0])
-    return candidates[0]
+_PUBLICATION_PATH = re.compile(r"/publications/northern-ireland-homelessness-bulletin", re.IGNORECASE)
 
 
-def _resolve_publication_url(allow_fallback: bool) -> ResolvedUrl:
-    """Resolve the workbook URL, serving the pinned edition only if allowed."""
-    return resolve_url(
-        _scrape_publication_url,
-        allow_fallback=allow_fallback,
-        pinned=PinnedRelease(_FALLBACK_URL, _PINNED_EDITION),
-        error_cls=NISRADataNotFoundError,
-        what="the latest homelessness bulletin tables workbook",
-        searched=f"{_HUB_URL} (.xlsx links containing 'homelessness-bulletin' and 'tables', "
-        "then the first publication page linked from the hub)",
+@dataclass(frozen=True)
+class Release:
+    """The bulletin release a tables workbook was taken from.
+
+    Attributes:
+        title: Title of the publication page, e.g. ``"Northern Ireland Homelessness Bulletin October 2025 - March 2026"``.
+        page_url: URL of the publication page.
+        workbook_url: URL of the tables workbook found on that page.
+        newest_title: Title of the newest publication on the hub (whether or not it has this kind of workbook).
+        is_newest: Whether ``page_url`` is the hub's newest publication.
+    """
+
+    title: str
+    page_url: str
+    workbook_url: str
+    newest_title: str
+    is_newest: bool
+
+
+def _hub_publications() -> list[tuple[str, str]]:
+    """List ``(title, url)`` of the publication pages linked from the hub, in hub order (newest first).
+
+    Raises:
+        NISRADataNotFoundError: If the hub links to no publication page.
+    """
+    seen: dict[str, str] = {}
+    for a_tag in cast("list[Tag]", fetch_soup(_HUB_URL).find_all("a", href=True)):
+        href = cast("str", a_tag["href"])
+        if _PUBLICATION_PATH.search(href):
+            seen.setdefault(make_absolute_url(href, _SITE_ROOT), a_tag.get_text(strip=True))
+    if not seen:
+        raise NISRADataNotFoundError("the hub page links to no homelessness bulletin publication page")
+    return [(title, url) for url, title in seen.items()]
+
+
+def _tables_workbook(page_url: str, individuals: bool) -> str | None:
+    """Return the tables ``.xlsx`` on a publication page, or ``None``.
+
+    The individuals workbook has ``individuals`` in its file name; the households workbook does not.
+    """
+    for link in scrape_file_links(page_url, ".xlsx", base_url=_SITE_ROOT):
+        name = link["url"].lower()
+        if "tables" in name and ("individuals" in name) == individuals:
+            return cast("str", link["url"])
+    return None
+
+
+def _find_release(individuals: bool) -> Release:
+    """Walk the hub's publication pages newest first and return the first with the wanted workbook.
+
+    Raises:
+        NISRADataNotFoundError: If no publication page has the wanted workbook.
+    """
+    publications = _hub_publications()
+    for title, page_url in publications:
+        workbook_url = _tables_workbook(page_url, individuals)
+        if workbook_url is not None:
+            return Release(title, page_url, workbook_url, publications[0][0], page_url == publications[0][1])
+    kind = "individuals" if individuals else "households"
+    raise NISRADataNotFoundError(f"none of the {len(publications)} publication pages has a {kind} tables workbook")
+
+
+def _resolve_release(individuals: bool, allow_fallback: bool) -> tuple[ResolvedUrl, Release | None]:
+    """Resolve the workbook URL, serving the pinned edition only if allowed.
+
+    Returns:
+        The resolved URL and the :class:`Release` it came from (``None`` when the pinned edition was served).
+    """
+    found: list[Release] = []
+
+    def discover() -> str:
+        found.append(_find_release(individuals))
+        return found[0].workbook_url
+
+    kind = "individuals" if individuals else "households"
+    pinned = (
+        PinnedRelease(_PINNED_INDIVIDUALS_URL, _PINNED_INDIVIDUALS_EDITION)
+        if individuals
+        else PinnedRelease(_FALLBACK_URL, _PINNED_EDITION)
     )
+    resolved = resolve_url(
+        discover,
+        allow_fallback=allow_fallback,
+        pinned=pinned,
+        error_cls=NISRADataNotFoundError,
+        what=f"the latest homelessness bulletin {kind} tables workbook",
+        searched=f"the publication pages linked from {_HUB_URL}, newest first (an .xlsx link with 'tables' in its "
+        f"name and {'with' if individuals else 'without'} 'individuals')",
+    )
+    return resolved, (found[0] if found else None)
+
+
+def _mark_release(df: pd.DataFrame, release: Release) -> pd.DataFrame:
+    """Record which release ``df`` came from in ``df.attrs["release"]``.
+
+    When the release is not the hub's newest publication, also log a warning and emit a
+    :class:`~bolster.utils.fallback.FallbackWarning`. No columns are added, so the frame keeps its schema.
+    """
+    df.attrs["release"] = {
+        "title": release.title,
+        "page_url": release.page_url,
+        "workbook_url": release.workbook_url,
+        "newest_publication": release.newest_title,
+        "is_newest_publication": release.is_newest,
+    }
+    if not release.is_newest:
+        message = (
+            f"Serving the {release.title!r} tables: the newest publication ({release.newest_title!r}) "
+            "has no workbook of this kind."
+        )
+        logger.warning(message)
+        warnings.warn(message, FallbackWarning, stacklevel=3)
+    return df
 
 
 def get_latest_publication_url(allow_fallback: bool = False) -> str:
-    """Scrape the DfC hub page for the latest homelessness bulletin Excel URL.
+    """Find the newest households tables workbook (``ni-homelessness-bulletin-...-tables.xlsx``).
+
+    Walks the publication pages linked from the DfC hub, newest first, and returns the first
+    ``tables`` workbook whose file name does not contain ``individuals``. Since the Apr-Sep 2026
+    bulletin DfC publishes only an individuals workbook, so this is the Oct-Mar 2026 release
+    until a bulletin with households tables appears.
 
     Args:
         allow_fallback: If ``True``, return the pinned Oct–Mar 2025/26 edition URL
-            when the hub page cannot be read or has no tables workbook. If
-            ``False`` (default), raise instead.
+            when no publication page has a households workbook. If ``False`` (default), raise instead.
 
     Returns:
         Absolute URL of the Excel tables file.
@@ -134,7 +217,27 @@ def get_latest_publication_url(allow_fallback: bool = False) -> str:
         >>> 'communities-ni.gov.uk' in url
         True
     """
-    return _resolve_publication_url(allow_fallback).url
+    return _resolve_release(False, allow_fallback)[0].url
+
+
+def get_latest_individuals_publication_url(allow_fallback: bool = False) -> str:
+    """Find the newest individuals tables workbook (``...-tables-individuals.xlsx``).
+
+    Args:
+        allow_fallback: If ``True``, return the pinned Apr–Sep 2026/27 individuals workbook URL
+            when no publication page has one. If ``False`` (default), raise instead.
+
+    Returns:
+        Absolute URL of the Excel tables file.
+
+    Raises:
+        NISRADataNotFoundError: If no workbook is found and ``allow_fallback`` is ``False``.
+
+    Example:
+        >>> 'individuals' in get_latest_individuals_publication_url()
+        True
+    """
+    return _resolve_release(True, allow_fallback)[0].url
 
 
 _RATE_HEADER_MARKER = "per 1,000"
@@ -391,7 +494,15 @@ def get_latest_data(
     force_refresh: bool = False,
     allow_fallback: bool = False,
 ) -> pd.DataFrame:
-    """Download and return the latest NI homelessness bulletin data.
+    """Download and return the NI homelessness bulletin data (households) from the latest release that has it.
+
+    These are the households tables (workbook sheets ``1_3`` and ``2_3``). From the Apr-Sep 2026
+    bulletin DfC publishes only an individuals workbook (see :func:`get_individuals_table`), so the data comes
+    from the newest publication that has a households workbook, found by walking the hub's publication
+    pages newest first: currently the **Oct-Mar 2026 bulletin**, which ends at 2025/26 Oct-Mar. The
+    release served is recorded in ``df.attrs["release"]`` (``title``, ``page_url``, ``workbook_url``,
+    ``newest_publication``, ``is_newest_publication``); when it is not the hub's newest publication a
+    :class:`~bolster.utils.fallback.FallbackWarning` is emitted and a warning logged. No column is added.
 
     Args:
         section: Which section to return:
@@ -439,7 +550,7 @@ def get_latest_data(
     if section not in valid:
         raise ValueError(f"section must be one of {sorted(valid)!r}, got {section!r}")
 
-    resolved = _resolve_publication_url(allow_fallback)
+    resolved, release = _resolve_release(False, allow_fallback)
     file_path = download_file(resolved.url, cache_ttl_hours=24 * 7, force_refresh=force_refresh)
 
     if section == "presentations":
@@ -459,7 +570,7 @@ def get_latest_data(
         df = pd.concat([pres, acc], ignore_index=True)
 
     if resolved.fallback_reason is None:
-        return df
+        return _mark_release(df, cast("Release", release))
     return mark_fallback(
         df,
         requested="latest published bulletin",
@@ -518,3 +629,410 @@ def validate_data(df: pd.DataFrame, section: str = "presentations") -> bool:
             raise NISRAValidationError(f"NI total {count_col} implausibly low (max={max_count}); expected >1000")
 
     return True
+
+
+# ---------------------------------------------------------------------------
+# Individuals tables (Apr-Sep 2026 bulletin onwards)
+# ---------------------------------------------------------------------------
+
+_YEAR_RE = re.compile(r"^(\d{4})[-/](\d{2})$")
+_PERIOD_RE = re.compile(r"^[A-Za-z]{3,9}\s*-\s*[A-Za-z]{3,9}$")
+_MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+_FOOTNOTE_RE = re.compile(r"^(\d+\.|source|back to)", re.IGNORECASE)
+_SUPPRESSED = "*"
+_NI = "Northern Ireland"
+
+
+def _text(value: object) -> str:
+    """Cell text with whitespace collapsed; empty for a missing cell."""
+    return "" if value is None or pd.isna(cast("Any", value)) else re.sub(r"\s+", " ", str(value)).strip()
+
+
+def _number(value: object, table: str, *, integer: bool = True) -> int | float | None:
+    """Parse a published cell. A suppressed (``*``) or empty cell is ``None``, never zero.
+
+    Raises:
+        NISRAValidationError: If the cell is text other than a suppression marker.
+    """
+    text = _text(value)
+    if text in ("", _SUPPRESSED):
+        return None
+    try:
+        number = float(text.replace(",", ""))
+    except ValueError as exc:
+        raise NISRAValidationError(f"Table {table!r}: unexpected non-numeric cell {text!r}") from exc
+    return int(number) if integer else number
+
+
+def _find_row(raw: pd.DataFrame, predicate: Callable[[str], bool], table: str, what: str) -> int:
+    """Index of the first row whose first cell satisfies ``predicate``.
+
+    Raises:
+        NISRAValidationError: If there is none.
+    """
+    for idx in range(len(raw)):
+        if predicate(_text(raw.iat[idx, 0]).lower()):
+            return idx
+    raise NISRAValidationError(f"Table {table!r}: no {what} row found")
+
+
+def _counts(values: list[int | float | None]) -> pd.Series:
+    """Counts as nullable integers: a suppressed cell is ``<NA>``."""
+    return pd.Series(values, dtype="Int64")
+
+
+def _parse_wide(raw: pd.DataFrame, table: str, dim: str, value: str, header: str) -> pd.DataFrame:
+    """Parse a table with one column per category and one row per period.
+
+    The header row's first cell is ``header`` (``Reason`` / ``Type of accommodation``); category columns run to the
+    first ``Total`` column, anything beyond it is ignored. Rows are a year label (``2026-27``), then period rows
+    (``Apr-Sep``), then a year ``Total`` row, which is kept only if it has values.
+
+    Returns:
+        Long frame with year, period, ``dim`` and ``value`` (nullable integer).
+
+    Raises:
+        NISRAValidationError: If the header, a ``Total`` column or any data row is missing.
+    """
+    header_row = _find_row(raw, lambda t: t == header.lower(), table, f"{header!r} header")
+    cols: list[int] = []
+    labels: list[str] = []
+    for col in range(1, raw.shape[1]):
+        label = _text(raw.iat[header_row, col])
+        if not label:
+            break
+        cols.append(col)
+        labels.append(label)
+        if label == "Total":
+            break
+    if not labels or labels[-1] != "Total":
+        raise NISRAValidationError(f"Table {table!r}: no 'Total' column in the header row")
+
+    records: list[dict[str, object]] = []
+    year: str | None = None
+    for row in range(header_row + 1, len(raw)):
+        label = _text(raw.iat[row, 0])
+        if not label:
+            continue
+        match = _YEAR_RE.match(label)
+        if match:
+            year = f"{match[1]}/{match[2]}"
+            continue
+        if year is None or not (label == "Total" or _PERIOD_RE.match(label)):
+            break
+        values = [_number(raw.iat[row, col], table) for col in cols]
+        if label == "Total" and all(v is None for v in values):
+            continue
+        period = label if label == "Total" else _normalise_period(label)
+        records.extend(
+            {"year": year, "period": period, dim: lab, value: val} for lab, val in zip(labels, values, strict=True)
+        )
+    if not records:
+        raise NISRAValidationError(f"Table {table!r}: no data rows under the header")
+    df = pd.DataFrame(records)
+    df[value] = _counts(df[value].tolist())
+    return df
+
+
+def _column_labels(raw: pd.DataFrame, header_row: int, pattern: re.Pattern[str]) -> list[str | None]:
+    """For each column, the nearest matching header label at or to its left (rows 1 to ``header_row``)."""
+    out: list[str | None] = [None]
+    current: str | None = None
+    for col in range(1, raw.shape[1]):
+        for row in range(1, header_row + 1):
+            label = _text(raw.iat[row, col])
+            if pattern.match(label):
+                current = label
+                break
+        out.append(current)
+    return out
+
+
+def _parse_lgd(raw: pd.DataFrame, table: str, value: str) -> pd.DataFrame:
+    """Parse a table with one row per local government district and one column per period.
+
+    Year and period labels sit above the ``Local government district`` header (or in it) and apply to every
+    column to their right until the next label. A column whose header says ``per 1,000`` holds the rate for the
+    same period and goes in ``rate_per_1000``; any other column holds ``value``.
+
+    Returns:
+        Long frame with year, period, lgd, ``value`` (nullable integer) and, if published, ``rate_per_1000``.
+
+    Raises:
+        NISRAValidationError: If a header or column label is missing, or a row is not a known district.
+    """
+    header_row = _find_row(raw, lambda t: t.startswith("local government district"), table, "district header")
+    years = _column_labels(raw, header_row, _YEAR_RE)
+    periods = _column_labels(raw, header_row, _PERIOD_RE)
+    cells: dict[tuple[str, str, str], dict[str, int | float | None]] = {}
+    for row in range(header_row + 1, len(raw)):
+        lgd = _text(raw.iat[row, 0])
+        if not lgd:
+            continue
+        if _FOOTNOTE_RE.match(lgd):
+            break
+        if lgd != _NI:
+            try:
+                lgd_code(lgd)
+            except UnknownLGDError as exc:
+                raise NISRAValidationError(f"Table {table!r}: {lgd!r} is not a local government district") from exc
+        for col in range(1, raw.shape[1]):
+            year, period = years[col], periods[col]
+            if year is None or period is None:
+                raise NISRAValidationError(f"Table {table!r}: column {col} has no year/period header")
+            is_rate = "per 1,000" in _text(raw.iat[header_row, col]).lower()
+            key = (_YEAR_RE.sub(r"\1/\2", year), _normalise_period(period), lgd)
+            cells.setdefault(key, {})["rate_per_1000" if is_rate else value] = _number(
+                raw.iat[row, col], table, integer=not is_rate
+            )
+    if not cells:
+        raise NISRAValidationError(f"Table {table!r}: no district rows under the header")
+    df = pd.DataFrame([{"year": y, "period": p, "lgd": lgd, **vals} for (y, p, lgd), vals in cells.items()])
+    df[value] = _counts(df[value].tolist())
+    if "rate_per_1000" in df.columns:
+        df["rate_per_1000"] = df["rate_per_1000"].astype("float64")
+    return df
+
+
+def _parse_snapshot(raw: pd.DataFrame, table: str, value: str) -> pd.DataFrame:
+    """Parse table 3.3: accommodation type by banded length of stay, at one month's snapshot.
+
+    The snapshot month sits in the first column beside the data rows (``Oct`` then ``2026``).
+
+    Returns:
+        Long frame with snapshot (``YYYY-MM``), accommodation_type, length_of_stay and ``value``.
+
+    Raises:
+        NISRAValidationError: If the band header, the snapshot month or any data row is missing.
+    """
+    header_row = next((r for r in range(len(raw)) if _text(raw.iat[r, 2]).startswith("<")), None)
+    if header_row is None:
+        raise NISRAValidationError(f"Table {table!r}: no length-of-stay header row found")
+    bands = [
+        (col, _text(raw.iat[header_row, col])) for col in range(2, raw.shape[1]) if _text(raw.iat[header_row, col])
+    ]
+    rows = []
+    for row in range(header_row + 1, len(raw)):
+        if not _text(raw.iat[row, 1]):
+            break
+        rows.append(row)
+    first_column = [_text(raw.iat[row, 0]) for row in rows]
+    month = next((t for t in first_column if t[:3].lower() in _MONTHS), None)
+    year = next((t for t in first_column if re.fullmatch(r"\d{4}", t)), None)
+    if not rows or month is None or year is None:
+        raise NISRAValidationError(f"Table {table!r}: no snapshot month/year or data rows beside the data")
+    snapshot = f"{year}-{_MONTHS.index(month[:3].lower()) + 1:02d}"
+    df = pd.DataFrame(
+        [
+            {
+                "snapshot": snapshot,
+                "accommodation_type": _text(raw.iat[row, 1]),
+                "length_of_stay": band,
+                value: _number(raw.iat[row, col], table),
+            }
+            for row in rows
+            for col, band in bands
+        ]
+    )
+    df[value] = _counts(df[value].tolist())
+    return df
+
+
+@dataclass(frozen=True)
+class _IndividualsTable:
+    """How to find and parse one table of the individuals workbook."""
+
+    title: re.Pattern[str]
+    parse: Callable[[pd.DataFrame, str], pd.DataFrame]
+
+
+# Tables are found by title (reference number and trailing footnote digit removed, lower case); sheet ids are not
+# trusted: sheet "2.1C" is titled "2.1B", and sheet "3.2" is titled "3.2A".
+_INDIVIDUALS_TABLES: dict[str, _IndividualsTable] = {
+    "presentations_by_reason": _IndividualsTable(
+        re.compile(r"individuals presenting as homeless by reason$"),
+        partial(_parse_wide, dim="reason", value="individuals", header="Reason"),
+    ),
+    "presentations_by_district": _IndividualsTable(
+        re.compile(r"individuals presenting as homeless by local government district$"),
+        partial(_parse_lgd, value="individuals"),
+    ),
+    "acceptances_by_reason": _IndividualsTable(
+        re.compile(r"individuals accepted as homeless by reason$"),
+        partial(_parse_wide, dim="reason", value="accepted", header="Reason"),
+    ),
+    "acceptances_by_district": _IndividualsTable(
+        re.compile(r"households accepted as homeless by local government district$"),
+        partial(_parse_lgd, value="accepted"),
+    ),
+    "placements_by_type": _IndividualsTable(
+        re.compile(r"placements in temporary accommodation by type of accommodation"),
+        partial(_parse_wide, dim="accommodation_type", value="placements", header="Type of accommodation"),
+    ),
+    "placements_by_district": _IndividualsTable(
+        re.compile(r"placements in temporary accomm?odation by local government district"),
+        partial(_parse_lgd, value="placements"),
+    ),
+    "length_of_stay": _IndividualsTable(
+        re.compile(r"individuals in temporary accommodation by banded length of stay"),
+        partial(_parse_snapshot, value="individuals"),
+    ),
+}
+
+
+def list_individuals_tables() -> list[str]:
+    """Names accepted by :func:`get_individuals_table`.
+
+    Example:
+        >>> 'presentations_by_district' in list_individuals_tables()
+        True
+    """
+    return list(_INDIVIDUALS_TABLES)
+
+
+def _normalise_title(title: object) -> str:
+    """Lower-case sheet title without its table reference or a trailing footnote digit.
+
+    Example:
+        >>> _normalise_title('3.3 Individuals in temporary accommodation by banded length of stay1')
+        'individuals in temporary accommodation by banded length of stay'
+    """
+    text = re.sub(r"^\d+(\.\d+)?[A-Za-z]?\s+", "", _text(title)).lower()
+    return re.sub(r"(?<=[a-z])\d+$", "", text)
+
+
+def parse_individuals_table(file_path: str | Path, table: str) -> pd.DataFrame:
+    """Parse one table of an individuals tables workbook, found by its title.
+
+    Args:
+        file_path: Path to the downloaded Excel file.
+        table: One of :func:`list_individuals_tables`.
+
+    Returns:
+        Long-format DataFrame; see :func:`get_individuals_table` for the columns.
+
+    Raises:
+        ValueError: If ``table`` is not a known table.
+        NISRAValidationError: If no sheet, or more than one, has the table's title, or the sheet does not have
+            the expected layout.
+    """
+    if table not in _INDIVIDUALS_TABLES:
+        raise ValueError(f"table must be one of {list_individuals_tables()!r}, got {table!r}")
+    spec = _INDIVIDUALS_TABLES[table]
+    xl = pd.ExcelFile(file_path, engine="openpyxl")
+    sheets = []
+    for name in xl.sheet_names:
+        head = pd.read_excel(xl, sheet_name=name, header=None, nrows=1)
+        if not head.empty and spec.title.match(_normalise_title(head.iat[0, 0])):
+            sheets.append(name)
+    if len(sheets) != 1:
+        raise NISRAValidationError(
+            f"Expected exactly one sheet titled like {spec.title.pattern!r} for {table!r}, found {sheets}"
+            f" among {xl.sheet_names}"
+        )
+    return spec.parse(pd.read_excel(xl, sheet_name=sheets[0], header=None), f"{table} (sheet {sheets[0]})")
+
+
+def get_individuals_table(table: str, force_refresh: bool = False, allow_fallback: bool = False) -> pd.DataFrame:
+    """Download and parse one table of the latest individuals tables workbook.
+
+    From the Apr-Sep 2026 bulletin DfC publishes individual-level statistics in a separate
+    ``...-tables-individuals.xlsx`` workbook. Tables are found by title, not sheet id. Suppressed cells (``*``)
+    are ``<NA>`` (nullable integer) or NaN, never zero. The release read is in ``df.attrs["release"]``.
+
+    Units differ between tables. ``presentations_*`` and ``length_of_stay`` count **individuals**; ``placements_*``
+    count placements in temporary accommodation (one individual can have several). For the two acceptances tables
+    the published labels disagree with the numbers: sheet 2.1 is titled "Individuals accepted" and sheet 2.2
+    "Households accepted", yet both have the same Northern Ireland total (9,492 for Apr-Sep 2026/27), the 2.1
+    sheet's own columns are headed "Status of households", and the households accepted for the same months in
+    :mod:`bolster.data_sources.nisra.housing_bulletin` are far fewer (5,373). Both are returned as published in an
+    ``accepted`` column and their unit is unconfirmed; do not add them to household counts. Periods are the
+    six-month Apr-Sep / Oct-Mar halves of a financial year (``year`` ``'2026/27'``); the individuals workbook so
+    far has only Apr-Sep 2026/27, so this is not yet a time series. ``length_of_stay`` is a snapshot of one month
+    (``snapshot``, e.g. ``'2026-10'``).
+
+    Args:
+        table: One of :func:`list_individuals_tables`: ``presentations_by_reason`` (1.1),
+            ``presentations_by_district`` (1.2, with ``rate_per_1000``, individuals per 1,000 population),
+            ``acceptances_by_reason`` (2.1), ``acceptances_by_district`` (2.2),
+            ``placements_by_type`` (3.1), ``placements_by_district`` (3.2) and ``length_of_stay`` (3.3).
+            Reason and type tables include the sheet's ``Total`` column as a category.
+        force_refresh: If ``True``, bypass the page and download caches.
+        allow_fallback: If ``True``, serve the pinned Apr-Sep 2026/27 workbook when no newer one can be found; the
+            result is then marked as in :func:`get_latest_data`. If ``False`` (default), raise.
+
+    Returns:
+        Long-format DataFrame. Columns: reason tables ``year, period, reason, <count>`` (``individuals`` or
+        ``accepted``); district tables ``year, period, lgd, <count>`` (``individuals`` plus ``rate_per_1000``,
+        ``accepted`` or ``placements``); ``placements_by_type``
+        ``year, period, accommodation_type, placements``; ``length_of_stay``
+        ``snapshot, accommodation_type, length_of_stay, individuals``. ``lgd`` includes ``'Northern Ireland'``;
+        join to other sources with :mod:`bolster.utils.geography`.
+
+    Raises:
+        ValueError: If ``table`` is unknown.
+        NISRADataNotFoundError: If no individuals workbook is found and ``allow_fallback`` is ``False``.
+        NISRAValidationError: If the table is missing from the workbook or does not parse.
+
+    Example:
+        >>> df = get_individuals_table('presentations_by_district')
+        >>> 'rate_per_1000' in df.columns
+        True
+    """
+    if table not in _INDIVIDUALS_TABLES:
+        raise ValueError(f"table must be one of {list_individuals_tables()!r}, got {table!r}")
+    resolved, release = _resolve_release(True, allow_fallback)
+    file_path = download_file(resolved.url, cache_ttl_hours=24 * 7, force_refresh=force_refresh)
+    df = parse_individuals_table(file_path, table)
+    if resolved.fallback_reason is None:
+        return _mark_release(df, cast("Release", release))
+    return mark_fallback(
+        df,
+        requested="latest published individuals tables",
+        served=_PINNED_INDIVIDUALS_EDITION,
+        reason=resolved.fallback_reason,
+        served_url=resolved.url,
+    )
+
+
+def get_individuals_presentations_by_reason(force_refresh: bool = False, allow_fallback: bool = False) -> pd.DataFrame:
+    """Individuals presenting as homeless by reason (table 1.1): see :func:`get_individuals_table`."""
+    return get_individuals_table("presentations_by_reason", force_refresh, allow_fallback)
+
+
+def get_individuals_presentations_by_district(
+    force_refresh: bool = False, allow_fallback: bool = False
+) -> pd.DataFrame:
+    """Individuals presenting as homeless by LGD, with a per-1,000 rate (table 1.2): see :func:`get_individuals_table`."""
+    return get_individuals_table("presentations_by_district", force_refresh, allow_fallback)
+
+
+def get_individuals_acceptances_by_reason(force_refresh: bool = False, allow_fallback: bool = False) -> pd.DataFrame:
+    """Accepted as homeless by reason (table 2.1, titled individuals; unit unconfirmed): see :func:`get_individuals_table`."""
+    return get_individuals_table("acceptances_by_reason", force_refresh, allow_fallback)
+
+
+def get_individuals_acceptances_by_district(force_refresh: bool = False, allow_fallback: bool = False) -> pd.DataFrame:
+    """Accepted as homeless by LGD (table 2.2, titled households; unit unconfirmed): see :func:`get_individuals_table`."""
+    return get_individuals_table("acceptances_by_district", force_refresh, allow_fallback)
+
+
+def get_temporary_accommodation_placements_by_type(
+    force_refresh: bool = False, allow_fallback: bool = False
+) -> pd.DataFrame:
+    """Temporary accommodation placements by type (table 3.1): see :func:`get_individuals_table`."""
+    return get_individuals_table("placements_by_type", force_refresh, allow_fallback)
+
+
+def get_temporary_accommodation_placements_by_district(
+    force_refresh: bool = False, allow_fallback: bool = False
+) -> pd.DataFrame:
+    """Temporary accommodation placements by LGD (table 3.2): see :func:`get_individuals_table`."""
+    return get_individuals_table("placements_by_district", force_refresh, allow_fallback)
+
+
+def get_temporary_accommodation_by_length_of_stay(
+    force_refresh: bool = False, allow_fallback: bool = False
+) -> pd.DataFrame:
+    """Individuals in temporary accommodation by length of stay at a monthly snapshot (table 3.3): see :func:`get_individuals_table`."""
+    return get_individuals_table("length_of_stay", force_refresh, allow_fallback)
