@@ -15,7 +15,7 @@ Modules:
     - hsc_recruitment: Active recruitment (vacancy) statistics for the HSC workforce
     - hsc_workforce: Quarterly HSC workforce size, composition and turnover
     - direct_payments: Quarterly Direct Payment numbers and amounts paid by HSC Trust and client group
-    - smoking_cessation: Stop smoking service quit dates and 4/52 week outcomes (PxStat)
+    - smoking_cessation: Stop smoking service quit dates and 4/52 week outcomes (PxStat, plus the 2025/26 Excel bulletin)
     - ophthalmic_services: BSO/FPS General Ophthalmic Services statistics (sight tests, vouchers, practices, practitioners)
     - hospital_activity: Hospital bed activity (available/occupied beds,
       admissions), independent-sector activity and theatre usage -- distinct
