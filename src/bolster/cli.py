@@ -8299,9 +8299,18 @@ def nisra_housing_stock_cmd(geo, year_filter, output_format, force_refresh, save
 @nisra.command(name="homelessness")
 @click.option(
     "--section",
-    type=click.Choice(["presentations", "acceptances", "all"], case_sensitive=False),
+    type=click.Choice(
+        [
+            "presentations",
+            "acceptances",
+            "all",
+            *(f"individuals:{t}" for t in nisra_homelessness.list_individuals_tables()),
+        ],
+        case_sensitive=False,
+    ),
     default="presentations",
-    help="Data section to return (default: presentations)",
+    help="Households section (presentations, acceptances, all), or an individuals table as individuals:<table> "
+    "(default: presentations)",
 )
 @click.option(
     "--format",
@@ -8318,7 +8327,9 @@ def nisra_homelessness_cmd(section, output_format, force_refresh, save, allow_fa
 
     Biannual homelessness presentations and acceptances by Local Government
     District (LGD) and six-month period (Apr–Sep, Oct–Mar).
-    Coverage: 2018/19 to present.
+    Households sections cover 2018/19 to the newest release that has households
+    tables (Oct-Mar 2025/26: DfC's Apr-Sep 2026 bulletin has only individuals
+    tables). Individuals tables are chosen with ``--section individuals:<table>``.
 
     Examples:
         Presentations by LGD (default)::
@@ -8333,6 +8344,10 @@ def nisra_homelessness_cmd(section, output_format, force_refresh, save, allow_fa
 
             bolster nisra homelessness --section all
 
+        Individuals presenting, by district (Apr-Sep 2026 bulletin onwards)::
+
+            bolster nisra homelessness --section individuals:presentations_by_district
+
         Save to JSON::
 
             bolster nisra homelessness --section all --format json --save homelessness.json
@@ -8344,11 +8359,19 @@ def nisra_homelessness_cmd(section, output_format, force_refresh, save, allow_fa
 
     try:
         with console.status(f"[bold green]Downloading homelessness data (section={section})..."):
-            data = nisra_homelessness.get_latest_data(
-                section=section, force_refresh=force_refresh, allow_fallback=allow_fallback
-            )
+            if section.startswith("individuals:"):
+                data = nisra_homelessness.get_individuals_table(
+                    section.split(":", 1)[1], force_refresh=force_refresh, allow_fallback=allow_fallback
+                )
+            else:
+                data = nisra_homelessness.get_latest_data(
+                    section=section, force_refresh=force_refresh, allow_fallback=allow_fallback
+                )
 
         console.print("[green]Homelessness data retrieved successfully[/green]")
+        release = data.attrs.get("release")
+        if release:
+            console.print(f"[cyan]Release: {release['title']}[/cyan]")
         console.print(f"[cyan]Rows: {len(data)}[/cyan]")
         if not data.empty and "year" in data.columns:
             console.print(f"[dim]Years: {data['year'].min()}–{data['year'].max()}[/dim]")

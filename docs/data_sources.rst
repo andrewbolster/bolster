@@ -628,6 +628,24 @@ population, as published by DfC). The acceptances sheet publishes counts only, s
 acceptances rows have no rate column. This data is not available via the NISRA
 PxStat API — DfC publish it directly as Excel workbooks.
 
+From the Apr–Sep 2026 bulletin DfC publishes only an *individuals* tables
+workbook. The households functions above are therefore served from the newest
+publication that still has a households workbook (found by walking the hub's
+publication pages newest first), currently Oct–Mar 2025/26. The release served
+is in ``df.attrs["release"]``, and a
+:class:`~bolster.utils.fallback.FallbackWarning` is emitted while it is not the
+hub's newest publication; no column is added. The individuals tables are read
+by title with ``get_individuals_table`` (or the named ``get_individuals_*`` and
+``get_temporary_accommodation_*`` functions): reasons for presenting and
+acceptance, presentations by district with a per-1,000 rate, temporary
+accommodation placements by type and district, and a length-of-stay snapshot.
+Counts there are individuals (placements for temporary accommodation), suppressed
+cells are ``<NA>`` never zero, and the two acceptances tables carry unit labels
+that disagree with their numbers (see the function docstring). They cover
+Apr–Sep 2026/27 only so far; join to other sources by district with
+:mod:`bolster.utils.geography`, and do not add individuals to the households
+counts of :mod:`bolster.data_sources.nisra.housing_bulletin`.
+
 .. code-block:: python
 
     from bolster.data_sources.nisra import homelessness
@@ -639,12 +657,18 @@ PxStat API — DfC publish it directly as Excel workbooks.
     combined = homelessness.get_latest_data(section="all")
 
     latest = presentations[presentations["lgd"] == "Belfast"]
+    presentations.attrs["release"]["title"]  # the bulletin the households tables came from
+
+    # Individuals tables (Apr-Sep 2026 bulletin onwards)
+    by_district = homelessness.get_individuals_presentations_by_district()
+    stay = homelessness.get_temporary_accommodation_by_length_of_stay()
 
 .. code-block:: console
 
     $ bolster nisra homelessness
     $ bolster nisra homelessness --section acceptances
     $ bolster nisra homelessness --section all --format json --save homelessness.json
+    $ bolster nisra homelessness --section individuals:presentations_by_district
 
 Drug-Related Deaths
 ~~~~~~~~~~~~~~~~~~~

@@ -6,6 +6,7 @@ are marked so they skip cleanly when SSL certs aren't configured.
 
 from __future__ import annotations
 
+import warnings
 from unittest.mock import patch
 
 import pandas as pd
@@ -703,6 +704,38 @@ class TestCrossValidation:
 
         assert bulletin <= lps, f"Not in housing_stock: {sorted(bulletin - lps)}"
         assert homeless <= bulletin, f"Not in housing_bulletin: {sorted(homeless - bulletin)}"
+
+    @pytest.mark.parametrize(
+        ("section", "hb_getter", "column", "quarters"),
+        [
+            (
+                "acceptances",
+                hb.get_acceptances_by_reason,
+                "acceptances",
+                {"Apr-Sep": ["Apr-Jun", "Jul-Sep"], "Oct-Mar": ["Oct-Dec", "Jan-Mar"]},
+            ),
+            (
+                "presentations",
+                hb.get_presentations_by_reason,
+                "presentations",
+                {"Apr-Sep": ["Apr-Jun", "Jul-Sep"], "Oct-Mar": ["Oct-Dec", "Jan-Mar"]},
+            ),
+        ],
+    )
+    def test_households_release_equals_the_sum_of_the_quarters(self, section, hb_getter, column, quarters):
+        """The six-monthly households tables (latest release that has them) and the quarterly ones are one measure."""
+        from bolster.data_sources.nisra import homelessness
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", FallbackWarning)
+            half_years = homelessness.get_latest_data(section=section)
+        ni = half_years[(half_years["lgd"] == "Northern Ireland") & (half_years["year"] == "2025/26")]
+        quarterly = (
+            hb_getter().query("reason == 'Total' and financial_year == '2025/26'").set_index("period")["households"]
+        )
+        for half, parts in quarters.items():
+            published = ni.loc[ni["period"] == half, column].iloc[0]
+            assert published == quarterly[parts].sum(), half
 
     def test_fda_applicants_exceed_annual_homeless_acceptances(self, bulletin_stock):
         """Waiting-list FDA status is a stock; acceptances are the annual flow into it.
