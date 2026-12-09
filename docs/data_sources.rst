@@ -1787,12 +1787,24 @@ Further Education Sector Activity
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Department for the Economy regulated Further Education enrolments
-(``FEENROLLGD``, ``FEENROLAA``) and achievements (``FEACHMLGD``,
-``FEACHMAA``) by Local Government District and Assembly Area of residence, as
-four NISRA PxStat matrices for academic years 2017/18-2024/25. PxStat ends
-earlier than the department's Excel bulletin, whose college-level tables are
-not read. A missing or empty matrix raises ``DfEDataNotFoundError``; no other
-matrix or year is substituted.
+(``FEENROLLGD``, ``FEENROLAA``, ``FEENROLDEA``, ``FEENROLHSCT``) and
+achievements (``FEACHMLGD``, ``FEACHMAA``, ``FEACHMDEA``, ``FEACHMHSCT``) by
+Local Government District, Assembly Area, District Electoral Area and Health
+and Social Care Trust of residence, as eight NISRA PxStat matrices for
+academic years 2017/18-2024/25.
+
+The department's Excel bulletin carries 2025/26 and counts by the college
+where the student studies. Six of its tables are read, located by title: all
+enrolments, all students, students on regulated courses, qualifications
+achieved, enrolments and students by regulated status, and the retention,
+achievement and success rates of final year regulated enrolments, each by
+college for 2021/22-2025/26. Counts are rounded to the nearest 5 by the
+publisher; rates the publisher withholds (fewer than 22.5 enrolments) are
+``NaN``. The bulletin's regulated enrolment and achievement totals equal the
+PxStat Northern Ireland rows for 2021/22-2024/25, and the workbook labels no
+year provisional. Other bulletin tables (age, sex, mode, subject, deprivation,
+equality) are not read. A missing or empty matrix, workbook or table raises
+``DfEDataNotFoundError``; no other matrix, table or year is substituted.
 
 .. code-block:: python
 
@@ -1801,11 +1813,14 @@ matrix or year is substituted.
     enrolments = further_education_activity.get_enrolments_by_lgd()
     by_area = further_education_activity.get_enrolments_by_assembly_area()
     activity = further_education_activity.get_activity_by_lgd()
+    by_trust = further_education_activity.get_activity_by_hsct()
+    colleges = further_education_activity.get_college_performance()
 
 .. code-block:: console
 
     $ bolster dfe further-education-activity
     $ bolster dfe further-education-activity --dataset enrolments-assembly-area
+    $ bolster dfe further-education-activity --dataset college-performance
 
 Further Education Outcomes
 ~~~~~~~~~~~~~~~~~~~~~~~~~~

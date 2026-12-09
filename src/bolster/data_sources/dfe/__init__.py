@@ -7,8 +7,9 @@ Education Statistics Agency) and share the same annual release programme.
 
 - apprenticeships_ni: ApprenticeshipsNI occupancy by district, Assembly Area and level, plus the combined
   ApprenticeshipsNI/HLA starts and STEM-by-sex series (NISRA PxStat).
-- further_education_activity: Regulated FE enrolments and achievements by district and Assembly Area
-  (NISRA PxStat).
+- further_education_activity: Regulated FE enrolments and achievements by district, Assembly Area, District
+  Electoral Area and Health and Social Care Trust (NISRA PxStat), plus college-level tables from the
+  latest Excel bulletin.
 - further_education_outcomes: What FE college leavers went on to do -- employment, further learning,
   where they work, and work quality (NISRA datavis report).
 - higher_education_enrolments: NI-domiciled student enrolments at UK HEIs,
