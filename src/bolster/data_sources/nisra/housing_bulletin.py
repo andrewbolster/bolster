@@ -27,7 +27,9 @@ against its title, and otherwise searched for by title among the other sheets; a
 without one raises :class:`NISRADataNotFoundError` naming the edition. The homelessness
 tables are quarterly and Northern Ireland-wide, broken down by reason or household type.
 The six-monthly, district-level presentations and acceptances totals are in
-:mod:`bolster.data_sources.nisra.homelessness`, a separate DfC publication.
+:mod:`bolster.data_sources.nisra.homelessness`, a separate DfC publication: its households tables
+come from the newest release that has them (the Apr-Sep 2026 release has only individuals tables), and
+for a shared half-year its Northern Ireland totals equal the sum of the two quarters here.
 
 Publisher:
     Department for Communities NI (DfC).
