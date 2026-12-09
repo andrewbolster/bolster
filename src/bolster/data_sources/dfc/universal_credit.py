@@ -4,7 +4,9 @@ Provides access to the Department for Communities (DfC) quarterly *Universal Cre
 statistics* for Northern Ireland: monthly claimants (in total, by local government
 district and by age band), a claimant age-by-gender snapshot, monthly household
 series (households, family types, average payments, new claim advances and sanctions),
-the Move to UC (legacy-benefit migration) notification and claim tables, and the benefit cap tables.
+the Move to UC (legacy-benefit migration) notification and claim tables, the benefit cap tables, the monthly
+claimants in each conditionality regime, households with each additional element, households receiving
+housing support (and whom it is paid to) and the Local Housing Allowance by Broad Rental Market Area.
 
 Data Source:
     **Topic page**:
@@ -47,6 +49,17 @@ Reference Period: monthly series from the start of the window to the release mon
     :class:`UCTableNotFoundError`. Their layout changed in February 2025 and the publisher revised
     the counting method in February 2026, so figures for the same snapshot are not comparable
     across that revision. The benefit cap tables exist from the August 2025 workbook.
+
+.. note::
+    The workbooks describe all of these as experimental statistics that are subject to revision in any
+    future release (retrospective actions, ongoing quality assurance), and the latest months are
+    revised between releases (the same month can differ by a few hundred in consecutive workbooks). No
+    figure is flagged provisional cell by cell. The August 2026 workbook also notes that the method for
+    households with no additional elements was revised, so that series is not comparable with workbooks
+    published before the revision. The additional element published as "Limited Capability for Work"
+    up to February 2026 is headed "LCWRA" from May 2026; columns are kept as published. The Local
+    Housing Allowance table (August 2025 workbook onwards) is a snapshot by Broad Rental Market Area,
+    which is not a local government district and carries no ``lgd_code``.
 
 Example:
     >>> from bolster.data_sources.dfc import universal_credit as uc
@@ -133,12 +146,52 @@ _CAP_TITLES: dict[str, tuple[re.Pattern[str], str]] = {
         "individuals receiving a benefit cap administrative welfare supplementary payment",
     ),
 }
+_TITLE_CONDITIONALITY = (
+    re.compile(r"^number of claimants in each conditionality regime"),
+    "number of claimants in each conditionality regime",
+)
+_ELEMENT_TITLES: dict[str, tuple[re.Pattern[str], str]] = {
+    "households": (
+        re.compile(r"^households in payment with additional elements"),
+        "households in payment with additional elements",
+    ),
+    "average_amount": (
+        re.compile(r"^average element amount for households in payment"),
+        "average element amount for households in payment",
+    ),
+}
+_HOUSING_TITLES: dict[str, tuple[re.Pattern[str], str]] = {
+    "support": (
+        re.compile(r"^households \(in payment\) receiving housing support"),
+        "households (in payment) receiving housing support",
+    ),
+    "payment_route": (
+        re.compile(r"^households \(in payment\) where support payments made direct"),
+        "households (in payment) where support payments made direct to landlord or to claimant",
+    ),
+    "social_payment_route": (
+        re.compile(r"^social rental sector households by payment"),
+        "social rental sector households by payment direct to landlord or to claimant",
+    ),
+    "private_payment_route": (
+        re.compile(r"^private rental sector households by payment"),
+        "private rental sector households by payment direct to landlord or to claimant",
+    ),
+}
+_TITLE_LHA = (
+    re.compile(r"^number of households receiving lha by broad rental market area"),
+    "number of households receiving LHA by broad rental market area",
+)
 _TITLE_CAP_LGD = (
     re.compile(r"^number of households capped by local government districts?"),
     "number of households capped by local government district",
 )
 
 SeriesName = Literal["claimants", "households", "family_types", "average_payment", "advances", "sanctions"]
+
+ElementMeasure = Literal["households", "average_amount"]
+
+HousingSeriesName = Literal["support", "payment_route", "social_payment_route", "private_payment_route"]
 
 BenefitCapSeriesName = Literal[
     "households", "average_amount", "amount_bands", "children", "family_type", "supplementary_payments"
@@ -164,6 +217,30 @@ _MOVE_NOTIFICATION_COLUMNS = (
 _MOVE_HOUSEHOLD_TYPES = ("Single", "Couple", "All")
 _DEADLINE_LONG_RE = re.compile(rf"(\d{{1,2}})\s+({MONTH_TOKEN_PATTERN})\s+(\d{{4}})", re.IGNORECASE)
 _DEADLINE_SHORT_RE = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{2})\b")
+
+# Columns of the monthly frames that must add up to a published total: (parts, total)
+_BREAKDOWNS: tuple[tuple[tuple[str, ...], str], ...] = (
+    (
+        (
+            "no_work_requirements",
+            "planning_for_work",
+            "preparing_for_work",
+            "searching_for_work",
+            "working_with_requirements",
+            "working_no_requirements",
+        ),
+        "total_claimants",
+    ),
+    (("no_housing_support", "housing_support"), "total_households"),
+    (("direct_to_landlord", "paid_to_claimant"), "total_households"),
+)
+_LHA_COLUMNS = (
+    ("households_receiving_lha", "number of households receiving lha"),
+    ("households_with_shortfall", "number of households with shortfall"),
+    ("median_monthly_shortfall", "median monthly shortfall"),
+)
+_LHA_TOTAL_LABELS = frozenset({"total", "total (ni)", "northern ireland"})
+_NI_SUFFIX_RE = re.compile(r"\s*\(NI\)$")
 
 # Published labels for claimants whose district or age is not known
 _UNALLOCATED = frozenset({"unknown", "na", "not listed", "not known"})
@@ -719,6 +796,51 @@ def parse_age_sex_table(rows: list[list[str]], release: str) -> pd.DataFrame:
     return df
 
 
+def parse_lha_by_brma(rows: list[list[str]], release: str) -> pd.DataFrame:
+    """Parse the Local Housing Allowance (LHA) by Broad Rental Market Area snapshot.
+
+    Returns:
+        One row per Broad Rental Market Area (BRMA) with ``release``, ``month`` (the snapshot month from
+        the table title), ``brma`` (the published name without the ``(NI)`` suffix some releases add),
+        ``households_receiving_lha``, ``households_with_shortfall`` (households whose contractual rent
+        exceeds their LHA rate) and ``median_monthly_shortfall`` (pounds a month). Counts are rounded to 10;
+        suppressed cells are ``NaN``. The published Northern Ireland total row is kept in
+        ``df.attrs["published_total"]`` (a dict of the three columns) and not repeated as a row. A BRMA is a
+        rental market area, not a local government district, so the frame has no ``lgd_code``.
+
+    Raises:
+        UCDataError: If the title carries no ``at <month> <year>``, the columns are not the three expected,
+            there is no total row or no BRMA row.
+        UCTableNotFoundError: If there is no ``BRMA`` header row.
+    """
+    what = "households receiving LHA by broad rental market area"
+    match = _AT_MONTH_RE.search(rows[0][0] if rows and rows[0] else "")
+    if not match:
+        raise UCDataError(f"The {release} '{what}' table title has no 'at <month> <year>' date")
+    month = pd.Timestamp(year=int(match.group(2)), month=month_number(match.group(1)), day=1)
+    start = _header_index(rows, "BRMA", release, what)
+    header = [_NOTE_MARKER_RE.sub("", h).strip().lower() for h in rows[start]]
+    for offset, (_, prefix) in enumerate(_LHA_COLUMNS, 1):
+        if len(header) <= offset or not header[offset].startswith(prefix):
+            raise UCDataError(f"The {release} '{what}' table has unexpected columns: {header[1:]}")
+
+    records, total = [], None
+    for row in _data_rows(rows[start + 1 :]):
+        label = _NOTE_MARKER_RE.sub("", row[0]).strip()
+        values = {name: parse_count(row[i]) if i < len(row) else np.nan for i, (name, _) in enumerate(_LHA_COLUMNS, 1)}
+        if label.lower() in _LHA_TOTAL_LABELS:
+            total = values
+            continue
+        records.append({"release": release, "month": month, "brma": _NI_SUFFIX_RE.sub("", label), **values})
+    if not records:
+        raise UCDataError(f"The {release} '{what}' table has no BRMA rows")
+    if total is None:
+        raise UCDataError(f"The {release} '{what}' table has no Northern Ireland total row")
+    df = pd.DataFrame.from_records(records)
+    df.attrs["published_total"] = total
+    return df
+
+
 # ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
@@ -935,6 +1057,133 @@ def get_benefit_cap_by_lgd(release: str | None = None, force_refresh: bool = Fal
     return parse_cap_lgd_table(find_table(sheets, _TITLE_CAP_LGD, release_id), release_id)
 
 
+def get_conditionality(release: str | None = None, force_refresh: bool = False) -> pd.DataFrame:
+    """Claimants in each conditionality regime, every month of the release's window.
+
+    The regime sets what a claimant must do to keep receiving UC (for example ``searching_for_work``
+    must look for work, ``no_work_requirements`` has none). Regimes are exclusive, so they add up to
+    ``total_claimants`` within rounding.
+
+    Args:
+        release: ``"YYYY-MM"`` release; the latest if omitted.
+        force_refresh: Bypass the cache.
+
+    Returns:
+        ``release``, ``month``, ``no_work_requirements``, ``planning_for_work``, ``preparing_for_work``,
+        ``searching_for_work``, ``working_with_requirements``, ``working_no_requirements`` and
+        ``total_claimants`` (individuals). Counts are rounded to 10; suppressed cells are ``NaN``.
+        Join the total to :func:`get_series` ``("claimants")`` on ``month``.
+
+    Raises:
+        UCTableNotFoundError: If the release has no such table (the November 2022 workbook and earlier).
+
+    Example:
+        >>> df = get_conditionality()
+        >>> validate_breakdown(df)
+        True
+    """
+    release_id, sheets = _open_release(release, force_refresh)
+    return parse_monthly(find_table(sheets, _TITLE_CONDITIONALITY, release_id), release_id, _TITLE_CONDITIONALITY[1])
+
+
+def get_additional_elements(
+    measure: ElementMeasure = "households", release: str | None = None, force_refresh: bool = False
+) -> pd.DataFrame:
+    """Households in payment with each additional element of UC, monthly.
+
+    Additional elements are the housing, child, disability, carer and childcare amounts added to the
+    standard allowance. A household can receive several, so the element columns overlap and do not add up.
+
+    Args:
+        measure: ``"households"`` for the number of households receiving each element (plus
+            ``no_additional_elements`` and ``households_in_payment``) or ``"average_amount"`` for the mean
+            monthly amount of each element in pounds.
+        release: ``"YYYY-MM"`` release; the latest if omitted.
+        force_refresh: Bypass the cache.
+
+    Returns:
+        ``release``, ``month`` and one column per element as published: ``housing``, ``child``,
+        ``carer``, ``disabled_child``, ``childcare`` and the limited capability for work element, column
+        ``limited_capability_for_work`` up to the February 2026 workbook ("Limited Capability for Work") and
+        ``lcwra`` from May 2026 ("LCWRA"). Counts and amounts are rounded to 10.
+
+    Raises:
+        UCDataError: If ``measure`` is unknown.
+        UCTableNotFoundError: If the release has no such table.
+
+    Example:
+        >>> df = get_additional_elements("average_amount")
+        >>> bool(df["housing"].iloc[-1] > 0)
+        True
+    """
+    if measure not in _ELEMENT_TITLES:
+        raise UCDataError(f"Unknown additional elements measure {measure!r}; expected one of {sorted(_ELEMENT_TITLES)}")
+    release_id, sheets = _open_release(release, force_refresh)
+    title = _ELEMENT_TITLES[measure]
+    return parse_monthly(find_table(sheets, title, release_id), release_id, title[1])
+
+
+def get_housing_support(
+    series: HousingSeriesName = "support", release: str | None = None, force_refresh: bool = False
+) -> pd.DataFrame:
+    """Households in payment receiving UC housing support, and who the support is paid to, monthly.
+
+    Args:
+        series: One of
+
+            * ``"support"``: ``no_housing_support``, ``housing_support`` and ``total_households``.
+            * ``"payment_route"``: households with housing support paid ``direct_to_landlord`` or
+              ``paid_to_claimant``, with ``total_households`` (equal to ``housing_support`` above).
+            * ``"social_payment_route"``: the same split for social rental sector households.
+            * ``"private_payment_route"``: the same split for private rental sector households.
+        release: ``"YYYY-MM"`` release; the latest if omitted.
+        force_refresh: Bypass the cache.
+
+    Returns:
+        ``release``, ``month`` and the columns above (households). Counts are rounded to 10; suppressed
+        cells are ``NaN``. Social plus private households need not equal the all-tenure total in
+        ``"payment_route"`` (other tenures, rounding).
+
+    Raises:
+        UCDataError: If ``series`` is unknown.
+        UCTableNotFoundError: If the release has no such table.
+
+    Example:
+        >>> df = get_housing_support("private_payment_route")
+        >>> validate_breakdown(df)
+        True
+    """
+    if series not in _HOUSING_TITLES:
+        raise UCDataError(f"Unknown housing support series {series!r}; expected one of {sorted(_HOUSING_TITLES)}")
+    release_id, sheets = _open_release(release, force_refresh)
+    title = _HOUSING_TITLES[series]
+    return parse_monthly(find_table(sheets, title, release_id), release_id, title[1])
+
+
+def get_lha_by_brma(release: str | None = None, force_refresh: bool = False) -> pd.DataFrame:
+    """Households receiving Local Housing Allowance (LHA) by Broad Rental Market Area, at the release month.
+
+    LHA is the housing support rate for private renters. A shortfall is a contractual rent above the LHA rate.
+
+    Args:
+        release: ``"YYYY-MM"`` release; the latest if omitted.
+        force_refresh: Bypass the cache.
+
+    Returns:
+        See :func:`parse_lha_by_brma`. BRMAs are not local government districts, so there is no ``lgd_code``.
+
+    Raises:
+        UCTableNotFoundError: If the release has no LHA table (releases before August 2025).
+
+    Example:
+        >>> df = get_lha_by_brma()
+        >>> validate_breakdown(df)
+        True
+    """
+    release_id, sheets = _open_release(release, force_refresh)
+    return parse_lha_by_brma(find_table(sheets, _TITLE_LHA, release_id), release_id)
+
+
 def validate_data(df: pd.DataFrame) -> bool:
     """Check a long district or age frame is consistent with its published monthly totals.
 
@@ -1013,3 +1262,62 @@ def validate_move_to_uc(df: pd.DataFrame) -> bool:
             raise UCValidationError("move_rate_pct outside 0 to 100")
         return True
     raise UCValidationError("Frame is neither a Move to UC notifications nor claims frame")
+
+
+def validate_breakdown(df: pd.DataFrame) -> bool:
+    """Check a conditionality, housing support, payment route or LHA frame is internally consistent.
+
+    Monthly frames from :func:`get_conditionality` and :func:`get_housing_support` (``"support"`` and the
+    three payment routes): counts are not negative and, for each month, the parts add up to the published
+    total within rounding (5 per published cell). :func:`get_lha_by_brma`: counts are not negative,
+    households with a shortfall do not exceed households receiving LHA, and the BRMA rows add up to the
+    published Northern Ireland total within rounding.
+
+    Raises:
+        UCValidationError: If the frame is empty, spans several releases, is none of these frames, or a
+            check fails.
+
+    Example:
+        >>> validate_breakdown(get_housing_support("support"))
+        True
+    """
+    if df.empty:
+        raise UCValidationError("Frame is empty")
+    if df["release"].nunique() != 1:
+        raise UCValidationError("validate_breakdown takes a single release; validate each release separately")
+    if "brma" in df.columns:
+        return _validate_lha(df)
+    for parts, total in _BREAKDOWNS:
+        if {*parts, total} <= set(df.columns):
+            break
+    else:
+        raise UCValidationError("Frame is neither a conditionality, housing support nor LHA frame")
+    if (df[[*parts, total]].dropna() < 0).any().any():
+        raise UCValidationError("Negative counts in the frame")
+    tolerance = ROUNDING / 2 * (len(parts) + 1)
+    for _, row in df.iterrows():
+        summed, published = float(row[list(parts)].sum()), float(row[total])
+        if abs(summed - published) > tolerance:
+            raise UCValidationError(
+                f"{cast('pd.Timestamp', row['month']):%Y-%m}: {', '.join(parts)} sum to {summed:,.0f} "
+                f"but the published total is {published:,.0f}"
+            )
+    return True
+
+
+def _validate_lha(df: pd.DataFrame) -> bool:
+    counts = ["households_receiving_lha", "households_with_shortfall", "median_monthly_shortfall"]
+    if (df[counts].dropna() < 0).any().any():
+        raise UCValidationError("Negative values in the LHA frame")
+    if (df["households_with_shortfall"] > df["households_receiving_lha"]).any():
+        raise UCValidationError("households_with_shortfall exceeds households_receiving_lha")
+    published = df.attrs.get("published_total")
+    if published is None:
+        raise UCValidationError("LHA frame has no published total in attrs (it was filtered or rebuilt)")
+    for column in counts[:2]:
+        summed = float(df[column].sum())
+        if abs(summed - published[column]) > ROUNDING / 2 * (len(df) + 1):
+            raise UCValidationError(
+                f"{column}: BRMAs sum to {summed:,.0f} but the published total is {published[column]:,.0f}"
+            )
+    return True

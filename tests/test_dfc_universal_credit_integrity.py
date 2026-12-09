@@ -930,6 +930,334 @@ class TestMoveCapCli:
         assert expected in result.output
 
 
+def _table(number, title, header, rows):
+    return (number, [[f"Table {number} - {title}", "", "Contents"], header, *rows, ["Note: footnote text"]])
+
+
+_REGIME_HEADER = [
+    "Month",
+    "No work requirements",
+    "Planning for work",
+    "Preparing for work",
+    "Searching for work",
+    "Working - with requirements",
+    "Working - no requirements",
+    "Total Claimants",
+]
+
+
+def _housing_sheets(lcwra_label="LCWRA", regime_total="250", brma_total="Total (NI)", brma_suffix=" (NI)"):
+    """The 2026 layout: conditionality 08, elements 14/16, housing support 17-20 and the LHA snapshot 29."""
+    route = ["Month", "Direct to Landlord", "Paid to Claimant", "Total Households"]
+    element_header = ["Month", "Housing", "Child", lcwra_label, "Carer", "Disabled Child", "Childcare"]
+    return [
+        ("Notes", [["Notes"], ["Note number", "Note text"]]),
+        _table(
+            "08",
+            "Number of Claimants in Each Conditionality Regime by Month, August 2021 to August 2026",
+            _REGIME_HEADER,
+            [
+                ["Jul 2026", "100", "10", "20", "30", "40", "50", "250"],
+                ["Aug 2026", "110", "-", "20", "30", "40", "50", "250"],
+            ],
+        ),
+        _table(
+            "09",
+            "Proportion of Claimants in Each Conditionality Regime by Month, August 2021 to August 2026",
+            ["Month", "No work requirements"],
+            [["Aug 2026", "44%"]],
+        ),
+        _table(
+            "14",
+            "Households In Payment with Additional Elements, August 2021 to August 2026 [note 1]",
+            [*element_header, "No Additional Elements", "Households In Payment"],
+            [["Aug 2026", "130,710", "89,670", "124,830", "48,400", "25,350", "-", "14,880", "227,140"]],
+        ),
+        _table(
+            "15",
+            "Proportion of Households In Payment with Additional Elements, August 2021 to August 2026",
+            ["Month", "Housing"],
+            [["Aug 2026", "58%"]],
+        ),
+        _table(
+            "16",
+            "Average Element Amount for Households In Payment, August 2021 to August 2026",
+            element_header,
+            [["Aug 2026", "£454", "£600", "£427", "£217", "£443", "£578"]],
+        ),
+        _table(
+            "17",
+            "Households (in payment) Receiving Housing Support, August 2021 to August 2026",
+            ["Month", "No Housing Support", "Housing Support", "Total Households"],
+            [["Jul 2026", "96,000", "130,000", "226,000"], ["Aug 2026", "96,430", "130,710", "227,140"]],
+        ),
+        _table(
+            "18",
+            "Households (in payment) where Support Payments Made Direct to Landlord or to Claimant, August 2021 to August 2026",
+            route,
+            [["Aug 2026", "103,400", "27,310", "130,710"]],
+        ),
+        _table(
+            "19",
+            "Social Rental Sector Households by Payment Direct to Landlord or to Claimant, August 2021 to August 2026",
+            route,
+            [["Aug 2026", "78,280", "640", "78,910"]],
+        ),
+        _table(
+            "20",
+            "Private Rental Sector Households by Payment Direct to Landlord or to Claimant, August 2021 to August 2026",
+            route,
+            [["Aug 2026", "24,900", "24,610", "49,510"]],
+        ),
+        (
+            "29",
+            [
+                [
+                    "Table 29 - Number of Households receiving LHA by Broad Rental Market Area at August 2026",
+                    "",
+                    "Contents",
+                ],
+                [
+                    "BRMA",
+                    "Number of households receiving LHA",
+                    "Number of households with shortfall between contractual rent and LHA",
+                    "Median Monthly Shortfall",
+                ],
+                ["Belfast", "8,630", "4,220", "£120"],
+                [f"North{brma_suffix}", "2,590", "-", "£103"],
+                [brma_total, "11,220", "4,220", "£119"],
+                ["Note: footnote text"],
+            ],
+        ),
+    ]
+
+
+def _lha_rows(*body):
+    return [
+        ["Table 29 - Number of Households receiving LHA by Broad Rental Market Area at August 2026"],
+        [
+            "BRMA",
+            "Number of households receiving LHA",
+            "Number of households with shortfall between contractual rent and LHA",
+            "Median Monthly Shortfall",
+        ],
+        *body,
+    ]
+
+
+@pytest.fixture
+def housing_ods(tmp_path, monkeypatch):
+    path = tmp_path / "housing.ods"
+    _write_ods(path, _housing_sheets())
+    monkeypatch.setattr(uc, "_open_release", lambda release, force_refresh: ("2026-08", uc.read_sheets(path)))
+    return path
+
+
+class TestConditionalityHousing:
+    def test_conditionality(self, housing_ods):
+        df = uc.get_conditionality()
+        assert list(df.columns[:3]) == ["release", "month", "no_work_requirements"]
+        assert df["total_claimants"].tolist() == [250, 250]
+        assert math.isnan(df["planning_for_work"].iloc[1])  # suppressed, not zero
+        assert uc.validate_breakdown(df)
+
+    def test_additional_elements(self, housing_ods):
+        households = uc.get_additional_elements()
+        assert households["households_in_payment"].iloc[0] == 227140
+        assert math.isnan(households["childcare"].iloc[0])
+        assert "lcwra" in households.columns
+        amounts = uc.get_additional_elements("average_amount")
+        assert amounts["housing"].iloc[0] == 454
+        assert "households_in_payment" not in amounts.columns
+
+    def test_older_label_for_the_disability_element_is_kept_as_published(self, tmp_path, monkeypatch):
+        path = tmp_path / "old.ods"
+        _write_ods(path, _housing_sheets(lcwra_label="Limited Capability for Work"))
+        monkeypatch.setattr(uc, "_open_release", lambda release, force_refresh: ("2026-02", uc.read_sheets(path)))
+        assert "limited_capability_for_work" in uc.get_additional_elements().columns
+
+    @pytest.mark.parametrize(
+        ("series", "column", "expected"),
+        [
+            ("support", "housing_support", 130710),
+            ("payment_route", "paid_to_claimant", 27310),
+            ("social_payment_route", "paid_to_claimant", 640),
+            ("private_payment_route", "paid_to_claimant", 24610),
+        ],
+    )
+    def test_housing_support(self, housing_ods, series, column, expected):
+        df = uc.get_housing_support(series)
+        assert df[column].iloc[-1] == expected
+        assert uc.validate_breakdown(df)
+
+    def test_default_housing_series_is_support(self, housing_ods):
+        assert "no_housing_support" in uc.get_housing_support().columns
+
+    def test_unknown_selectors(self, housing_ods):
+        with pytest.raises(uc.UCDataError, match="Unknown housing support series 'rent'"):
+            uc.get_housing_support("rent")  # type: ignore[arg-type]
+        with pytest.raises(uc.UCDataError, match="Unknown additional elements measure 'share'"):
+            uc.get_additional_elements("share")  # type: ignore[arg-type]
+
+    def test_proportion_tables_are_not_mistaken_for_counts(self, housing_ods):
+        assert "housing" in uc.get_additional_elements().columns
+        assert "no_work_requirements" in uc.get_conditionality().columns
+        assert uc.get_conditionality()["no_work_requirements"].iloc[0] == 100
+
+    def test_lha_by_brma(self, housing_ods):
+        df = uc.get_lha_by_brma()
+        assert df["brma"].tolist() == ["Belfast", "North"]  # the "(NI)" suffix is dropped
+        assert "lgd_code" not in df.columns
+        assert df["month"].unique().tolist() == [pd.Timestamp("2026-08-01")]
+        assert df["median_monthly_shortfall"].iloc[0] == 120
+        assert math.isnan(df["households_with_shortfall"].iloc[1])
+        assert df.attrs["published_total"]["households_receiving_lha"] == 11220
+        assert uc.validate_breakdown(df)
+
+    def test_tables_missing_from_older_workbooks_raise_naming_the_release(self, tmp_path, monkeypatch):
+        old = tmp_path / "old.xlsx"
+        _write_xlsx(old, _old_sheets())
+        monkeypatch.setattr(uc, "_open_release", lambda release, force_refresh: ("2024-08", uc.read_sheets(old)))
+        for call in (
+            uc.get_conditionality,
+            uc.get_additional_elements,
+            uc.get_housing_support,
+            lambda: uc.get_housing_support("payment_route"),
+            uc.get_lha_by_brma,
+        ):
+            with pytest.raises(uc.UCTableNotFoundError, match="2024-08 workbook has no table titled like"):
+                call()
+
+    def test_duplicate_titles_raise(self, tmp_path, monkeypatch):
+        sheets = _housing_sheets()
+        sheets.append(_table("99", "Number of Claimants in Each Conditionality Regime", _REGIME_HEADER, []))
+        path = tmp_path / "dup.ods"
+        _write_ods(path, sheets)
+        monkeypatch.setattr(uc, "_open_release", lambda release, force_refresh: ("2026-08", uc.read_sheets(path)))
+        with pytest.raises(uc.UCTableNotFoundError, match="several tables"):
+            uc.get_conditionality()
+
+
+class TestLhaParser:
+    def test_older_workbook_total_label(self):
+        rows = _lha_rows(["Belfast", "8,630", "4,220", "£120"], ["Northern Ireland", "8,630", "4,220", "£120"])
+        df = uc.parse_lha_by_brma(rows, "2025-08")
+        assert df["brma"].tolist() == ["Belfast"]
+        assert df.attrs["published_total"]["median_monthly_shortfall"] == 120
+
+    def test_title_without_date(self):
+        rows = _lha_rows(["Belfast", "1", "1", "1"])
+        rows[0] = ["Table 29 - Number of Households receiving LHA by Broad Rental Market Area"]
+        with pytest.raises(uc.UCDataError, match="no 'at <month> <year>' date"):
+            uc.parse_lha_by_brma(rows, "2026-08")
+
+    def test_missing_header(self):
+        with pytest.raises(uc.UCTableNotFoundError, match="no header row starting 'BRMA'"):
+            uc.parse_lha_by_brma([["Table 29 - LHA at August 2026"], ["Area", "x"]], "2026-08")
+
+    def test_unexpected_columns(self):
+        rows = _lha_rows(["Belfast", "1", "1", "1"])
+        rows[1] = ["BRMA", "Number of households receiving LHA", "Rent"]
+        with pytest.raises(uc.UCDataError, match="unexpected columns"):
+            uc.parse_lha_by_brma(rows, "2026-08")
+
+    def test_no_rows(self):
+        with pytest.raises(uc.UCDataError, match="no BRMA rows"):
+            uc.parse_lha_by_brma(_lha_rows(["Total (NI)", "1", "1", "1"]), "2026-08")
+
+    def test_no_total_row(self):
+        with pytest.raises(uc.UCDataError, match="no Northern Ireland total row"):
+            uc.parse_lha_by_brma(_lha_rows(["Belfast", "1", "1", "1"]), "2026-08")
+
+    def test_unrecognised_cell_raises(self):
+        with pytest.raises(uc.UCDataError, match="Unrecognised cell value"):
+            uc.parse_lha_by_brma(_lha_rows(["Belfast", "lots", "1", "1"], ["Total", "1", "1", "1"]), "2026-08")
+
+    def test_short_row_is_nan(self):
+        df = uc.parse_lha_by_brma(_lha_rows(["Belfast", "10"], ["Total", "10", "0", "0"]), "2026-08")
+        assert math.isnan(df["median_monthly_shortfall"].iloc[0])
+
+
+class TestBreakdownValidation:
+    @pytest.fixture
+    def regimes(self, housing_ods):
+        return uc.get_conditionality()
+
+    def test_empty(self, regimes):
+        with pytest.raises(uc.UCValidationError, match="empty"):
+            uc.validate_breakdown(regimes.iloc[0:0])
+
+    def test_several_releases(self, regimes):
+        other = regimes.assign(release="2026-05")
+        with pytest.raises(uc.UCValidationError, match="single release"):
+            uc.validate_breakdown(pd.concat([regimes, other]))
+
+    def test_other_frame(self, regimes):
+        with pytest.raises(uc.UCValidationError, match="neither a conditionality"):
+            uc.validate_breakdown(regimes[["release", "month", "total_claimants"]])
+
+    def test_negative(self, regimes):
+        bad = regimes.copy()
+        bad.loc[0, "searching_for_work"] = -30
+        with pytest.raises(uc.UCValidationError, match="Negative counts"):
+            uc.validate_breakdown(bad)
+
+    def test_parts_do_not_add_up(self, regimes):
+        bad = regimes.copy()
+        bad.loc[1, "total_claimants"] = 400
+        with pytest.raises(uc.UCValidationError, match="2026-08: .* sum to 250 but the published total is 400"):
+            uc.validate_breakdown(bad)
+
+    def test_housing_mismatch(self, housing_ods):
+        bad = uc.get_housing_support("payment_route")
+        bad.loc[0, "total_households"] = 1
+        with pytest.raises(uc.UCValidationError, match="paid_to_claimant"):
+            uc.validate_breakdown(bad)
+
+    def test_lha_checks(self, housing_ods):
+        lha = uc.get_lha_by_brma()
+        negative = lha.copy()
+        negative.loc[0, "median_monthly_shortfall"] = -1
+        with pytest.raises(uc.UCValidationError, match="Negative values"):
+            uc.validate_breakdown(negative)
+        over = lha.copy()
+        over.loc[0, "households_with_shortfall"] = 9_000
+        with pytest.raises(uc.UCValidationError, match="exceeds"):
+            uc.validate_breakdown(over)
+        rebuilt = pd.DataFrame(lha)
+        rebuilt.attrs = {}
+        with pytest.raises(uc.UCValidationError, match="no published total"):
+            uc.validate_breakdown(rebuilt)
+        off = lha.copy()
+        off.attrs = {"published_total": {**lha.attrs["published_total"], "households_receiving_lha": 20_000}}
+        with pytest.raises(uc.UCValidationError, match="BRMAs sum to"):
+            uc.validate_breakdown(off)
+
+
+class TestConditionalityHousingCli:
+    @pytest.mark.parametrize(
+        ("table", "expected"),
+        [
+            ("conditionality", "working_no_requirements"),
+            ("elements-households", "no_additional_elements"),
+            ("elements-average-amount", "disabled_child"),
+            ("housing-support", "no_housing_support"),
+            ("housing-payment-route", "direct_to_landlord"),
+            ("housing-social-payment-route", "paid_to_claimant"),
+            ("housing-private-payment-route", "paid_to_claimant"),
+            ("lha-brma", "median_monthly_shortfall"),
+        ],
+    )
+    def test_tables(self, housing_ods, table, expected):
+        from click.testing import CliRunner
+
+        from bolster.cli import cli
+
+        result = CliRunner().invoke(cli, ["dfc", "universal-credit", "--table", table, "--format", "csv"])
+        assert result.exit_code == 0, result.output
+        assert expected in result.output
+
+
 @pytest.mark.integration
 class TestLiveSmoke:
     """One light live check: the latest release's district and age tables reconcile with the claimant series."""
@@ -963,3 +1291,16 @@ class TestLiveSmoke:
             cap[cap["month"] == households["month"].max()]["total_households"].iloc[0]
             == households["total_caseload"].iloc[-1]
         )
+
+    def test_conditionality_housing_and_lha(self, latest):
+        regimes = uc.get_conditionality(latest["release"])
+        claimants = uc.get_series("claimants", latest["release"])
+        assert uc.validate_breakdown(regimes)
+        assert regimes["total_claimants"].tolist() == claimants["claimants"].tolist()
+        support = uc.get_housing_support("support", latest["release"])
+        routes = uc.get_housing_support("payment_route", latest["release"])
+        assert uc.validate_breakdown(support) and uc.validate_breakdown(routes)
+        assert routes["total_households"].tolist() == support["housing_support"].tolist()
+        elements = uc.get_additional_elements("households", latest["release"])
+        assert elements["housing"].iloc[-1] == support["housing_support"].iloc[-1]
+        assert uc.validate_breakdown(uc.get_lha_by_brma(latest["release"]))
