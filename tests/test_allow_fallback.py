@@ -262,7 +262,7 @@ class TestHomelessness:
         )
 
     def test_default_raises_and_never_downloads(self, monkeypatch, downloads):
-        monkeypatch.setattr(homelessness, "_scrape_publication_url", _broken)
+        monkeypatch.setattr(homelessness, "_find_release", _broken)
         with pytest.raises(NISRADataNotFoundError) as excinfo:
             homelessness.get_latest_data()
         _assert_standard_message(
@@ -275,7 +275,7 @@ class TestHomelessness:
 
     @pytest.mark.parametrize("section", ["presentations", "acceptances", "all"])
     def test_opt_in_marks_every_section(self, monkeypatch, downloads, section):
-        monkeypatch.setattr(homelessness, "_scrape_publication_url", _broken)
+        monkeypatch.setattr(homelessness, "_find_release", _broken)
         with pytest.warns(FallbackWarning):
             df = homelessness.get_latest_data(section=section, allow_fallback=True)
         assert downloads.urls == [homelessness._FALLBACK_URL]
@@ -284,13 +284,18 @@ class TestHomelessness:
         assert df.attrs["fallback"]["served_url"] == homelessness._FALLBACK_URL
 
     def test_discovered_bulletin_is_unmarked_whatever_the_flag(self, monkeypatch, downloads):
-        monkeypatch.setattr(homelessness, "_scrape_publication_url", lambda: DISCOVERED)
+        monkeypatch.setattr(
+            homelessness,
+            "_find_release",
+            lambda individuals: homelessness.Release("Newest", "https://example.org/page", DISCOVERED, "Newest", True),
+        )
         for flag in (False, True):
             with warnings.catch_warnings():
                 warnings.simplefilter("error")
                 df = homelessness.get_latest_data(allow_fallback=flag)
             assert list(df.columns) == ["year", "presentations"]
             assert "fallback" not in df.attrs
+            assert df.attrs["release"]["is_newest_publication"] is True
         assert downloads.urls == [DISCOVERED, DISCOVERED]
 
     def test_invalid_section_is_a_value_error_not_a_fallback(self):
