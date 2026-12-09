@@ -1168,10 +1168,20 @@ sex and by age band), ``SMKCES06`` (month, 2017/18-2024/25), ``SMKCES14`` and
 do not all agree: the 52 week matrices count 9,395 quit dates for 2023/24
 against 9,196 in the national series, and each accessor returns its own matrix
 as published. PxStat lags the
-Department's Excel bulletin, which already carries 2025/26 and is not read; the
-latest year is whatever PxStat holds and is shown in ``financial_year``. A
-missing or empty matrix raises ``NISRADataNotFoundError``; no other year or
-matrix is substituted. Geography is HSC Trust, with no crosswalk to Local
+Department's Excel bulletin, which already carries 2025/26; the PxStat accessors
+return whatever year PxStat holds, shown in ``financial_year``. A missing or
+empty matrix raises ``NISRADataNotFoundError``; no other year or matrix is
+substituted. The bulletin workbook (``data-smoking-cessation-database-25-26.xlsx``,
+discovered from the publication page) is read separately by four ``get_bulletin_*``
+accessors, with tables found by title: the national series 2011/12-2025/26
+(Table 3), the 2025/26 outcomes by Trust (Table 8) and the 2024/25 52 week
+outcomes by Trust and by deprivation quintile (Tables 22b and 22c). Their frames
+carry a ``source`` column and are never merged with the PxStat series;
+``compare_national_series()`` lists where the two agree (every overlapping year
+does). The workbook does not label 2025/26 as provisional, but its 52 week tables
+come from the live database (9,946 quit dates for 2024/25 against 9,587 in the
+official counts). Withheld cells (``-``, ``<0.1``) are NaN, never zero. The other
+bulletin tables are not read. Geography is HSC Trust, with no crosswalk to Local
 Government Districts.
 
 .. code-block:: python
@@ -1181,12 +1191,14 @@ Government Districts.
     series = smoking_cessation.get_national_series()
     trusts = smoking_cessation.get_by_trust()
     providers = smoking_cessation.get_by_provider_type()
+    latest = smoking_cessation.get_bulletin_by_trust()  # 2025/26, from the bulletin
 
 .. code-block:: console
 
     $ bolster nisra smoking-cessation
     $ bolster nisra smoking-cessation --dataset trust
     $ bolster nisra smoking-cessation --dataset month
+    $ bolster nisra smoking-cessation --dataset bulletin-trust
 
 HSC Workforce
 ~~~~~~~~~~~~~

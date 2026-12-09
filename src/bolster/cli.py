@@ -6456,6 +6456,10 @@ def nisra_direct_payments_cmd(dataset, output_format, save, force_refresh):
             "weekday",
             "weekend",
             "deprivation-52w",
+            "bulletin-national",
+            "bulletin-trust",
+            "bulletin-52w-trust",
+            "bulletin-52w-deprivation",
         ],
         case_sensitive=False,
     ),
@@ -6465,7 +6469,9 @@ def nisra_direct_payments_cmd(dataset, output_format, save, force_refresh):
     "provider type. deprivation: share of adult quit dates by quintile. age-sex: latest year by sex and age band. "
     "trust-sex / trust-age: quit dates by Trust and sex / age band. month: quit dates by month. "
     "maternity-trust / maternity-deprivation: pregnant women by Trust / quintile. "
-    "weekday / weekend: outcomes by average cigarettes smoked. deprivation-52w: 4 and 52 week outcomes by quintile.",
+    "weekday / weekend: outcomes by average cigarettes smoked. deprivation-52w: 4 and 52 week outcomes by quintile. "
+    "bulletin-*: tables of the 2025/26 Excel bulletin, read separately from PxStat (national series 2011/12-2025/26; "
+    "2025/26 outcomes by Trust; 2024/25 52 week outcomes by Trust / quintile).",
 )
 @click.option(
     "--format",
@@ -6475,18 +6481,26 @@ def nisra_direct_payments_cmd(dataset, output_format, save, force_refresh):
     help="Output format (default: csv)",
 )
 @click.option("--save", help="Save data to file (specify filename)")
-def nisra_smoking_cessation_cmd(dataset, output_format, save):
+@click.option("--force-refresh", is_flag=True, help="Bypass the page and download caches (bulletin-* datasets only)")
+def nisra_smoking_cessation_cmd(dataset, output_format, save, force_refresh):
     r"""Stop smoking service statistics from NISRA PxStat.
 
     \b
     People setting a quit date with an HSC stop smoking service and the
     self-reported outcome at 4 weeks (and 52 weeks by HSC Trust). The latest
-    year is whatever PxStat holds; see the financial_year column.
+    year is whatever PxStat holds; see the financial_year column. The
+    bulletin-* datasets read the 2025/26 Excel bulletin instead, which PxStat
+    does not yet carry; they have a source column and are not merged with the
+    PxStat series.
 
     Examples:
         Northern Ireland series::
 
             bolster nisra smoking-cessation
+
+        2025/26 outcomes by HSC Trust from the bulletin::
+
+            bolster nisra smoking-cessation --dataset bulletin-trust
 
         Outcomes by HSC Trust::
 
@@ -6513,6 +6527,10 @@ def nisra_smoking_cessation_cmd(dataset, output_format, save):
         "weekday": lambda: sc.get_by_cigarettes_smoked("weekday"),
         "weekend": lambda: sc.get_by_cigarettes_smoked("weekend"),
         "deprivation-52w": sc.get_52w_by_deprivation,
+        "bulletin-national": lambda: sc.get_bulletin_national_series(force_refresh=force_refresh),
+        "bulletin-trust": lambda: sc.get_bulletin_by_trust(force_refresh=force_refresh),
+        "bulletin-52w-trust": lambda: sc.get_bulletin_52w_by_trust(force_refresh=force_refresh),
+        "bulletin-52w-deprivation": lambda: sc.get_bulletin_52w_by_deprivation(force_refresh=force_refresh),
     }
 
     try:
