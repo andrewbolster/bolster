@@ -2106,6 +2106,46 @@ Justice
 Department of Justice, its sponsored bodies, and the NI Courts and Tribunals
 Service (NICTS).
 
+Legal Aid Statistics
+~~~~~~~~~~~~~~~~~~~~
+
+Annual legal aid statistics from the Legal Services Agency NI, published by the
+Department of Justice in two bulletins (May and September) on a financial year
+basis from 2019/20: applications granted and authorised expenditure by category
+of service (criminal courts, PACE advice and assistance, civil advice and
+assistance, representation, exceptional funding), civil primary nature, Children
+Order cases and taxed expenditure, plus registered providers, solicitor firms by
+local government district, and applications granted by district and by
+deprivation quintile. Counts are applications granted, not people or cases.
+Tables are found by title, so editions from March 2023 onward read with the same
+measure names; a year that was not published raises an error rather than
+serving another edition.
+
+.. code-block:: python
+
+    from bolster.data_sources.justice import legal_aid
+
+    # Applications granted and authorised expenditure by category and case type
+    applications = legal_aid.get_applications_granted()
+    spend = legal_aid.get_authorised_expenditure()
+    legal_aid.validate_totals(applications)
+
+    # District and deprivation views (latest edition)
+    by_lgd = legal_aid.get_applications_by_lgd()
+    firms = legal_aid.get_firms_by_lgd()
+    by_mdm = legal_aid.get_applications_by_deprivation()
+
+    # Any other measure, and an earlier edition
+    civil = legal_aid.get_latest_data("civil_applications_by_nature", year=2023)
+    print(legal_aid.MEASURES)
+
+.. code-block:: console
+
+    $ bolster justice legal-aid
+    $ bolster justice legal-aid --measure authorised_expenditure
+    $ bolster justice legal-aid --measure applications_by_lgd
+    $ bolster justice legal-aid --list-tables
+
 Mortgage Possession Actions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

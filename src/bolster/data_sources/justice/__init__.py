@@ -6,6 +6,8 @@ and the Public Prosecution Service (PPS):
 
 - first_time_entrants: First time entrants to the criminal justice system,
   broken down by age band, gender, offence classification and disposal type.
+- legal_aid: Legal aid applications granted and authorised expenditure (annual statistics,
+  financial years from 2019/20), and utilisation by provider, district and deprivation quintile.
 - mortgages: Mortgage actions for possession (cases received, disposed, and
   final orders made in the Chancery Division of the NI High Court).
 - nicts_quarterly: Quarterly provisional court business figures across all ten
@@ -32,6 +34,7 @@ Most have corresponding CLI commands under ``bolster justice ...``.
 """
 
 from . import (
+    legal_aid,
     mortgages,
     nicts_quarterly,
     pbni_caseload,
@@ -42,6 +45,7 @@ from . import (
 )
 
 __all__ = [
+    "legal_aid",
     "mortgages",
     "nicts_quarterly",
     "pbni_caseload",
