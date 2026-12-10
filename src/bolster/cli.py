@@ -11554,6 +11554,14 @@ def dfc_pip_cmd(table, release, show_history, since, list_releases, output_forma
             "cap-family-type",
             "cap-supplementary-payments",
             "cap-lgd",
+            "conditionality",
+            "elements-households",
+            "elements-average-amount",
+            "housing-support",
+            "housing-payment-route",
+            "housing-social-payment-route",
+            "housing-private-payment-route",
+            "lha-brma",
         ],
         case_sensitive=False,
     ),
@@ -11563,7 +11571,10 @@ def dfc_pip_cmd(table, release, show_history, since, list_releases, output_forma
         "claimants: monthly claimants; lgd / age: claimants by district / age band; age-sex: age band by gender at "
         "the release month; households, family-types, average-payment, advances, sanctions: monthly household series; "
         "move-to-uc-notifications / move-to-uc-claims: legacy-benefit migration snapshots (from the 2024-05 release); "
-        "cap-*: benefit cap series and cap-lgd by district (from the 2025-08 release)"
+        "cap-*: benefit cap series and cap-lgd by district (from the 2025-08 release); "
+        "conditionality: claimants by conditionality regime; elements-*: households (or average amount) by "
+        "additional element; housing-*: households with housing support and who it is paid to; "
+        "lha-brma: Local Housing Allowance households by Broad Rental Market Area (from the 2025-08 release)"
     ),
 )
 @click.option("--release", help="Release as YYYY-MM (default: latest)")
@@ -11610,6 +11621,14 @@ def dfc_universal_credit_cmd(table, release, list_releases, output_format, force
 
             bolster dfc universal-credit --table cap-households
 
+        Claimants in each conditionality regime, by month::
+
+            bolster dfc universal-credit --table conditionality
+
+        Households with housing support paid to the claimant or the landlord::
+
+            bolster dfc universal-credit --table housing-payment-route
+
     Source:
         https://www.communities-ni.gov.uk/articles/universal-credit-statistics
     """
@@ -11641,6 +11660,14 @@ def dfc_universal_credit_cmd(table, release, list_releases, output_format, force
                 df = uc.get_move_to_uc_notifications(release, force_refresh=force_refresh)
             elif table == "move-to-uc-claims":
                 df = uc.get_move_to_uc_claims(release, force_refresh=force_refresh)
+            elif table == "conditionality":
+                df = uc.get_conditionality(release, force_refresh=force_refresh)
+            elif table == "lha-brma":
+                df = uc.get_lha_by_brma(release, force_refresh=force_refresh)
+            elif table.startswith("elements-"):
+                df = uc.get_additional_elements(table[9:].replace("-", "_"), release, force_refresh=force_refresh)  # type: ignore[arg-type]
+            elif table.startswith("housing-"):
+                df = uc.get_housing_support(table[8:].replace("-", "_"), release, force_refresh=force_refresh)  # type: ignore[arg-type]
             elif table == "cap-lgd":
                 df = uc.get_benefit_cap_by_lgd(release, force_refresh=force_refresh)
             elif table.startswith("cap-"):

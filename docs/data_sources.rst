@@ -2556,8 +2556,27 @@ releases with care. ``get_benefit_cap`` returns the monthly benefit cap series
 (``households``, ``average_amount``, ``amount_bands``, ``children``,
 ``family_type`` and ``supplementary_payments``) and ``get_benefit_cap_by_lgd``
 capped households by district, from the August 2025 workbook.
-``validate_move_to_uc`` checks the Move to UC frames. Constituency,
-conditionality, housing support and additional-elements tables are not yet
+``validate_move_to_uc`` checks the Move to UC frames.
+
+``get_conditionality`` returns monthly claimants in each conditionality regime
+(``no_work_requirements`` ... ``working_no_requirements``),
+``get_additional_elements`` the households in payment receiving each additional
+element (``measure="households"``) or its average monthly amount in pounds
+(``measure="average_amount"``), and ``get_housing_support`` the households
+receiving housing support (``series="support"``) and whether it is paid direct
+to the landlord or to the claimant, for all, social (``"social_payment_route"``)
+and private (``"private_payment_route"``) renters. ``get_lha_by_brma`` returns
+Local Housing Allowance households, households with a shortfall against
+contractual rent and the median monthly shortfall by Broad Rental Market Area
+(August 2025 workbook onwards; a snapshot at the release month, with the
+Northern Ireland total in ``df.attrs["published_total"]``). A Broad Rental
+Market Area is not a local government district, so that frame has no
+``lgd_code``. ``validate_breakdown`` checks these frames. The workbooks call the
+statistics experimental and subject to revision, and the latest months change
+between releases; the limited capability for work element is headed ``LCWRA``
+from May 2026 (``lcwra`` rather than ``limited_capability_for_work``) and the
+method for households with no additional elements was revised in the August
+2026 workbook. Constituency and Jobs and Benefits Office tables are not yet
 covered (see issue 2417).
 
 UC claimants include people in work on low earnings, so the caseload is not an
@@ -2589,10 +2608,16 @@ earlier window.
     pay = uc.get_series("average_payment")
     moves = uc.get_move_to_uc_notifications()
     capped = uc.get_benefit_cap("households")
+    regimes = uc.get_conditionality()
+    routes = uc.get_housing_support("private_payment_route")
+    lha = uc.get_lha_by_brma()
 
 .. code-block:: console
 
     $ bolster dfc universal-credit
+    $ bolster dfc universal-credit --table conditionality
+    $ bolster dfc universal-credit --table housing-payment-route
+    $ bolster dfc universal-credit --table lha-brma
     $ bolster dfc universal-credit --table move-to-uc-notifications
     $ bolster dfc universal-credit --table cap-households
     $ bolster dfc universal-credit --table lgd
