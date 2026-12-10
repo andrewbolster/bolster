@@ -138,6 +138,7 @@ People and society:
 [`deprivation`](https://bolster.readthedocs.io/en/latest/data_sources.html#deprivation-nimdm-2017) (incl. `summarise_by_lgd`),
 [`wellbeing`](https://bolster.readthedocs.io/en/latest/data_sources.html#wellbeing),
 [`public_confidence`](https://bolster.readthedocs.io/en/latest/data_sources.html#public-confidence-in-official-statistics),
+[`gender_based_violence`](https://bolster.readthedocs.io/en/latest/data_sources.html#gender-based-violence-statistics),
 [`racial_equality_indicators`](https://bolster.readthedocs.io/en/latest/data_sources.html#racial-equality-indicators),
 [`pxstat`](https://bolster.readthedocs.io/en/latest/data_sources.html#pxstat-matrix-discovery),
 [`respect_index`](https://bolster.readthedocs.io/en/latest/data_sources.html#respect-index),

@@ -105,6 +105,33 @@ Hate-motivated crime in general is held in the separate ``HATE*`` PxStat cubes.
     $ bolster nisra racial-equality --list
     $ bolster nisra racial-equality --indicator prejudice --year 2025
 
+Gender-Based Violence Statistics
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Fourteen NISRA PxStat cubes behind the Executive Office gender-based violence dashboard,
+grouped into five themes that each return one tidy long format: police recorded victims
+(``PRCVCTM``, ``PRCHOM``), police recorded domestic abuse (``DOMACVG``, ``DOMACVAC``,
+``DAHVAG``, ``DAHVGR``), survey experiences of gender-based violence (``EXPGBVAG``,
+``EXPVLADEQ``, ``EXPVLYTHEQ``), the 2018/19 Safe Community Survey domestic abuse module
+(``EXPDA``, ``DARPV``, ``LDARPG``) and court case processing times (``CPTALCRM``,
+``CPTDAC``). The cubes cover Northern Ireland only (no area breakdown) and use different
+time bases: financial years for recorded and court figures, calendar years for the Life
+and Times surveys, one survey year for the Safe Community Survey. Recorded counts and
+survey percentages measure different things and should not be combined into one series.
+Suppressed or unpublished cells are ``NaN``.
+
+.. code-block:: python
+
+    from bolster.data_sources.nisra import gender_based_violence as gbv
+
+    df = gbv.get_domestic_abuse_recorded("crimes_all_ages")
+    gbv.validate_data(df)
+
+.. code-block:: console
+
+    $ bolster nisra gender-based-violence --list
+    $ bolster nisra gender-based-violence --theme case_processing_times --year 2025
+
 PxStat Matrix Discovery
 ~~~~~~~~~~~~~~~~~~~~~~~
 
