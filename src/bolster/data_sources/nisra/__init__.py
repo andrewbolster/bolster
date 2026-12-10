@@ -23,6 +23,7 @@ Available modules:
     - index_of_services: Quarterly Index of Services (IOS) — canonical module
     - index_of_production: Quarterly Index of Production (IOP) — canonical module
     - labour_market: Quarterly Labour Force Survey statistics (employment, economic inactivity)
+    - life_expectancy: Period life expectancy (rolling three-year windows) by geography and sex, with a workbook-only newest window and deprivation gap
     - marriages: Monthly marriage registrations
     - material_footprint: Consumption-based material footprint (total, four material groups, per capita), annual from 2001
     - migration: Official and derived migration estimates (demographic components)
@@ -163,6 +164,7 @@ from . import (
     index_of_production,
     index_of_services,
     labour_market,
+    life_expectancy,
     marriages,
     material_footprint,
     migration,
@@ -210,6 +212,7 @@ __all__ = [
     "index_of_production",
     "index_of_services",
     "labour_market",
+    "life_expectancy",
     "marriages",
     "material_footprint",
     "migration",

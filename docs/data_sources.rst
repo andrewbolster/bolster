@@ -991,6 +991,31 @@ district ``area_code`` values (``N09...``) match the other NISRA district module
     $ bolster nisra census-health --level lgd
     $ bolster nisra census-health --level lgd --by-age-sex
 
+Life Expectancy
+~~~~~~~~~~~~~~~
+
+Period life expectancy for rolling three-year windows (for example ``2022-24``) by sex and
+geography, from the NISRA PxStat cubes ``LEAA``, ``LELGD``, ``LEHSCT``, ``LEDEA`` (at birth),
+``LE65AA``, ``LE65LGD``, ``LE65HSCT``, ``LE65DEA`` (at 65) and ``DFLEDEPQUIN`` (disability-free,
+by deprivation quintile). The cubes lag the Department of Health release workbook, which alone
+holds the newest window and the most/least deprived inequality gap. The two sources are returned
+in separate frames with a ``source`` column and are never merged; adjacent windows overlap by two
+years, so they are not independent observations. Asking for a window a cube lacks raises an error.
+No confidence intervals are published.
+
+.. code-block:: python
+
+    from bolster.data_sources.nisra import life_expectancy
+
+    history = life_expectancy.get_life_expectancy("birth", "lgd")
+    newest = life_expectancy.get_latest_workbook_by_geography("hsct")
+    gap = life_expectancy.get_latest_workbook_summary()
+
+.. code-block:: console
+
+    $ bolster nisra life-expectancy --source pxstat --level lgd
+    $ bolster nisra life-expectancy --source workbook-summary
+
 Tourism — Occupancy
 ~~~~~~~~~~~~~~~~~~~
 
