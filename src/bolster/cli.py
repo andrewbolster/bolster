@@ -68,6 +68,7 @@ from .data_sources.nisra import construction_output as nisra_construction
 from .data_sources.nisra import deaths as nisra_deaths
 from .data_sources.nisra import deprivation as nisra_deprivation
 from .data_sources.nisra import drug_related_deaths as nisra_drug_related_deaths
+from .data_sources.nisra import gender_based_violence as nisra_gbv
 from .data_sources.nisra import highest_qualification as nisra_highest_qualification
 from .data_sources.nisra import homelessness as nisra_homelessness
 from .data_sources.nisra import housing_bulletin as nisra_housing_bulletin
@@ -9156,6 +9157,104 @@ def nisra_racial_equality_cmd(indicator, list_indicators, year, output_format, f
         console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
         console.print("\n[yellow]Troubleshooting:[/yellow]")
         console.print("   - Run with --list to see valid indicator names")
+        raise click.Abort() from e
+
+
+@nisra.command(name="gender-based-violence")
+@click.option(
+    "--theme",
+    type=click.Choice(sorted(nisra_gbv.THEME_FIELDS), case_sensitive=False),
+    default=None,
+    help="Theme to retrieve. Use --list to see the series in each.",
+)
+@click.option("--series", default=None, help="Series within the theme (default: all of the theme)")
+@click.option("--list", "list_series", is_flag=True, help="List the available themes and series and exit")
+@click.option("--year", type=int, default=None, help="Only rows whose period starts in this year")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--save", help="Save data to file (specify filename)")
+def nisra_gbv_cmd(theme, series, list_series, year, output_format, save):
+    r"""Gender-based violence statistics for Northern Ireland.
+
+    \b
+    Police recorded victims and domestic abuse, survey experiences, and court
+    case processing times, from the NISRA PxStat gender-based violence cubes.
+    Recorded counts and survey percentages measure different things and use
+    different time bases (financial, calendar and survey years); see
+    ``period_basis``. Output is one tidy row per figure.
+
+    Examples:
+        List the themes and series::
+
+            bolster nisra gender-based-violence --list
+
+        Police recorded domestic abuse crimes, 2024 financial year::
+
+            bolster nisra gender-based-violence --theme domestic_abuse_recorded \
+                --series crimes_all_ages --year 2024
+
+    Source:
+        NISRA PxStat (gender-based violence subject): https://data.nisra.gov.uk/
+    """
+    from rich.console import Console
+
+    console = Console()
+
+    if list_series:
+        click.echo(nisra_gbv.list_series().to_csv(index=False), nl=False)
+        return
+    if theme is None:
+        raise click.UsageError("--theme is required (use --list to see the themes and series)")
+
+    getters = {
+        "police_recorded_victims": nisra_gbv.get_police_recorded_victims,
+        "domestic_abuse_recorded": nisra_gbv.get_domestic_abuse_recorded,
+        "survey_experience": nisra_gbv.get_survey_experience,
+        "domestic_abuse_survey": nisra_gbv.get_domestic_abuse_survey,
+        "case_processing_times": nisra_gbv.get_case_processing_times,
+    }
+
+    try:
+        with console.status("[bold green]Fetching data..."):
+            data = getters[theme](series)
+
+        if year is not None:
+            data = data[data["year"] == year]
+            if data.empty:
+                console.print(f"[yellow]No data found for year {year}[/yellow]")
+                return
+
+        console.print(f"[cyan]Rows: {len(data)} | Series: {data['series'].nunique()}[/cyan]")
+
+        if save:
+            try:
+                if output_format == "json" or save.endswith(".json"):
+                    data.to_json(save, orient="records", indent=2)
+                else:
+                    data.to_csv(save, index=False)
+                console.print(f"[green]Saved to: {save}[/green]")
+                return
+            except PermissionError:
+                console.print(f"[red]Error: Permission denied writing to {save}[/red]")
+                return
+            except Exception as e:
+                console.print(f"[red]Error saving file: {e}[/red]")
+                return
+
+        if output_format == "json":
+            click.echo(data.to_json(orient="records", indent=2))
+        else:
+            click.echo(data.to_csv(index=False), nl=False)
+
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
+        console.print("\n[yellow]Troubleshooting:[/yellow]")
+        console.print("   - Run with --list to see valid theme and series names")
         raise click.Abort() from e
 
 
