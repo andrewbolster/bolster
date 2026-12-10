@@ -153,6 +153,7 @@ Economy and labour:
 [`quarterly_employment_survey`](https://bolster.readthedocs.io/en/latest/data_sources.html#quarterly-employment-survey),
 [`public_expenditure`](https://bolster.readthedocs.io/en/latest/data_sources.html#public-expenditure),
 [`economic_trade_statistics`](https://bolster.readthedocs.io/en/latest/data_sources.html#economic-trade-statistics-niets),
+[`research_development`](https://bolster.readthedocs.io/en/latest/data_sources.html#research-and-development),
 [`material_footprint`](https://bolster.readthedocs.io/en/latest/data_sources.html#material-footprint),
 [`composite_index`](https://bolster.readthedocs.io/en/latest/data_sources.html#composite-economic-index-nicei),
 [`index_of_production`](https://bolster.readthedocs.io/en/latest/data_sources.html#index-of-production-services),

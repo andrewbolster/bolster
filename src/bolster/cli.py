@@ -2493,6 +2493,114 @@ def nisra_economic_trade_statistics_cmd(table, year, flow, destination, transact
         click.echo(data.to_json(orient="records", indent=2))
 
 
+@nisra.command(name="research-development")
+@click.option(
+    "--table",
+    type=click.Choice(["gerd", "sector", "lgd", "employment", "indicator"], case_sensitive=False),
+    default="gerd",
+    show_default=True,
+    help="Which cut to retrieve (see below).",
+)
+@click.option("--year", default="latest", show_default=True, help="A year, 'latest' (newest year), or 'all'.")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["table", "csv", "json"], case_sensitive=False),
+    default="table",
+    show_default=True,
+    help="Output format.",
+)
+@click.option("--save", help="Save data to file (specify filename)")
+def nisra_research_development_cmd(table, year, output_format, save):
+    r"""NISRA Northern Ireland Research and Development (R&D) Survey.
+
+    \b
+    Annual expenditure on R&D performed in Northern Ireland, in GBP millions at
+    current prices (not adjusted for inflation), and the staff doing business R&D.
+    Suppressed cells are empty, never imputed.
+
+    \b
+    Tables:
+        gerd        GERD split into BERD, HERD and GovERD (2011 onwards)
+        sector      BERD by manufacturing, services and other subsections (2011 onwards)
+        lgd         BERD by Local Government District (2022 onwards)
+        employment  Business R&D staff, FTE and headcount (2022 onwards)
+        indicator   Programme for Government GERD indicator (pre-revision before the latest year)
+
+    Examples:
+        Latest year of R&D spend by sector::
+
+            bolster nisra research-development
+
+        Business R&D spend by district, every year, as CSV::
+
+            bolster nisra research-development --table lgd --year all --format csv
+
+    Source:
+        https://www.nisra.gov.uk/statistics/business-statistics/research-and-development
+    """
+    from rich.table import Table
+
+    from bolster.data_sources.nisra import research_development as rd
+
+    getters = {
+        "gerd": rd.get_gerd,
+        "sector": rd.get_berd_by_sector,
+        "lgd": rd.get_berd_by_lgd,
+        "employment": rd.get_berd_employment,
+        "indicator": rd.get_gerd_indicator,
+    }
+    year_arg: int | str | None
+    if year.lower() == "latest":
+        year_arg = "latest"
+    elif year.lower() == "all":
+        year_arg = None
+    else:
+        try:
+            year_arg = int(year)
+        except ValueError as e:
+            raise click.BadParameter("must be a year, 'latest' or 'all'", param_hint="--year") from e
+
+    console = Console()
+    try:
+        with console.status(f"[bold green]Downloading NISRA R&D statistics ({table})..."):
+            data = getters[table.lower()](year=year_arg)
+    except ValueError as e:
+        raise click.UsageError(str(e)) from e
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
+        raise click.Abort() from e
+
+    console.print(f"[green]R&D statistics ({table}) retrieved successfully[/green]")
+    console.print(f"[cyan]Rows: {len(data)}[/cyan]")
+    value_column = "value" if "value" in data.columns else "value_gbp_m"
+    console.print(f"[dim]Suppressed (empty) values: {int(data[value_column].isna().sum())} of {len(data)}[/dim]")
+
+    if save:
+        if output_format == "json" or save.endswith(".json"):
+            data.to_json(save, orient="records", indent=2)
+        else:
+            data.to_csv(save, index=False)
+        console.print(f"[green]Saved to: {save}[/green]")
+        return
+
+    if output_format == "table":
+        rich_table = Table(title=f"R&D statistics - {table}", show_header=True, header_style="bold cyan")
+        for col in data.columns:
+            rich_table.add_column(str(col), justify="right" if col in ("value", "value_gbp_m") else "left")
+        for _, row in data.head(50).iterrows():
+            rich_table.add_row(
+                *["" if pd.isna(v) else (f"{v:,.1f}" if isinstance(v, float) else str(v)) for v in row.values]
+            )
+        console.print(rich_table)
+        if len(data) > 50:
+            console.print(f"\n[yellow]Showing first 50 of {len(data)} rows; use --format csv for all[/yellow]")
+    elif output_format == "csv":
+        click.echo(data.to_csv(index=False))
+    else:
+        click.echo(data.to_json(orient="records", indent=2))
+
+
 @nisra.command(name="school-leavers")
 @click.option(
     "--dimension",
