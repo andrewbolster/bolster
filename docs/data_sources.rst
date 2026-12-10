@@ -863,6 +863,31 @@ instead of serving another year. The 11 districts do not add up to the NI total.
 
     $ bolster nisra economic-trade-statistics --table lgd --flow sales --destination ALL
 
+Research and Development
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+Annual expenditure on research and development performed in Northern Ireland, in pounds
+sterling (millions) at current prices: GERD (total) split into business (BERD), higher
+education (HERD) and government (GovERD) from 2011, business R&D by industry subsection
+from 2011, by Local Government District from 2022, and the number of staff doing business
+R&D (full-time equivalents and headcount) from 2022. Six PxStat matrices are read.
+Suppressed cells are ``NaN`` and never imputed, and a year that is not published raises an
+error instead of serving another year. The Programme for Government indicator matrix
+(``INDRESDEVNI``) matches the revised GERD series only in its latest year; use
+``get_gerd`` for any longer series. Spend, FTE and headcount are different measures and
+BERD is enterprise-level, so none of them joins directly to local-unit business counts.
+
+.. code-block:: python
+
+    from bolster.data_sources.nisra import research_development as rd
+
+    gerd = rd.get_gerd()
+    by_district = rd.get_berd_by_lgd(year="latest")
+
+.. code-block:: console
+
+    $ bolster nisra research-development --table lgd --year all
+
 Material Footprint
 ~~~~~~~~~~~~~~~~~~
 

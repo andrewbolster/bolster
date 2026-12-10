@@ -33,6 +33,7 @@ Available modules:
     - population_projections: Population projections by age, sex, and geography (2022-2072)
     - public_expenditure: NI Executive spending by department, spending area and expenditure category (financial years)
     - registrar_general: Registrar General Quarterly Tables (quarterly births, deaths, marriages, LGD breakdowns)
+    - research_development: Annual R&D expenditure (GERD/BERD/HERD/GovERD), BERD by sector and LGD, R&D staff
     - school_leavers: School Leavers Survey - attainment and destinations by geography and equality group
     - teacher_vacancies_absence: Teacher vacancies, sickness absence and substitution costs (DE datavis report)
     - teacher_workforce: Teachers in grant-aided schools — headcount, FTE and pupil:teacher ratios by LGD
@@ -175,6 +176,7 @@ from . import (
     quarterly_employment_survey,
     racial_equality_indicators,
     registrar_general,
+    research_development,
     respect_index,
     school_leavers,
     stillbirths,
@@ -221,6 +223,7 @@ __all__ = [
     "quarterly_employment_survey",
     "racial_equality_indicators",
     "registrar_general",
+    "research_development",
     "respect_index",
     "school_leavers",
     "stillbirths",
