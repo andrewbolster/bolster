@@ -45,6 +45,7 @@ Available modules:
     - workless_households: Working/mixed/workless households (LFS) — NI series since 1996
     - homelessness: NI Homelessness Bulletin — biannual presentations/acceptances by LGD (DfC/NIHE)
     - housing_bulletin: NI Housing Bulletin — quarterly social housing supply, stock, waiting list, homelessness, sales (DfC)
+    - housing_statistics: NI Housing Statistics (annual) — estimated dwelling stock by tenure and district (DfC)
     - housing_stock: NI Housing Stock annual statistics by property type (DoF/LPS)
     - public_confidence: Public Awareness of and Trust in Official Statistics (PCOS)
 
@@ -160,6 +161,7 @@ from . import (
     highest_qualification,
     homelessness,
     housing_bulletin,
+    housing_statistics,
     housing_stock,
     index_of_production,
     index_of_services,
@@ -208,6 +210,7 @@ __all__ = [
     "highest_qualification",
     "homelessness",
     "housing_bulletin",
+    "housing_statistics",
     "housing_stock",
     "index_of_production",
     "index_of_services",

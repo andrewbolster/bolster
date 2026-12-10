@@ -641,6 +641,33 @@ edition.
     $ bolster nisra housing-bulletin --table sales --summary
     $ bolster nisra housing-bulletin --table presentations-reason
 
+Housing Statistics (annual)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+NI Housing Statistics (DfC), annual publication. Table 1.2a is the estimated
+stock of dwellings by tenure and Local Government District for a single
+reference year (2025 in the 2025-26 edition), with the same six value columns
+as the quarterly bulletin's former Table 1.3 plus ``reference_year``. Counts
+are dwellings rounded to the nearest hundred; the occupied stock and the tenure
+split are estimated from Census 2021, so treat them as estimates. The file URL
+changes every year, so it is discovered from the publication page and the table
+is found by title. A ``year`` that no edition published raises
+:class:`~bolster.data_sources.nisra._base.NISRADataNotFoundError`; there is no
+fallback to another year. Not in PxStat. It is a one-year snapshot, so do not
+join it to the series in :mod:`bolster.data_sources.nisra.housing_bulletin`
+as if it were a time series, and it counts dwellings, not households.
+
+.. code-block:: python
+
+    from bolster.data_sources.nisra import housing_statistics
+
+    stock = housing_statistics.get_dwelling_stock_by_tenure()          # newest edition
+    stock_2025 = housing_statistics.get_dwelling_stock_by_tenure(year=2025)
+
+.. code-block:: console
+
+    $ bolster nisra housing-statistics --year 2025
+
 Homelessness
 ~~~~~~~~~~~~
 
