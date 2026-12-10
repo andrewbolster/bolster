@@ -72,6 +72,7 @@ from .data_sources.nisra import gender_based_violence as nisra_gbv
 from .data_sources.nisra import highest_qualification as nisra_highest_qualification
 from .data_sources.nisra import homelessness as nisra_homelessness
 from .data_sources.nisra import housing_bulletin as nisra_housing_bulletin
+from .data_sources.nisra import housing_statistics as nisra_housing_statistics
 from .data_sources.nisra import housing_stock as nisra_housing_stock
 from .data_sources.nisra import index_of_production as nisra_iop
 from .data_sources.nisra import index_of_services as nisra_ios
@@ -8644,6 +8645,56 @@ def nisra_housing_bulletin_cmd(table, list_tables, output_format, force_refresh,
         console.print("   - Check your internet connection")
         console.print("   - Try again with --force-refresh to bypass cache")
         console.print("   - Use --list-tables to check the table name")
+        raise click.Abort() from e
+
+
+@nisra.command(name="housing-statistics")
+@click.option("--year", type=int, default=None, help="Reference year of the stock estimate (default: newest edition)")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
+@click.option("--save", help="Save data to file (specify filename)")
+def nisra_housing_statistics_cmd(year, output_format, force_refresh, save):
+    r"""NI Housing Statistics (DfC, annual): dwelling stock by tenure and district.
+
+    \b
+    Table 1.2a of the annual publication. Dwellings rounded to the nearest
+    hundred; occupancy and the tenure split are estimated from Census 2021.
+    A year that was not published is an error, never another year's data.
+
+    Examples:
+        Newest edition::
+
+            bolster nisra housing-statistics
+
+        A specific reference year as JSON::
+
+            bolster nisra housing-statistics --year 2025 --format json
+
+    Source:
+        https://www.communities-ni.gov.uk/articles/northern-ireland-housing-statistics
+    """
+    console = Console()
+    try:
+        with console.status("[bold green]Downloading housing statistics Table 1.2a..."):
+            data = nisra_housing_statistics.get_dwelling_stock_by_tenure(year=year, force_refresh=force_refresh)
+        if save:
+            if output_format == "json" or save.endswith(".json"):
+                data.to_json(save, orient="records", indent=2)
+            else:
+                data.to_csv(save, index=False)
+            console.print(f"[green]Saved to: {save}[/green]")
+        elif output_format == "json":
+            click.echo(data.to_json(orient="records", indent=2))
+        else:
+            click.echo(data.to_csv(index=False), nl=False)
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
         raise click.Abort() from e
 
 

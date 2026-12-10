@@ -15,7 +15,8 @@ Note: Table 1.3 (dwelling stock by tenure and district) is no longer in the
 latest bulletin; its content is in Table 1.2a of the annual Northern Ireland
 Housing Statistics
 (https://www.communities-ni.gov.uk/articles/northern-ireland-housing-statistics),
-which this module does not read. :func:`get_dwelling_stock_by_tenure` raises
+which is read by :func:`bolster.data_sources.nisra.housing_statistics.get_dwelling_stock_by_tenure`
+(same columns, one reference year). :func:`get_dwelling_stock_by_tenure` here raises
 :class:`NISRADataNotFoundError` against the latest bulletin and serves the
 pinned Jan-Mar 2026 bulletin, which still carries the table, only with
 ``allow_fallback=True``.
@@ -483,7 +484,8 @@ def get_dwelling_stock_by_tenure(force_refresh: bool = False, allow_fallback: bo
     """Estimated dwelling stock by tenure and district (table 1.3).
 
     The latest bulletin no longer carries table 1.3; its content is in Table 1.2a of the
-    annual Northern Ireland Housing Statistics, which this module does not read. Only the
+    annual Northern Ireland Housing Statistics, read by
+    :func:`bolster.data_sources.nisra.housing_statistics.get_dwelling_stock_by_tenure`. Only the
     pinned Jan-Mar 2026 bulletin, served with ``allow_fallback=True``, still has it.
 
     Args:
@@ -515,7 +517,8 @@ def get_dwelling_stock_by_tenure(force_refresh: bool = False, allow_fallback: bo
         reason = (
             f"table 1.3 ({_SHEET_STOCK}) is not in the {source.edition} bulletin ({source.url}); "
             f"the table was removed from the bulletin from the Jul-Sep 2026 edition and its content is in "
-            f"Table 1.2a of the annual Northern Ireland Housing Statistics ({_ANNUAL_STATS_URL})"
+            f"Table 1.2a of the annual Northern Ireland Housing Statistics ({_ANNUAL_STATS_URL}), read by "
+            f"bolster.data_sources.nisra.housing_statistics.get_dwelling_stock_by_tenure"
         )
         if not allow_fallback:
             raise NISRADataNotFoundError(f"{reason}; pass allow_fallback=True to use the pinned {_PINNED_EDITION}")

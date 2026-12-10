@@ -166,6 +166,7 @@ Economy and labour:
 [`planning_statistics`](https://bolster.readthedocs.io/en/latest/data_sources.html#planning-statistics),
 [`housing_stock`](https://bolster.readthedocs.io/en/latest/data_sources.html#housing-stock),
 [`housing_bulletin`](https://bolster.readthedocs.io/en/latest/data_sources.html#housing-bulletin) (quarterly supply, waiting lists, and homelessness presentations and acceptances by reason and household type),
+[`housing_statistics`](https://bolster.readthedocs.io/en/latest/data_sources.html#housing-statistics-annual) (annual dwelling stock by tenure and district, Table 1.2a),
 [`homelessness`](https://bolster.readthedocs.io/en/latest/data_sources.html#homelessness) (biannual presentations and acceptances by district: households tables from the newest release that has them, individuals tables from Apr-Sep 2026),
 [`tourism`](https://bolster.readthedocs.io/en/latest/data_sources.html#tourism-occupancy),
 [`work_quality`](https://bolster.readthedocs.io/en/latest/data_sources.html#id1),
