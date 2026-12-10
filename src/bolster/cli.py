@@ -76,6 +76,7 @@ from .data_sources.nisra import housing_stock as nisra_housing_stock
 from .data_sources.nisra import index_of_production as nisra_iop
 from .data_sources.nisra import index_of_services as nisra_ios
 from .data_sources.nisra import labour_market as nisra_labour_market
+from .data_sources.nisra import life_expectancy as nisra_life_expectancy
 from .data_sources.nisra import marriages as nisra_marriages
 from .data_sources.nisra import material_footprint as nisra_material_footprint
 from .data_sources.nisra import migration as nisra_migration
@@ -10978,6 +10979,96 @@ def nisra_census_health_cmd(level, by_age_sex, measure, output_format, save):
             data = fetch(level=level, by_age_sex=by_age_sex)
 
         console.print(f"[cyan]Measure: {measure} | Level: {level} | Rows: {len(data)}[/cyan]")
+
+        if save:
+            if output_format == "json" or save.endswith(".json"):
+                data.to_json(save, orient="records", indent=2)
+            else:
+                data.to_csv(save, index=False)
+            console.print(f"[green]Saved to: {save}[/green]")
+            return
+
+        if output_format == "json":
+            click.echo(data.to_json(orient="records", indent=2))
+        else:
+            click.echo(data.to_csv(index=False), nl=False)
+
+    except Exception as e:
+        console.print(f"[red]Error: {e}[/red]")
+        raise click.ClickException(str(e)) from e
+
+
+@nisra.command(name="life-expectancy")
+@click.option(
+    "--source",
+    type=click.Choice(["pxstat", "workbook-summary", "workbook-area"], case_sensitive=False),
+    default="pxstat",
+    show_default=True,
+    help="PxStat history, the workbook's five-window summary (incl. deprivation gap), or the workbook's newest window by area.",
+)
+@click.option(
+    "--measure",
+    type=click.Choice(["birth", "age65"], case_sensitive=False),
+    default="birth",
+    show_default=True,
+    help="PxStat only: life expectancy at birth or at age 65.",
+)
+@click.option(
+    "--level",
+    type=click.Choice(["aa", "lgd", "hsct", "dea"], case_sensitive=False),
+    default="lgd",
+    show_default=True,
+    help="Geography level (workbook-area supports hsct and lgd only).",
+)
+@click.option("--period", default=None, help="PxStat only: a window such as 2022-24 (error if the cube lacks it).")
+@click.option("--force-refresh", is_flag=True, help="Workbook sources: bypass caches.")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--save", help="Save data to file (specify filename)")
+def nisra_life_expectancy_cmd(source, measure, level, period, force_refresh, output_format, save):
+    r"""Period life expectancy (rolling three-year windows) for Northern Ireland.
+
+    \b
+    PxStat carries the history but lags the release workbook; the workbook carries
+    the newest window and the most/least deprived gap. Sources are never merged and
+    every row has a source column. Adjacent windows overlap by two years.
+
+    Examples:
+        Life expectancy at birth by district, all windows::
+
+            bolster nisra life-expectancy --level lgd
+
+        Life expectancy at 65 for one window::
+
+            bolster nisra life-expectancy --measure age65 --period 2020-22
+
+        Newest window by Trust from the workbook::
+
+            bolster nisra life-expectancy --source workbook-area --level hsct
+
+        Deprivation gap summary from the workbook::
+
+            bolster nisra life-expectancy --source workbook-summary
+
+    Source:
+        https://www.health-ni.gov.uk/articles/life-expectancy-northern-ireland
+    """
+    console = Console()
+    try:
+        with console.status("[bold green]Downloading life expectancy data..."):
+            if source == "pxstat":
+                data = nisra_life_expectancy.get_life_expectancy(measure=measure, level=level, period=period)
+            elif source == "workbook-summary":
+                data = nisra_life_expectancy.get_latest_workbook_summary(force_refresh=force_refresh)
+            else:
+                data = nisra_life_expectancy.get_latest_workbook_by_geography(level=level, force_refresh=force_refresh)
+
+        console.print(f"[cyan]Source: {source} | Rows: {len(data)}[/cyan]")
 
         if save:
             if output_format == "json" or save.endswith(".json"):
