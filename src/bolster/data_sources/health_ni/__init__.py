@@ -16,6 +16,8 @@ Modules:
     - hsc_workforce: Quarterly HSC workforce size, composition and turnover
     - direct_payments: Quarterly Direct Payment numbers and amounts paid by HSC Trust and client group
     - smoking_cessation: Stop smoking service quit dates and 4/52 week outcomes (PxStat, plus the 2025/26 Excel bulletin)
+    - ypbas_gambling / ypbas_substance_use: Young Persons' Behaviour and Attitudes Survey 2025 gambling and
+      smoking/e-cigarette/alcohol/drug tables (percent of pupils with the publisher's bases and 95% intervals)
     - ophthalmic_services: BSO/FPS General Ophthalmic Services statistics (sight tests, vouchers, practices, practitioners)
     - hospital_activity: Hospital bed activity (available/occupied beds,
       admissions), independent-sector activity and theatre usage -- distinct
@@ -38,6 +40,8 @@ from bolster.data_sources.health_ni import (
     hsc_workforce,
     ophthalmic_services,
     smoking_cessation,
+    ypbas_gambling,
+    ypbas_substance_use,
 )
 
 __all__ = [
@@ -56,4 +60,6 @@ __all__ = [
     "hsc_workforce",
     "ophthalmic_services",
     "smoking_cessation",
+    "ypbas_gambling",
+    "ypbas_substance_use",
 ]
