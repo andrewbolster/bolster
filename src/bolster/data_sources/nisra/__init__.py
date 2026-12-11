@@ -36,6 +36,7 @@ Available modules:
     - registrar_general: Registrar General Quarterly Tables (quarterly births, deaths, marriages, LGD breakdowns)
     - research_development: Annual R&D expenditure (GERD/BERD/HERD/GovERD), BERD by sector and LGD, R&D staff
     - school_leavers: School Leavers Survey - attainment and destinations by geography and equality group
+    - suicide_statistics: Suicides registered in NI (annual tables) by sex, age, marital status, district, HSC Trust, constituency, urban/rural, deprivation, method and occurrence year
     - teacher_vacancies_absence: Teacher vacancies, sickness absence and substitution costs (DE datavis report)
     - teacher_workforce: Teachers in grant-aided schools — headcount, FTE and pupil:teacher ratios by LGD
     - baby_names: Annual baby name registrations (1997–present) by sex and rank
@@ -184,6 +185,7 @@ from . import (
     respect_index,
     school_leavers,
     stillbirths,
+    suicide_statistics,
     teacher_vacancies_absence,
     teacher_workforce,
     tourism,
@@ -233,6 +235,7 @@ __all__ = [
     "respect_index",
     "school_leavers",
     "stillbirths",
+    "suicide_statistics",
     "teacher_vacancies_absence",
     "teacher_workforce",
     "tourism",

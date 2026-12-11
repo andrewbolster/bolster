@@ -9,6 +9,7 @@ from pathlib import Path
 import click
 import pandas as pd
 from rich.console import Console
+from rich.markup import escape
 from rich.panel import Panel
 from rich.text import Text
 
@@ -92,6 +93,7 @@ from .data_sources.nisra import racial_equality_indicators as nisra_racial_equal
 from .data_sources.nisra import registrar_general as nisra_registrar_general
 from .data_sources.nisra import respect_index as nisra_respect_index
 from .data_sources.nisra import school_leavers as nisra_school_leavers
+from .data_sources.nisra import suicide_statistics as nisra_suicide_statistics
 from .data_sources.nisra import teacher_workforce as nisra_teacher_workforce
 from .data_sources.nisra import wellbeing as nisra_wellbeing
 from .data_sources.nisra import work_quality as nisra_work_quality
@@ -8696,6 +8698,93 @@ def nisra_housing_statistics_cmd(year, output_format, force_refresh, save):
             click.echo(data.to_csv(index=False), nl=False)
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
+        raise click.Abort() from e
+
+
+_SUICIDE_STATISTICS_TABLES = {
+    "by-sex": "get_suicides_by_sex",
+    "by-sex-and-age": "get_suicides_by_sex_and_age",
+    "by-marital-status": "get_suicides_by_marital_status",
+    "rates": "get_suicide_rates",
+    "by-occurrence-year": "get_suicides_by_occurrence_year",
+    "median-days-to-register": "get_median_days_to_register",
+    "by-lgd": "get_suicides_by_lgd",
+    "by-hsc-trust": "get_suicides_by_hsc_trust",
+    "hsc-trust-rates": "get_hsc_trust_rates",
+    "by-constituency": "get_suicides_by_constituency",
+    "by-urban-rural": "get_suicides_by_urban_rural",
+    "by-deprivation": "get_suicides_by_deprivation",
+    "rates-by-deprivation": "get_suicide_rates_by_deprivation",
+    "by-method-and-sex": "get_suicides_by_method_and_sex",
+    "by-method-and-age": "get_suicides_by_method_and_age",
+    "by-method-and-hsc-trust": "get_suicides_by_method_and_hsc_trust",
+    "occurring": "get_suicides_by_occurrence",
+    "rates-registration-and-occurrence": "get_rates_by_registration_and_occurrence",
+    "notes": "get_publisher_notes",
+}
+
+
+@nisra.command(name="suicide-statistics")
+@click.option(
+    "--table",
+    "table",
+    type=click.Choice(list(_SUICIDE_STATISTICS_TABLES), case_sensitive=False),
+    default="by-sex",
+    show_default=True,
+    help="Which table to read; 'notes' prints the publisher's Guidance, Notes and Correction Notice sheets",
+)
+@click.option("--year", type=int, default=None, help="Publication year (default: newest release)")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
+@click.option("--save", help="Save data to file (specify filename)")
+def nisra_suicide_statistics_cmd(table, year, output_format, force_refresh, save):
+    r"""NISRA suicide statistics: suicides registered in Northern Ireland (annual).
+
+    \b
+    Every table of the annual workbook, as published: by sex, age, marital status,
+    district, HSC Trust, constituency, urban/rural class, deprivation quintile and
+    method, plus registration against occurrence year. Figures are by registration
+    year. A year that was not published is an error, never another year's data.
+
+    The publisher's guidance on reporting and use is shown on stderr with every
+    table and is available in full with --table notes.
+
+    Examples:
+        Registrations by sex with the three-year rolling average::
+
+            bolster nisra suicide-statistics
+
+        The publisher's own guidance and notes::
+
+            bolster nisra suicide-statistics --table notes
+
+    Source:
+        https://www.nisra.gov.uk/statistics/cause-death/suicide-deaths
+    """
+    console = Console()
+    Console(stderr=True).print(nisra_suicide_statistics.GUIDANCE_POINTER, markup=False, highlight=False)
+    try:
+        with console.status("[bold green]Downloading the tables workbook..."):
+            fetch = getattr(nisra_suicide_statistics, _SUICIDE_STATISTICS_TABLES[table.lower()])
+            data = fetch(year=year, force_refresh=force_refresh)
+        if save:
+            if output_format == "json" or save.endswith(".json"):
+                data.to_json(save, orient="records", indent=2)
+            else:
+                data.to_csv(save, index=False)
+            console.print(f"[green]Saved to: {save}[/green]")
+        elif output_format == "json":
+            click.echo(data.to_json(orient="records", indent=2))
+        else:
+            click.echo(data.to_csv(index=False), nl=False)
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {escape(str(e))}", style="red")
         raise click.Abort() from e
 
 
