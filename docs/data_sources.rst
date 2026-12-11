@@ -765,6 +765,33 @@ are cached indefinitely.
     $ bolster nisra armed-forces-veterans --list-tables
     $ bolster nisra armed-forces-veterans --table AFV009 --geography LGD
 
+School Enrolments
+~~~~~~~~~~~~~~~~~
+
+Annual school census statistics from the Department of Education: pupils at
+grant-aided primary, post-primary and special schools by sex, year group, free
+school meal entitlement and special educational needs, by Local Government
+District, Assembly Area, District Electoral Area or Health and Social Care
+Trust (school location, not pupil residence); a Northern Ireland equality-group
+profile (age, sex, religion, ethnic group); and the provisional headline for the
+newest school year from the bulletin. The PxStat series has no 2023/24 geography
+period and a missing year raises rather than falling back. The bulletin figures
+come back as a separate, labelled frame and are never joined onto the PxStat series.
+
+.. code-block:: python
+
+    from bolster.data_sources.nisra import school_enrolments
+
+    primary = school_enrolments.get_enrolments("primary", "lgd", academic_year="2024/25")
+    profile = school_enrolments.get_equality_profile("percent")
+    latest = school_enrolments.get_provisional_headlines()
+
+.. code-block:: console
+
+    $ bolster nisra school-enrolments --sector post_primary --geography assembly_area
+    $ bolster nisra school-enrolments --dataset equality --measure percent
+    $ bolster nisra school-enrolments --dataset provisional
+
 Teacher Workforce
 ~~~~~~~~~~~~~~~~~
 

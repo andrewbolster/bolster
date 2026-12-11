@@ -91,6 +91,7 @@ from .data_sources.nisra import pxstat as nisra_pxstat
 from .data_sources.nisra import racial_equality_indicators as nisra_racial_equality
 from .data_sources.nisra import registrar_general as nisra_registrar_general
 from .data_sources.nisra import respect_index as nisra_respect_index
+from .data_sources.nisra import school_enrolments as nisra_school_enrolments
 from .data_sources.nisra import school_leavers as nisra_school_leavers
 from .data_sources.nisra import teacher_workforce as nisra_teacher_workforce
 from .data_sources.nisra import wellbeing as nisra_wellbeing
@@ -2738,6 +2739,108 @@ def nisra_school_leavers_cmd(dimension, geography, output_format, force_refresh,
         console.print("   • Check your internet connection")
         console.print("   • Try again with --force-refresh to bypass cache")
         console.print("   • Visit NISRA website to verify data availability")
+        raise click.Abort() from e
+
+
+@nisra.command(name="school-enrolments")
+@click.option(
+    "--dataset",
+    type=click.Choice(["enrolments", "equality", "provisional"], case_sensitive=False),
+    default="enrolments",
+    show_default=True,
+    help="enrolments: pupils by sector and geography (PxStat). equality: Northern Ireland equality-group "
+    "profile (PxStat). provisional: newest-year headline from the bulletin (labelled provisional, not PxStat).",
+)
+@click.option(
+    "--sector",
+    type=click.Choice(["primary", "post_primary", "special", "all"], case_sensitive=False),
+    default="primary",
+    show_default=True,
+    help="School sector (enrolments dataset only)",
+)
+@click.option(
+    "--geography",
+    type=click.Choice(["lgd", "assembly_area", "dea", "hsct"], case_sensitive=False),
+    default="lgd",
+    show_default=True,
+    help="Geography of the school (enrolments dataset only)",
+)
+@click.option(
+    "--measure",
+    type=click.Choice(["count", "percent"], case_sensitive=False),
+    default="count",
+    show_default=True,
+    help="Pupil numbers or percentages (equality dataset only)",
+)
+@click.option("--academic-year", help="Keep one school year such as 2024/25; an unpublished year is an error")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--force-refresh", is_flag=True, help="Force re-download of the bulletin page (provisional dataset)")
+@click.option("--save", help="Save data to file (specify filename)")
+def nisra_school_enrolments_cmd(dataset, sector, geography, measure, academic_year, output_format, force_refresh, save):
+    r"""Annual enrolments at grant-aided schools (NI school census).
+
+    \b
+    Department of Education school census pupils at primary, post-primary and
+    special schools. Counts are pupil headcounts in October, by school
+    location. The provisional dataset is the newest bulletin year only and
+    is not part of the PxStat series.
+
+    Examples:
+        Primary pupils by Local Government District::
+
+            bolster nisra school-enrolments
+
+        Post-primary pupils in 2024/25 by Assembly Area::
+
+            bolster nisra school-enrolments --sector post_primary --geography assembly_area --academic-year 2024/25
+
+        Equality-group percentages::
+
+            bolster nisra school-enrolments --dataset equality --measure percent
+
+    Source:
+        https://www.education-ni.gov.uk/articles/school-enrolments
+    """
+    console = Console()
+
+    try:
+        with console.status(f"[bold green]Downloading school enrolments ({dataset})..."):
+            if dataset == "equality":
+                data = nisra_school_enrolments.get_equality_profile(measure=measure, academic_year=academic_year)
+            elif dataset == "provisional":
+                data = nisra_school_enrolments.get_provisional_headlines(force_refresh=force_refresh)
+            else:
+                data = nisra_school_enrolments.get_enrolments(
+                    sector=sector, geography=geography, academic_year=academic_year
+                )
+
+        console.print("[green]School enrolments retrieved successfully[/green]")
+        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
+
+        if save:
+            if output_format == "json" or save.endswith(".json"):
+                data.to_json(save, orient="records", indent=2)
+            else:
+                data.to_csv(save, index=False)
+            console.print(f"[green]Saved to: {save}[/green]")
+            return
+
+        if output_format == "json":
+            click.echo(data.to_json(orient="records", indent=2))
+        else:
+            click.echo(data.to_csv(index=False), nl=False)
+
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
+        console.print("\n[yellow]Troubleshooting:[/yellow]")
+        console.print("   - Check your internet connection")
+        console.print("   - A year the source does not publish is an error, not a fallback")
         raise click.Abort() from e
 
 

@@ -35,6 +35,7 @@ Available modules:
     - public_expenditure: NI Executive spending by department, spending area and expenditure category (financial years)
     - registrar_general: Registrar General Quarterly Tables (quarterly births, deaths, marriages, LGD breakdowns)
     - research_development: Annual R&D expenditure (GERD/BERD/HERD/GovERD), BERD by sector and LGD, R&D staff
+    - school_enrolments: Pupils at grant-aided primary, post-primary and special schools by LGD/Assembly Area/DEA/HSCT and equality group, plus the provisional newest-year headline
     - school_leavers: School Leavers Survey - attainment and destinations by geography and equality group
     - teacher_vacancies_absence: Teacher vacancies, sickness absence and substitution costs (DE datavis report)
     - teacher_workforce: Teachers in grant-aided schools — headcount, FTE and pupil:teacher ratios by LGD
@@ -182,6 +183,7 @@ from . import (
     registrar_general,
     research_development,
     respect_index,
+    school_enrolments,
     school_leavers,
     stillbirths,
     teacher_vacancies_absence,
@@ -231,6 +233,7 @@ __all__ = [
     "registrar_general",
     "research_development",
     "respect_index",
+    "school_enrolments",
     "school_leavers",
     "stillbirths",
     "teacher_vacancies_absence",
