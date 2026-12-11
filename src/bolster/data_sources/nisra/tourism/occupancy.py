@@ -289,6 +289,7 @@ def parse_hotel_occupancy_rates(file_path: str | Path) -> pd.DataFrame:
             header=None,
             skiprows=9,  # Skip to header row
             nrows=13,  # Read header + 12 months
+            engine="calamine",
         )
     except Exception as e:
         raise NISRAValidationError(f"Failed to read hotel occupancy file: {e}") from e
@@ -418,6 +419,7 @@ def parse_rooms_beds_sold(file_path: str | Path) -> pd.DataFrame:
             header=None,
             skiprows=10,  # Skip to header row
             nrows=13,  # Read header + 12 months
+            engine="calamine",
         )
     except Exception as e:
         raise NISRAValidationError(f"Failed to read hotel occupancy file: {e}") from e
@@ -610,7 +612,7 @@ def parse_ssa_occupancy_rates(file_path: str | Path) -> pd.DataFrame:
         # SSA files have trailing space on some sheet names
         # Try both "Table 1" and "Table 1 "
         sheet_name = None
-        with pd.ExcelFile(file_path) as xl:
+        with pd.ExcelFile(file_path, engine="calamine") as xl:
             for name in xl.sheet_names:
                 if name.strip() == "Table 1":
                     sheet_name = name
@@ -627,6 +629,7 @@ def parse_ssa_occupancy_rates(file_path: str | Path) -> pd.DataFrame:
             header=None,
             skiprows=10,  # Skip to header row
             nrows=13,  # Read header + 12 months
+            engine="calamine",
         )
     except NISRAValidationError:
         raise
@@ -754,6 +757,7 @@ def parse_ssa_rooms_beds_sold(file_path: str | Path) -> pd.DataFrame:
             header=None,
             skiprows=10,  # Skip to header row
             nrows=13,  # Read header + 12 months
+            engine="calamine",
         )
     except Exception as e:
         raise NISRAValidationError(f"Failed to read SSA occupancy file: {e}") from e

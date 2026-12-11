@@ -16,7 +16,7 @@ def _workbook(path, sheets: dict[str, pd.DataFrame]) -> pd.ExcelFile:
     """Write ``sheets`` to an xlsx file and open it as a real ``pandas.ExcelFile``.
 
     Lets the parse/coalesce branches be exercised through the same ``pandas.read_excel`` path as production
-    without needing the live .xls (xlrd can only read .xls and there is no .xls writer in the dev environment).
+    without needing the live .xls (the legacy engine only reads .xls and there is no .xls writer in the dev environment).
     The frames are written one row down so that the column names sit on the sheet's second row, as the
     published workbook's ``header=1`` expects.
     """
@@ -214,16 +214,16 @@ class TestInternals:
 
     # Regression coverage for a real 2026-09 break: the BoE switched the
     # bytes served at the stable baserate.xls URL from legacy binary to
-    # modern OOXML without changing the URL, and a hardcoded engine="xlrd"
+    # modern OOXML without changing the URL, and a hardcoded legacy-only engine
     # silently stopped being able to open the file.
     def test_sniffs_ooxml_content_as_openpyxl(self):
         assert boe_base_rate._sniff_excel_engine(b"PK\x03\x04rest-of-a-real-xlsx-zip") == "openpyxl"
 
-    def test_sniffs_legacy_binary_content_as_xlrd(self):
-        assert boe_base_rate._sniff_excel_engine(b"\xd0\xcf\x11\xe0rest-of-a-real-ole2-xls") == "xlrd"
+    def test_sniffs_legacy_binary_content_as_calamine(self):
+        assert boe_base_rate._sniff_excel_engine(b"\xd0\xcf\x11\xe0rest-of-a-real-ole2-xls") == "calamine"
 
-    def test_sniffs_unrecognised_content_as_xlrd_default(self):
-        assert boe_base_rate._sniff_excel_engine(b"not an excel file at all") == "xlrd"
+    def test_sniffs_unrecognised_content_as_calamine_default(self):
+        assert boe_base_rate._sniff_excel_engine(b"not an excel file at all") == "calamine"
 
 
 class TestValidation:

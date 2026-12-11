@@ -607,7 +607,8 @@ def parse_data(file_path: Path) -> pd.DataFrame:
         FirstTimeEntrantsError: If the workbook contains no parseable tables.
     """
     path = Path(file_path)
-    engine = "odf" if path.suffix.lower() == ".ods" else None
+    suffix = path.suffix.lower()
+    engine = "odf" if suffix == ".ods" else "calamine" if suffix == ".xls" else None
     sheets = pd.read_excel(path, sheet_name=None, engine=engine, header=None)
 
     records: list[dict] = []

@@ -104,7 +104,7 @@ def get_latest_data(force_refresh: bool = False) -> pd.DataFrame:
     path = download_file(NIMDM_SOA_URL, cache_ttl_hours=24 * 30, force_refresh=force_refresh)
 
     try:
-        df = pd.read_excel(path, sheet_name=_SHEET_NAME, engine="xlrd")
+        df = pd.read_excel(path, sheet_name=_SHEET_NAME, engine="calamine")
     except Exception as e:  # pragma: no cover - requires a corrupt upstream file to exercise
         raise NISRADataError(f"Failed to parse NIMDM SOA results: {e}") from e
 
