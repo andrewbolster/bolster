@@ -6777,6 +6777,152 @@ def nisra_smoking_cessation_cmd(dataset, output_format, save, force_refresh):
         raise click.Abort() from e
 
 
+def _emit_ypbas_frame(data, output_format, save, label, console):
+    """Print or save a YPBAS frame (shared by the two ``ypbas-*`` commands)."""
+    console.print(f"[green]{label} retrieved successfully[/green]")
+    console.print(f"[cyan]Rows: {len(data)}[/cyan]")
+    if save:
+        if output_format == "json" or save.endswith(".json"):
+            data.to_json(save, orient="records", date_format="iso", indent=2)
+        else:
+            data.to_csv(save, index=False)
+        console.print(f"[green]Saved to: {save}[/green]")
+        return
+    if output_format == "json":
+        click.echo(data.to_json(orient="records", date_format="iso", indent=2))
+    else:
+        click.echo(data.to_csv(index=False), nl=False)
+
+
+@nisra.command(name="ypbas-gambling")
+@click.option(
+    "--table",
+    "tables",
+    multiple=True,
+    help="Table id to read, repeatable (e.g. 2, 3, '1 comparison'). Default: participation tables 1-4.",
+)
+@click.option("--all-tables", is_flag=True, help="Read all 15 tables, including the 2022 vs 2025 comparison sheets.")
+@click.option("--list-tables", "list_only", is_flag=True, help="List the workbook's tables and titles and exit.")
+@click.option("--survey-year", type=int, default=None, help="Survey year; only 2025 is published (others raise).")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--save", help="Save data to file (specify filename)")
+@click.option("--force-refresh", is_flag=True, help="Bypass the page and download caches")
+def nisra_ypbas_gambling_cmd(tables, all_tables, list_only, survey_year, output_format, save, force_refresh):
+    r"""Young Persons' Behaviour and Attitudes Survey 2025: gambling module (Department of Health).
+
+    \b
+    Survey estimates (percent of pupils in school years 8-12, self-reported) with
+    the publisher's weighted base and 95% confidence interval on every row; use
+    them as published, do not rank groups beyond what the intervals support. A
+    disclosure-masked cell would be blank (never zero). The workbook and its
+    page contain no helpline or safeguarding guidance and none is added here.
+
+    Examples:
+        Participation (types, sex, school year, deprivation)::
+
+            bolster nisra ypbas-gambling
+
+        One table, 2022 vs 2025::
+
+            bolster nisra ypbas-gambling --table "1 comparison"
+
+    Source:
+        https://www.health-ni.gov.uk/publications/young-persons-behaviour-and-attitudes-survey-2025-gambling-data-tables
+    """
+    from bolster.data_sources.health_ni import ypbas_gambling as yg
+
+    console = Console()
+    try:
+        with console.status("[bold green]Fetching YPBAS gambling tables..."):
+            if list_only:
+                data = yg.list_tables(force_refresh=force_refresh)
+            elif all_tables:
+                data = yg.get_tables(None, survey_year, force_refresh)
+            elif tables:
+                data = yg.get_tables(list(tables), survey_year, force_refresh)
+            else:
+                data = yg.get_participation(survey_year, force_refresh)
+        _emit_ypbas_frame(data, output_format, save, "YPBAS gambling data", console)
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
+        console.print("\n[yellow]Troubleshooting:[/yellow]")
+        console.print("   - Check your internet connection")
+        console.print("   - Try again with --force-refresh to bypass cache")
+        raise click.Abort() from e
+
+
+@nisra.command(name="ypbas-substance-use")
+@click.option(
+    "--theme",
+    type=click.Choice(["smoking", "e-cigarettes", "alcohol", "drugs", "trends"], case_sensitive=False),
+    default="trends",
+    show_default=True,
+    help="Topic tables to read; trends = the four trend tables (percentages only, no intervals).",
+)
+@click.option("--table", "tables", multiple=True, help="Table id to read, repeatable (overrides --theme; not 29).")
+@click.option("--list-tables", "list_only", is_flag=True, help="List the workbook's tables and titles and exit.")
+@click.option("--survey-year", type=int, default=None, help="Survey year; only 2025 is published (others raise).")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--save", help="Save data to file (specify filename)")
+@click.option("--force-refresh", is_flag=True, help="Bypass the page and download caches")
+def nisra_ypbas_substance_use_cmd(theme, tables, list_only, survey_year, output_format, save, force_refresh):
+    r"""Young Persons' Behaviour and Attitudes Survey 2025: smoking, e-cigarettes, alcohol, drugs (Dept of Health).
+
+    \b
+    Survey estimates (percent of pupils in school years 8-12, self-reported) with
+    the publisher's weighted base and 95% confidence interval; low-base follow-up
+    questions carry low_base_caution, masked cells are blank (never zero) with
+    suppressed set, and very young first ages are flagged probable_respondent_error
+    as the workbook's notes say. Use as published; no causal reading. The
+    workbook and its page contain no helpline or safeguarding guidance and none
+    is added here. Table 29 is not read (unlabelled first category).
+
+    Examples:
+        Trends 2000-2025::
+
+            bolster nisra ypbas-substance-use
+
+        Alcohol tables::
+
+            bolster nisra ypbas-substance-use --theme alcohol
+
+    Source:
+        https://www.health-ni.gov.uk/publications/young-persons-behaviour-and-attitudes-survey-2025-substance-use-data-tables
+    """
+    from bolster.data_sources.health_ni import ypbas_substance_use as ys
+
+    console = Console()
+    try:
+        with console.status("[bold green]Fetching YPBAS substance use tables..."):
+            if list_only:
+                data = ys.list_tables(force_refresh=force_refresh)
+            elif tables:
+                data = ys.get_tables(list(tables), survey_year, force_refresh)
+            elif theme == "trends":
+                data = ys.get_trends(survey_year, force_refresh)
+            else:
+                data = ys.get_theme(theme, survey_year, force_refresh)
+        _emit_ypbas_frame(data, output_format, save, "YPBAS substance use data", console)
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
+        console.print("\n[yellow]Troubleshooting:[/yellow]")
+        console.print("   - Check your internet connection")
+        console.print("   - Try again with --force-refresh to bypass cache")
+        raise click.Abort() from e
+
+
 @nisra.command(name="nics-pay")
 @click.option(
     "--dataset",

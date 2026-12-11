@@ -1363,6 +1363,38 @@ Government Districts.
     $ bolster nisra smoking-cessation --dataset month
     $ bolster nisra smoking-cessation --dataset bulletin-trust
 
+Young Persons' Behaviour and Attitudes Survey 2025 (Health)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The Department of Health's 2025 YPBAS tables for pupils in school years 8-12 (aged 11-16), in two workbooks that
+share one parser: ``ypbas_gambling`` (11 tables plus four 2022 vs 2025 comparison sheets, one per sheet) and
+``ypbas_substance_use`` (smoking, e-cigarettes, alcohol and drugs, Tables 1-50 with several stacked sub-tables per
+sheet). The workbook links are scraped from the publication pages (the gov.uk survey pages link PDFs only). Every row is
+a survey estimate of the percent of pupils (self-reported) with the publisher's weighted base, unweighted base where
+published, and 95% confidence interval; the intervals are Excel formulas and their cached values are read (a formula
+without a cached value raises), never recomputed. Cells masked for disclosure control are NaN with ``suppressed`` set,
+never zero; ``low_base_caution`` repeats the publisher's low-base caution for a sheet and
+``probable_respondent_error`` flags the very young ages the notes say may be errors. Pupils answering "don't know" or
+refusing are outside the publisher's bases, as its notes say (counts in ``notes``). The four trend tables (smoking and
+e-cigarettes, alcohol, drugs) are percentages only, with no intervals or bases. Table 29 of the substance use workbook
+is not read (its first answer category has no label); a year other than 2025 raises. Neither workbook nor page carries
+helpline or safeguarding guidance, and none is added. Survey prevalence does not join to licensing, treatment or service
+data, and school-year cohorts are not calendar years.
+
+.. code-block:: python
+
+    from bolster.data_sources.health_ni import ypbas_gambling, ypbas_substance_use
+
+    by_sex = ypbas_gambling.get_table("2")
+    trends = ypbas_substance_use.get_trends()
+    alcohol = ypbas_substance_use.get_theme("alcohol")
+
+.. code-block:: console
+
+    $ bolster nisra ypbas-gambling
+    $ bolster nisra ypbas-gambling --table "1 comparison"
+    $ bolster nisra ypbas-substance-use --theme alcohol
+
 HSC Workforce
 ~~~~~~~~~~~~~
 
