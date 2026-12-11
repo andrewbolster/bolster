@@ -131,6 +131,7 @@ People and society:
 [`deaths`](https://bolster.readthedocs.io/en/latest/data_sources.html#deaths),
 [`marriages`](https://bolster.readthedocs.io/en/latest/data_sources.html#marriages),
 [`stillbirths`](https://bolster.readthedocs.io/en/latest/data_sources.html#stillbirths),
+[`suicide_statistics`](https://bolster.readthedocs.io/en/latest/data_sources.html#suicide-statistics) (annual suicides registered by sex, age, marital status, district, HSC Trust, constituency, urban/rural, deprivation quintile, method and year of occurrence; publisher's guidance in the module docstring),
 [`migration`](https://bolster.readthedocs.io/en/latest/data_sources.html#migration),
 [`population_projections`](https://bolster.readthedocs.io/en/latest/data_sources.html#population-projections),
 [`baby_names`](https://bolster.readthedocs.io/en/latest/data_sources.html#baby-names),

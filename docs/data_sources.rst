@@ -965,6 +965,38 @@ is raised and an older edition is not substituted. Each edition re-estimates ear
 
     $ bolster nisra material-footprint --measure per-capita --year 2023
 
+Suicide Statistics
+~~~~~~~~~~~~~~~~~~
+
+Suicides registered in Northern Ireland (NISRA Vital Statistics Unit, Accredited Official Statistics), read from
+every table of the annual tables workbook as published: by sex, age band, marital status, Local Government
+District, Health and Social Care Trust, parliamentary constituency, urban/rural class, deprivation quintile and
+method, with the publisher's crude rates, age-standardised mortality rates and three-year rolling averages, and
+the year-of-registration by year-of-occurrence matrix. Not in PxStat. The workbook link is scraped from the
+publication page (file names carry a varying suffix), tables are found by title, and a year that was not
+published, or a table that is missing or laid out differently, raises an error rather than returning another
+year. Withheld or unavailable cells are ``NaN``, never zero.
+
+Figures are by registration year, and the publisher cautions against drawing inferences from one-year changes. The
+module docstring reproduces the publisher's guidance on reporting and use (Samaritans media guidelines, WHO/IASP
+safe-reporting guidance, support services), its definitions and its notes, including the note on the break in the
+series between 2014 and 2015; :func:`~bolster.data_sources.nisra.suicide_statistics.get_publisher_notes` returns
+the workbook's own Guidance, Notes and Correction Notice sheets. The CLI prints a pointer to that guidance with
+every table.
+
+.. code-block:: python
+
+    from bolster.data_sources.nisra import suicide_statistics
+
+    by_sex = suicide_statistics.get_suicides_by_sex()                  # newest release
+    by_lgd = suicide_statistics.get_suicides_by_lgd(year=2024)         # a specific release
+    notes = suicide_statistics.get_publisher_notes()                   # the publisher's guidance and notes
+
+.. code-block:: console
+
+    $ bolster nisra suicide-statistics --table by-lgd
+    $ bolster nisra suicide-statistics --table notes
+
 Registrar General Quarterly Tables
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
