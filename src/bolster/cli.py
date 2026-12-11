@@ -41,6 +41,7 @@ from .data_sources.health_ni import hsc_recruitment as nisra_hsc_recruitment
 from .data_sources.health_ni import hsc_workforce as nisra_hsc_workforce
 from .data_sources.health_ni import ophthalmic_services as nisra_ophthalmic
 from .data_sources.justice import first_time_entrants as justice_first_time_entrants
+from .data_sources.justice import legal_aid as justice_legal_aid
 from .data_sources.justice import mortgages as justice_mortgages
 from .data_sources.justice import nicts_quarterly as justice_nicts_quarterly
 from .data_sources.justice import pbni_caseload as justice_pbni
@@ -13468,6 +13469,98 @@ def justice_first_time_entrants_cmd(
         console.print("\n[yellow]Troubleshooting:[/yellow]")
         console.print("   - Check your internet connection")
         console.print("   - Try again with --force-refresh to bypass cache")
+        raise click.Abort() from e
+
+
+@justice.command(name="legal-aid")
+@click.option(
+    "--measure",
+    type=click.Choice(list(justice_legal_aid.MEASURES), case_sensitive=False),
+    default="applications_granted",
+    help="Which table to extract (default: applications_granted).",
+)
+@click.option(
+    "--year",
+    type=int,
+    help="Start of the financial year the edition closes, e.g. 2025 for March 2026 (default: latest)",
+)
+@click.option("--list-tables", is_flag=True, help="List the table titles in the bulletin workbooks and exit")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
+@click.option("--save", help="Save data to file (specify filename)")
+def justice_legal_aid_cmd(measure, year, list_tables, output_format, force_refresh, save):
+    r"""Legal aid statistics for Northern Ireland (applications granted and expenditure).
+
+    \b
+    Annual Department of Justice figures from the Legal Services Agency NI:
+    applications granted and authorised expenditure by category of service
+    (criminal courts, PACE, civil advice and assistance, representation,
+    exceptional funding) on a financial year basis from 2019/20, plus
+    registered providers, solicitor firms and applications granted by local
+    government district and deprivation quintile.
+
+    Examples:
+        Applications granted by category of service and case type::
+
+            bolster justice legal-aid
+
+        Authorised expenditure in pounds::
+
+            bolster justice legal-aid --measure authorised_expenditure
+
+        Applications granted by local government district (2025/26)::
+
+            bolster justice legal-aid --measure applications_by_lgd
+
+        An earlier edition, as JSON::
+
+            bolster justice legal-aid --year 2023 --format json
+
+    Source:
+        https://www.justice-ni.gov.uk/topics/legal-aid-statistics
+    """
+    from rich.console import Console
+
+    console = Console()
+
+    try:
+        if list_tables:
+            for bulletin in ("annual", "utilisation"):
+                console.print(f"[bold]{bulletin}[/bold]")
+                for title in justice_legal_aid.list_tables(bulletin, year=year, force_refresh=force_refresh):
+                    console.print(f"   {title}")
+            return
+
+        with console.status("[bold green]Downloading legal aid statistics..."):
+            data = justice_legal_aid.get_latest_data(measure, year=year, force_refresh=force_refresh)
+
+        if data.empty:
+            console.print("[yellow]No data returned[/yellow]")
+            return
+
+        console.print(f"[cyan]Measure: {measure} | Rows: {len(data)} | Source: {data.attrs['publication_url']}[/cyan]")
+
+        if save:
+            if output_format == "json" or save.endswith(".json"):
+                data.astype(str).to_json(save, orient="records", indent=2)
+            else:
+                data.to_csv(save, index=False)
+            console.print(f"[green]Saved to: {save}[/green]")
+            return
+
+        if output_format == "json":
+            click.echo(data.astype(str).to_json(orient="records", indent=2))
+        else:
+            click.echo(data.to_csv(index=False), nl=False)
+
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
         raise click.Abort() from e
 
 

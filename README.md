@@ -214,6 +214,7 @@ Education:
 [`prosecutions_convictions`](https://bolster.readthedocs.io/en/latest/data_sources.html#prosecutions-convictions-and-out-of-court-disposals),
 [`first_time_entrants`](https://bolster.readthedocs.io/en/latest/data_sources.html#first-time-entrants),
 [`nicts_quarterly`](https://bolster.readthedocs.io/en/latest/data_sources.html#quarterly-court-business-figures),
+[`legal_aid`](https://bolster.readthedocs.io/en/latest/data_sources.html#legal-aid-statistics) (legal aid applications granted and authorised expenditure by category of service, solicitor firms and applications by LGD and deprivation quintile, 2019/20-present),
 [`mortgages`](https://bolster.readthedocs.io/en/latest/data_sources.html#mortgage-possession-actions),
 [`pbni_caseload`](https://bolster.readthedocs.io/en/latest/data_sources.html#pbni-caseload),
 [`pps_statistical_bulletin`](https://bolster.readthedocs.io/en/latest/data_sources.html#justice-pps-statistical-bulletin),
