@@ -26,6 +26,7 @@ from .data_sources.dfc import child_maintenance as dfc_child_maintenance
 from .data_sources.dfe import higher_education_enrolments as dfe_higher_education_enrolments
 from .data_sources.dfe import higher_education_qualifications as dfe_higher_education_qualifications
 from .data_sources.dfe import higher_level_apprenticeships as dfe_higher_level_apprenticeships
+from .data_sources.dfi import ev_attitudes as dfi_ev_attitudes
 from .data_sources.dfi import mais3_road_casualties as dfi_mais3
 from .data_sources.dfi import school_travel as dfi_school_travel
 from .data_sources.ecb_interest_rates import get_latest_data as get_ecb_interest_rates
@@ -13669,6 +13670,100 @@ def dfi_school_travel_cmd(table, breakdown, question, list_questions, output_for
 
         if output_format == "json":
             click.echo(data.astype(str).to_json(orient="records", indent=2))
+        else:
+            click.echo(data.to_csv(index=False), nl=False)
+
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
+        console.print("\n[yellow]Troubleshooting:[/yellow]")
+        console.print("   - Check your internet connection")
+        console.print("   - Try again with --force-refresh to bypass cache")
+        raise click.Abort() from e
+
+
+@dfi.command(name="ev-attitudes")
+@click.option(
+    "--dataset",
+    type=click.Choice(
+        [
+            "car-access",
+            "ev-ownership",
+            "purchase-likelihood",
+            "purchase-timing",
+            "encouragers",
+            "discouragers",
+            "charge-point-distance",
+        ],
+        case_sensitive=False,
+    ),
+    default="purchase-likelihood",
+    show_default=True,
+    help="car-access: own or have access to a car/van. ev-ownership: owned an electric vehicle. "
+    "purchase-likelihood: likelihood of buying one next. purchase-timing: when a purchase is likely. "
+    "encouragers / discouragers: options that would encourage / discourage a purchase. "
+    "charge-point-distance: furthest respondents would travel to a public charge point.",
+)
+@click.option("--survey-year", help="Keep one survey year, e.g. 2025/26 (error if not published)")
+@click.option("--breakdown", help="Keep one breakdown: all, age, sex, settlement, lgd, deprivation, disability, year")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--force-refresh", is_flag=True, help="Bypass cached pages and downloads")
+@click.option("--save", help="Save data to file (specify filename)")
+def dfi_ev_attitudes_cmd(dataset, survey_year, breakdown, output_format, force_refresh, save):
+    r"""Attitudes towards electric vehicles (Continuous Household Survey).
+
+    \b
+    Percentage of respondents giving each answer, with the unweighted base,
+    by age, sex, rural/urban, district, deprivation quintile and disability.
+    The workbook publishes no confidence intervals; cells suppressed for
+    disclosure are blank, never zero.
+
+    Examples:
+        Likelihood of buying an electric vehicle next::
+
+            bolster dfi ev-attitudes
+
+        Distance to a public charge point by district::
+
+            bolster dfi ev-attitudes --dataset charge-point-distance --breakdown lgd
+
+    Source:
+        https://www.infrastructure-ni.gov.uk/publications/attitudes-towards-electric-vehicles-northern-ireland-202526
+    """
+    from rich.console import Console
+
+    console = Console()
+    getters = {
+        "car-access": dfi_ev_attitudes.get_car_access,
+        "ev-ownership": dfi_ev_attitudes.get_ev_ownership,
+        "purchase-likelihood": dfi_ev_attitudes.get_purchase_likelihood,
+        "purchase-timing": dfi_ev_attitudes.get_purchase_timing,
+        "encouragers": dfi_ev_attitudes.get_encouragers,
+        "discouragers": dfi_ev_attitudes.get_discouragers,
+        "charge-point-distance": dfi_ev_attitudes.get_charge_point_distance,
+    }
+
+    try:
+        with console.status(f"[bold green]Fetching EV attitudes data ({dataset})..."):
+            data = getters[dataset.lower()](survey_year=survey_year, force_refresh=force_refresh)
+        if breakdown:
+            data = data[data["breakdown"] == breakdown.lower()]
+
+        if save:
+            if output_format == "json" or save.endswith(".json"):
+                data.astype(str).to_json(save, orient="records", indent=2)
+            else:
+                data.to_csv(save, index=False)
+            console.print(f"[green]Saved to: {save}[/green]")
+            return
+
+        if output_format == "json":
+            click.echo(data.to_json(orient="records", indent=2))
         else:
             click.echo(data.to_csv(index=False), nl=False)
 
