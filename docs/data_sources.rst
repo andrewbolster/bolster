@@ -2179,6 +2179,31 @@ intervals and break down by sex and school year group; the trend tables cover
     $ bolster dfi school-travel --breakdown year_group --summary
     $ bolster dfi school-travel --list-questions
 
+Attitudes towards Electric Vehicles
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Continuous Household Survey results on electric vehicles: car access, EV ownership, likelihood and timing of
+buying one, what would encourage or discourage a purchase, and the furthest respondents would travel to a public
+charge point. Sub-tables stacked on each worksheet are found by title and returned in one long format (percent of
+respondents with the unweighted base, by age, sex, settlement, district, deprivation quintile, disability and, for
+two worksheets, year). The workbook publishes no confidence intervals; suppressed cells are NaN, never zero.
+
+.. code-block:: python
+
+    from bolster.data_sources.dfi import ev_attitudes
+
+    likelihood = ev_attitudes.get_purchase_likelihood()
+    by_district = ev_attitudes.get_charge_point_distance()
+    by_district = by_district[by_district["breakdown"] == "lgd"]  # has lgd_code
+
+    # Raises EVAttitudesNotFoundError if the year is not in the workbook
+    ev_attitudes.get_ev_ownership(survey_year="2024/25")
+
+.. code-block:: console
+
+    $ bolster dfi ev-attitudes
+    $ bolster dfi ev-attitudes --dataset charge-point-distance --breakdown lgd
+
 Clinically Seriously Injured (MAIS 3+) Road Casualties
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

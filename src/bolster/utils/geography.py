@@ -76,6 +76,7 @@ _ALIASES = {
     "Belfast City": "N09000003",
     "Lisburn and Castlereagh City": "N09000007",
     "Derry City and Strabane District": "N09000005",
+    "North Down and Ards": "N09000011",
 }
 
 

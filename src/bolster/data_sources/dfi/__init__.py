@@ -9,6 +9,9 @@ Modules wrapping statistical publications from the Department for Infrastructure
 - mais3_road_casualties: clinically seriously injured (MAIS 3+) road casualties, from hospital
   admissions scored on the Abbreviated Injury Scale, beside PSNI-reported serious injuries, with
   breakdowns by sex, age and road user type.
+- ev_attitudes: Continuous Household Survey attitudes towards electric vehicles (car access,
+  ownership, purchase likelihood and timing, encouragers, discouragers, charge point distance), by
+  age, sex, settlement, district, deprivation and disability, with unweighted bases.
 
 Most have corresponding CLI commands under ``bolster dfi ...``.
 """
