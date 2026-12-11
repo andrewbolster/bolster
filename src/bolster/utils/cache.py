@@ -26,6 +26,8 @@ from typing import Literal
 
 import pandas as pd
 
+from bolster.utils.excel import ExcelFile
+
 from .web import session as web_session
 
 logger = logging.getLogger(__name__)
@@ -268,7 +270,7 @@ def load_workbook(url: str, download_file: Callable[..., Path], **kwargs) -> pd.
         >>> load_workbook("https://example.com/x.xlsx", lambda url, **kw: Path(url))  # doctest: +SKIP
     """
     path = download_file(url, **kwargs)
-    return pd.ExcelFile(path)
+    return ExcelFile(path)
 
 
 def stitch_publications(

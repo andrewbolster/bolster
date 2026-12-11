@@ -61,7 +61,7 @@ from typing import Any
 import pandas as pd
 
 from bolster.utils.cache import CachedDownloader
-from bolster.utils.excel import parse_sheet
+from bolster.utils.excel import ExcelFile, parse_sheet
 from bolster.utils.web import session
 
 logger = logging.getLogger(__name__)
@@ -183,7 +183,7 @@ def _read_table(chapter: str, sheet: str, force_refresh: bool = False) -> pd.Dat
         raise FRSDataNotFoundError(f"Chapter {chapter!r} is not published in the current edition")
 
     path = _downloader.download(urls[chapter], cache_ttl_hours=24 * 7, force_refresh=force_refresh)
-    workbook = pd.ExcelFile(io.BytesIO(path.read_bytes()))
+    workbook = ExcelFile(io.BytesIO(path.read_bytes()))
     if sheet not in workbook.sheet_names:
         raise FRSDataNotFoundError(f"Sheet {sheet!r} not found in chapter {chapter!r}: {workbook.sheet_names}")
     return parse_sheet(workbook, sheet, header=None)

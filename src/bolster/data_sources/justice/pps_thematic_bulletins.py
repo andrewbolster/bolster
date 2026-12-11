@@ -80,6 +80,7 @@ import pandas as pd
 from bs4 import Tag  # noqa: TC002 (used inside `cast(...)`, evaluated at runtime)
 
 from bolster.utils.cache import CachedDownloader, bind_download_file, stitch_publications
+from bolster.utils.excel import read_excel
 from bolster.utils.web import fetch_soup, scrape_file_links
 
 from .pps_statistical_bulletin import (
@@ -790,7 +791,7 @@ def _sheet_frame(series: str, table: str, sheet_name: str, rows: list[list[str]]
 def _read_workbook(file_path: Path) -> dict[str, list[list[str]]]:
     """Read every sheet of a workbook as rows of stripped strings."""
     try:
-        book = pd.read_excel(Path(file_path), sheet_name=None, header=None)
+        book = read_excel(Path(file_path), sheet_name=None, header=None)
     except (OSError, ValueError) as e:
         raise PPSDataNotFoundError(f"Failed to read workbook {file_path}: {e}") from e
     return {str(name): _sheet_rows(frame) for name, frame in book.items()}

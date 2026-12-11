@@ -15,6 +15,7 @@ from click.testing import CliRunner
 from bolster.cli import cli
 from bolster.data_sources.health_ni import _ypbas, ypbas_gambling, ypbas_substance_use
 from bolster.data_sources.health_ni._base import NISRADataNotFoundError, NISRAValidationError
+from bolster.utils.excel import ExcelFile, read_excel
 
 _COUNT_HEAD = [None, "Weighted count", "Unweighted  count", "Percentage", "Lower 95% C.I.", "Upper 95% C.I."]
 _BASE_HEAD = [
@@ -41,7 +42,7 @@ def _workbook(tmp_path, sheets, year=2025):
             sheet.append(row)
     path = tmp_path / "ypbas.xlsx"
     book.save(path)
-    return pd.ExcelFile(path)
+    return ExcelFile(path)
 
 
 def _raw(rows):
@@ -290,7 +291,7 @@ class TestParser:
             "Table 2": [COUNTS[0], [], _COUNT_HEAD, ["Yes", 40.0, 41, 0.25, "=1+1", "=2+2"], ["Total", 40.0, 41, 1]]
         }
         book = _workbook(tmp_path, sheets)
-        sheet = pd.read_excel(book, sheet_name="Table 2", header=None)
+        sheet = read_excel(book, sheet_name="Table 2", header=None)
         with pytest.raises(NISRAValidationError, match="no cached confidence limit"):
             _ypbas.parse_table_sheet(sheet, "Table 2", 2025)
 
@@ -345,7 +346,7 @@ class TestWorkbook:
         wb.active.title = "Other"
         wb.save(bare)
         with pytest.raises(NISRAValidationError, match="Contents"):
-            _ypbas.workbook_survey_year(pd.ExcelFile(bare))
+            _ypbas.workbook_survey_year(ExcelFile(bare))
 
     def test_read_table_checks_title_and_presence(self, book):
         assert len(_ypbas.read_table(book, "2", "smoked tobacco", 2025)) == 2

@@ -44,6 +44,7 @@ from typing import Literal, cast
 import pandas as pd
 
 from bolster.data_sources.nisra._base import NISRADataNotFoundError, NISRAValidationError, download_file
+from bolster.utils.excel import ExcelFile, read_excel
 from bolster.utils.web import session
 
 logger = logging.getLogger(__name__)
@@ -283,7 +284,7 @@ def parse_hotel_occupancy_rates(file_path: str | Path) -> pd.DataFrame:
         # Row 8: "<< link back to contents >>"
         # Row 9: Headers (Month, YYYY Room occupancy, YYYY Bed occupancy, ...)
         # Row 10+: Data (January, February, ...)
-        df_raw = pd.read_excel(
+        df_raw = read_excel(
             file_path,
             sheet_name="Table 1",
             header=None,
@@ -413,7 +414,7 @@ def parse_rooms_beds_sold(file_path: str | Path) -> pd.DataFrame:
         # Row 9: "<< link back to contents >>"
         # Row 10: Headers (Month, YYYY Rooms sold, YYYY Beds sold, ...)
         # Row 11+: Data (January, February, ...)
-        df_raw = pd.read_excel(
+        df_raw = read_excel(
             file_path,
             sheet_name="Table 3",
             header=None,
@@ -612,7 +613,7 @@ def parse_ssa_occupancy_rates(file_path: str | Path) -> pd.DataFrame:
         # SSA files have trailing space on some sheet names
         # Try both "Table 1" and "Table 1 "
         sheet_name = None
-        with pd.ExcelFile(file_path, engine="calamine") as xl:
+        with ExcelFile(file_path, engine="calamine") as xl:
             for name in xl.sheet_names:
                 if name.strip() == "Table 1":
                     sheet_name = name
@@ -623,7 +624,7 @@ def parse_ssa_occupancy_rates(file_path: str | Path) -> pd.DataFrame:
 
         # Read Table 1 - Monthly occupancy rates
         # Structure is same as hotel: rows 0-9 metadata, row 10 headers, rows 11+ data
-        df_raw = pd.read_excel(
+        df_raw = read_excel(
             file_path,
             sheet_name=sheet_name,
             header=None,
@@ -751,7 +752,7 @@ def parse_ssa_rooms_beds_sold(file_path: str | Path) -> pd.DataFrame:
 
     try:
         # Read Table 2 - Rooms and beds sold
-        df_raw = pd.read_excel(
+        df_raw = read_excel(
             file_path,
             sheet_name="Table 2",
             header=None,

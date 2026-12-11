@@ -10,6 +10,7 @@ import pandas as pd
 import pytest
 
 from bolster.data_sources.dfc import employment_vacancies as ev
+from bolster.utils.excel import ExcelFile
 from tests.frames import ragged_frame
 
 _QUARTER_STARTS = {1: 4, 2: 7, 3: 10, 4: 1}
@@ -293,7 +294,7 @@ def synthetic_factsheet(tmp_path, monkeypatch):
         path = tmp_path / "factsheet.ods"
         _write_ods(path, sheets)
         monkeypatch.setattr(
-            ev, "_open_factsheet", lambda release, force_refresh: (pd.ExcelFile(path, engine="odf"), "2026-11")
+            ev, "_open_factsheet", lambda release, force_refresh: (ExcelFile(path, engine="odf"), "2026-11")
         )
 
     return install

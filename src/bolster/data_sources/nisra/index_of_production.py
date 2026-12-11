@@ -33,6 +33,7 @@ from typing import cast
 import pandas as pd
 from bs4 import BeautifulSoup, Tag
 
+from bolster.utils.excel import read_excel
 from bolster.utils.web import session
 
 from ._base import NISRADataNotFoundError, NISRAValidationError, download_file
@@ -121,7 +122,7 @@ def parse_iop_file(file_path: str | Path) -> pd.DataFrame:
     file_path = Path(file_path)
 
     try:
-        df = pd.read_excel(file_path, sheet_name="Table_1", skiprows=2, header=0)
+        df = read_excel(file_path, sheet_name="Table_1", skiprows=2, header=0)
     except Exception as e:
         raise NISRAValidationError(f"Failed to read IOP file: {e}") from e
 

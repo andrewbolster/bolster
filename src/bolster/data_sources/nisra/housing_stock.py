@@ -42,7 +42,7 @@ from typing import TYPE_CHECKING, cast
 import pandas as pd
 from bs4 import Tag  # noqa: TC002 (used inside `cast(...)`, evaluated at runtime)
 
-from bolster.utils.excel import parse_sheet
+from bolster.utils.excel import ExcelFile, parse_sheet
 from bolster.utils.fallback import PinnedRelease, ResolvedUrl, mark_fallback, resolve_url
 from bolster.utils.web import fetch_soup, make_absolute_url, scrape_file_links
 
@@ -315,7 +315,7 @@ def parse_lgd_file(file_path: str | object) -> pd.DataFrame:
         >>> 'total' in df.columns
         True
     """
-    xl = pd.ExcelFile(file_path, engine="openpyxl")
+    xl = ExcelFile(file_path, engine="openpyxl")
     all_frames: list[pd.DataFrame] = []
 
     for sheet_name in xl.sheet_names:
@@ -440,7 +440,7 @@ def get_latest_housing_stock(
 
 def _first_table_sheet(file_path: str | Path) -> pd.DataFrame:
     """Raw contents of the first ``Table*`` sheet, or an empty frame if there is none."""
-    xl = pd.ExcelFile(file_path, engine="openpyxl")
+    xl = ExcelFile(file_path, engine="openpyxl")
     for sheet_name in xl.sheet_names:
         if sheet_name in _SKIP_SHEETS or not sheet_name.startswith("Table"):
             continue

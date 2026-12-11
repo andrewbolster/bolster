@@ -11,6 +11,7 @@ import pytest
 
 from bolster.data_sources.health_ni import gms
 from bolster.data_sources.health_ni._base import NISRADataNotFoundError, NISRAValidationError
+from bolster.utils.excel import ExcelFile
 
 
 class TestDiscovery:
@@ -186,7 +187,7 @@ class TestPracticeLevel:
         path = tmp_path / "no_header.xlsx"
         pd.DataFrame([["not the header we expect"]]).to_excel(path, sheet_name="7.1", header=False, index=False)
 
-        with pd.ExcelFile(path) as workbook, pytest.raises(NISRADataNotFoundError, match="header row"):
+        with ExcelFile(path) as workbook, pytest.raises(NISRADataNotFoundError, match="header row"):
             gms.parse_quarterly_patients_by_practice(workbook)
 
     def test_missing_sheet_71_raises(self) -> None:

@@ -47,7 +47,7 @@ from typing import TYPE_CHECKING, Any, cast
 import pandas as pd
 from bs4 import Tag  # noqa: TC002 (used inside `cast(...)`, evaluated at runtime)
 
-from bolster.utils.excel import parse_sheet
+from bolster.utils.excel import ExcelFile, parse_sheet, read_excel
 from bolster.utils.fallback import FallbackWarning, PinnedRelease, ResolvedUrl, mark_fallback, resolve_url
 from bolster.utils.geography import UnknownLGDError, lgd_code
 from bolster.utils.web import fetch_soup, make_absolute_url, scrape_file_links
@@ -436,7 +436,7 @@ def _read_sheet(file_path: str | Path, sheet: str) -> pd.DataFrame:
     Raises:
         NISRAValidationError: If the workbook has no sheet called ``sheet``.
     """
-    xl = pd.ExcelFile(file_path, engine="openpyxl")
+    xl = ExcelFile(file_path, engine="openpyxl")
     if sheet not in xl.sheet_names:
         raise NISRAValidationError(f"Workbook has no sheet {sheet!r}; found {xl.sheet_names}")
     return parse_sheet(xl, sheet, header=None)
@@ -919,10 +919,10 @@ def parse_individuals_table(file_path: str | Path, table: str) -> pd.DataFrame:
     if table not in _INDIVIDUALS_TABLES:
         raise ValueError(f"table must be one of {list_individuals_tables()!r}, got {table!r}")
     spec = _INDIVIDUALS_TABLES[table]
-    xl = pd.ExcelFile(file_path, engine="openpyxl")
+    xl = ExcelFile(file_path, engine="openpyxl")
     sheets = []
     for name in xl.sheet_names:
-        head = pd.read_excel(xl, sheet_name=name, header=None, nrows=1)
+        head = read_excel(xl, sheet_name=name, header=None, nrows=1)
         if not head.empty and spec.title.match(_normalise_title(head.iat[0, 0])):
             sheets.append(name)
     if len(sheets) != 1:
@@ -930,7 +930,7 @@ def parse_individuals_table(file_path: str | Path, table: str) -> pd.DataFrame:
             f"Expected exactly one sheet titled like {spec.title.pattern!r} for {table!r}, found {sheets}"
             f" among {xl.sheet_names}"
         )
-    return spec.parse(pd.read_excel(xl, sheet_name=sheets[0], header=None), f"{table} (sheet {sheets[0]})")
+    return spec.parse(read_excel(xl, sheet_name=sheets[0], header=None), f"{table} (sheet {sheets[0]})")
 
 
 def get_individuals_table(table: str, force_refresh: bool = False, allow_fallback: bool = False) -> pd.DataFrame:

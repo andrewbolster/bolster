@@ -41,6 +41,7 @@ import bs4
 import pandas as pd
 
 from bolster.utils.cache import hash_url
+from bolster.utils.excel import read_excel
 from bolster.utils.web import session
 
 logger = logging.getLogger(__name__)
@@ -214,7 +215,7 @@ def parse_suspensions_file(file_path: str | Path) -> pd.DataFrame:
         EducationSuspensionsParseError: If the file cannot be parsed.
     """
     try:
-        wb_dict = pd.read_excel(file_path, sheet_name=None, header=None)
+        wb_dict = read_excel(file_path, sheet_name=None, header=None)
     except Exception as exc:
         raise EducationSuspensionsParseError(f"Failed to read Excel file {file_path}: {exc}") from exc
 
@@ -272,7 +273,7 @@ def parse_all_tables(file_path: str | Path) -> dict[str, pd.DataFrame]:
         EducationSuspensionsParseError: If the file cannot be read.
     """
     try:
-        wb_dict = pd.read_excel(file_path, sheet_name=None, header=None)
+        wb_dict = read_excel(file_path, sheet_name=None, header=None)
     except Exception as exc:
         raise EducationSuspensionsParseError(f"Failed to read Excel file {file_path}: {exc}") from exc
 

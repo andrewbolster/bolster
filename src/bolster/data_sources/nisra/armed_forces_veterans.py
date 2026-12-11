@@ -52,7 +52,7 @@ import re
 
 import pandas as pd
 
-from bolster.utils.excel import find_marker_row
+from bolster.utils.excel import ExcelFile, find_marker_row, read_excel
 from bolster.utils.web import scrape_file_links
 
 from ._base import NISRADataNotFoundError, NISRAValidationError, download_file
@@ -105,7 +105,7 @@ def list_tables(force_refresh: bool = False) -> pd.DataFrame:
     """
     url = _find_listing_url()
     path = download_file(url, cache_ttl_hours=_CACHE_TTL_HOURS, force_refresh=force_refresh)
-    df = pd.read_excel(path, sheet_name="Table listing")
+    df = read_excel(path, sheet_name="Table listing")
     df.columns = [str(c).strip().lower().replace(" ", "_") for c in df.columns]
     return df
 
@@ -155,7 +155,7 @@ def get_table(table_number: str, geography: str | None = None, force_refresh: bo
 
     url = _table_url(table_number, force_refresh)
     path = download_file(url, cache_ttl_hours=_CACHE_TTL_HOURS, force_refresh=force_refresh)
-    workbook = pd.ExcelFile(path)
+    workbook = ExcelFile(path)
 
     # Sheets are usually named "{TABLE_NUMBER}_{GEOGRAPHY}", e.g. "AFV001_NI";
     # not every table publishes all three geography levels. Some "a"-suffixed
@@ -184,7 +184,7 @@ def get_table(table_number: str, geography: str | None = None, force_refresh: bo
 
 def _parse_sheet(workbook: pd.ExcelFile, sheet_name: str) -> pd.DataFrame:
     """Parse one geography-level sheet: header row starts at "Geography", data follows to the end."""
-    sheet = pd.read_excel(workbook, sheet_name=sheet_name, header=None)
+    sheet = read_excel(workbook, sheet_name=sheet_name, header=None)
 
     header_row = find_marker_row(sheet, lambda v: str(v).strip() == "Geography", max_rows=20)
     if header_row is None:

@@ -58,7 +58,7 @@ import re
 import pandas as pd
 
 from bolster.utils.cache import CachedDownloader, bind_download_file
-from bolster.utils.excel import find_marker_row
+from bolster.utils.excel import find_marker_row, read_excel
 from bolster.utils.text import clean_column_name as _clean_column
 from bolster.utils.web import find_publication_link
 
@@ -121,7 +121,7 @@ def _parse_wide_table(path, sheet_name: str) -> pd.DataFrame:
     Raises:
         DfEDataNotFoundError: If the sheet has no row-axis header row.
     """
-    sheet = pd.read_excel(path, sheet_name=sheet_name, header=None)
+    sheet = read_excel(path, sheet_name=sheet_name, header=None)
 
     # Table 1 labels this "Mode and Year"; Table 6 labels the identically
     # shaped row axis "Level and Year" instead -- accept either.

@@ -54,6 +54,7 @@ import re
 import pandas as pd
 
 from bolster.utils.cache import load_workbook
+from bolster.utils.excel import read_excel
 from bolster.utils.web import scrape_file_links
 
 from ._base import PSNIDataNotFoundError, PSNIValidationError, download_file
@@ -130,7 +131,7 @@ def _sheet(name: str, force_refresh: bool = False) -> pd.DataFrame:
     workbook = _load_workbook(force_refresh)
     if name not in workbook.sheet_names:
         raise PSNIDataNotFoundError(f"Sheet {name!r} missing from workbook; have {workbook.sheet_names}")
-    return pd.read_excel(workbook, sheet_name=name, header=None)
+    return read_excel(workbook, sheet_name=name, header=None)
 
 
 def _title_year(sheet: pd.DataFrame) -> int:

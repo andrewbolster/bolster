@@ -103,6 +103,7 @@ from typing import Any
 import pandas as pd
 
 from bolster.utils.cache import CachedDownloader, bind_download_file, load_workbook
+from bolster.utils.excel import read_excel
 from bolster.utils.text import collapse_whitespace
 from bolster.utils.web import scrape_file_links
 
@@ -254,7 +255,7 @@ def _find_table(xl: pd.ExcelFile, key: str) -> tuple[str, str]:
     """
     if _TOC_SHEET not in xl.sheet_names:
         raise SafeCommunitySurveyNotFoundError(f"Workbook has no {_TOC_SHEET} worksheet")
-    toc = pd.read_excel(xl, sheet_name=_TOC_SHEET, header=None, dtype=object)
+    toc = read_excel(xl, sheet_name=_TOC_SHEET, header=None, dtype=object)
     pattern = re.compile(_TABLE_TITLES[key], re.IGNORECASE)
     matches: list[tuple[str, str]] = []
     for row in toc.itertuples(index=False):
@@ -283,7 +284,7 @@ def _read_table(xl: pd.ExcelFile, key: str) -> tuple[str, str, list[str], list[l
         SafeCommunitySurveyValidationError: If the worksheet has no header row or no data.
     """
     sheet, _ = _find_table(xl, key)
-    rows = pd.read_excel(xl, sheet_name=sheet, header=None, dtype=object).values.tolist()
+    rows = read_excel(xl, sheet_name=sheet, header=None, dtype=object).values.tolist()
     title = _text(rows[0][0]) if rows else ""
     source = next((_text(r[0]) for r in rows if _text(r[0]).lower().startswith("source:")), "")
 

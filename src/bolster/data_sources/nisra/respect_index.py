@@ -63,7 +63,7 @@ from bolster.data_sources.nisra._base import (
     download_file,
     find_publication_link,
 )
-from bolster.utils.excel import parse_sheet
+from bolster.utils.excel import ExcelFile, parse_sheet
 from bolster.utils.text import clean_label as _clean
 
 logger = logging.getLogger(__name__)
@@ -231,7 +231,7 @@ def parse_respect_index(file_path: str | Path) -> pd.DataFrame:
         NISRADataNotFoundError: If the worksheet or its tables are not found.
         NISRAValidationError: If a year appears twice or a value is not numeric.
     """
-    workbook = pd.ExcelFile(file_path)
+    workbook = ExcelFile(file_path)
     sheet = _find_sheet(workbook, _INDEX_SHEET_TITLE, "Respect Index for <years>")
     titles = _title_cells(sheet, _INDEX_TABLE_TITLE)
     if not titles:
@@ -279,7 +279,7 @@ def parse_question_responses(file_path: str | Path) -> pd.DataFrame:
         NISRADataNotFoundError: If the worksheet or its tables are not found.
         NISRAValidationError: If a year appears twice or a value is not numeric.
     """
-    workbook = pd.ExcelFile(file_path)
+    workbook = ExcelFile(file_path)
     sheet = _find_sheet(workbook, _QUESTIONS_SHEET_TITLE, "Responses to the individual questions")
     titles = _title_cells(sheet, _QUESTIONS_TABLE_TITLE)
     if not titles:

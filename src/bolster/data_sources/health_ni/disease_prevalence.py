@@ -44,7 +44,7 @@ from pathlib import Path
 import pandas as pd
 
 from bolster.data_sources.nisra.pxstat import read_dataset
-from bolster.utils.excel import parse_sheet
+from bolster.utils.excel import ExcelFile, parse_sheet, read_excel
 
 from ._base import (
     HEALTH_NI_BASE_URL,
@@ -522,7 +522,7 @@ def parse_gp_practice_lookup(file_path: str | Path, sheet_name: str | None = Non
     """
     target = sheet_name or _SHEET_TABLE4
     try:
-        raw = pd.read_excel(file_path, sheet_name=target, header=None, engine="openpyxl")
+        raw = read_excel(file_path, sheet_name=target, header=None, engine="openpyxl")
     except ValueError as exc:
         raise NISRADataNotFoundError(f"Sheet {target!r} not found in {file_path}: {exc}") from exc
 
@@ -576,7 +576,7 @@ def parse_all_gp_practices(file_path: str | Path) -> pd.DataFrame:
         True
     """
     try:
-        xl = pd.ExcelFile(file_path, engine="openpyxl")
+        xl = ExcelFile(file_path, engine="openpyxl")
     except Exception as exc:
         raise NISRADataNotFoundError(f"Cannot open workbook {file_path}: {exc}") from exc
 

@@ -10,6 +10,7 @@ import pytest
 
 from bolster.data_sources import boe_base_rate
 from bolster.data_sources.boe_base_rate import BoEDataError, BoEValidationError
+from bolster.utils.excel import ExcelFile
 
 
 def _workbook(path, sheets: dict[str, pd.DataFrame]) -> pd.ExcelFile:
@@ -23,7 +24,7 @@ def _workbook(path, sheets: dict[str, pd.DataFrame]) -> pd.ExcelFile:
     with pd.ExcelWriter(path, engine="openpyxl") as writer:
         for name, frame in sheets.items():
             frame.to_excel(writer, sheet_name=name, index=False, startrow=1)
-    return pd.ExcelFile(path)
+    return ExcelFile(path)
 
 
 class TestDataIntegrity:

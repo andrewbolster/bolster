@@ -52,7 +52,7 @@ import pandas as pd
 from bs4 import Tag  # noqa: TC002 (used inside `cast(...)`, evaluated at runtime)
 
 from bolster.utils.cache import CachedDownloader, bind_download_file
-from bolster.utils.excel import parse_sheet
+from bolster.utils.excel import ExcelFile, parse_sheet
 from bolster.utils.web import fetch_soup, scrape_file_links
 
 logger = logging.getLogger(__name__)
@@ -396,7 +396,7 @@ def parse_data(file_path: Path, survey_year: int | None = None) -> pd.DataFrame:
     Raises:
         SchoolTravelValidationError: If no worksheet yields any estimates.
     """
-    workbook = pd.ExcelFile(Path(file_path))
+    workbook = ExcelFile(Path(file_path))
 
     frames = [
         _parse_worksheet(parse_sheet(workbook, name, header=None), name)
@@ -432,7 +432,7 @@ def parse_trend_data(file_path: Path) -> pd.DataFrame:
             yields no records.
     """
     file_path = Path(file_path)
-    workbook = pd.ExcelFile(file_path)
+    workbook = ExcelFile(file_path)
     if TREND_SHEET not in workbook.sheet_names:
         raise SchoolTravelValidationError(f"No '{TREND_SHEET}' worksheet in {file_path}")
 

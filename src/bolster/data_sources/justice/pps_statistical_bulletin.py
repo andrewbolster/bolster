@@ -67,6 +67,7 @@ import pandas as pd
 from bs4 import Tag  # noqa: TC002 (used inside `cast(...)`, evaluated at runtime)
 
 from bolster.utils.cache import CachedDownloader, bind_download_file, stitch_publications
+from bolster.utils.excel import read_excel
 from bolster.utils.web import fetch_soup, scrape_file_links
 
 logger = logging.getLogger(__name__)
@@ -555,7 +556,7 @@ def parse_data(file_path: Path) -> pd.DataFrame:
         PPSDataError: If the workbook contains no parseable tables.
     """
     try:
-        book = pd.read_excel(Path(file_path), sheet_name=None, header=None)
+        book = read_excel(Path(file_path), sheet_name=None, header=None)
     except (OSError, ValueError) as e:
         raise PPSDataNotFoundError(f"Failed to read workbook {file_path}: {e}") from e
 

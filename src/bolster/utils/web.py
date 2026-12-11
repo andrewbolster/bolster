@@ -35,6 +35,8 @@ from requests.adapters import HTTPAdapter
 from tqdm import tqdm
 from urllib3.util.retry import Retry
 
+from bolster.utils.excel import read_excel
+
 from . import version_no
 
 logger = logging.getLogger(__name__)
@@ -439,7 +441,7 @@ def get_excel_dataframe(
     with session.get(file_url, **requests_kwargs) as response:
         response.raise_for_status()
         data = BytesIO(response.content)
-        return pd.read_excel(data, **read_kwargs)
+        return read_excel(data, **read_kwargs)
 
 
 def download_extract_zip(url: str) -> Generator[tuple[str, IO[bytes]], None, None]:

@@ -13,6 +13,7 @@ import pytest
 
 from bolster.data_sources.health_ni import health_visiting_reviews as hvr
 from bolster.data_sources.health_ni._base import NISRADataNotFoundError, NISRAValidationError
+from bolster.utils.excel import ExcelFile
 
 TABLE_1_LABELS = [
     "New Baby Review by HV",
@@ -135,7 +136,7 @@ def _write(path: Path, sheets: dict[str, list[list[object]]]) -> pd.ExcelFile:
             pd.DataFrame([row + [None] * (width - len(row)) for row in rows]).to_excel(
                 writer, sheet_name=name, header=False, index=False
             )
-    return pd.ExcelFile(path)
+    return ExcelFile(path)
 
 
 LAYOUTS = {

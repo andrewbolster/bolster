@@ -12,6 +12,7 @@ import pytest
 
 from bolster.data_sources.health_ni import _base, _fps, gms
 from bolster.data_sources.health_ni._base import NISRADataNotFoundError, NISRAValidationError
+from bolster.utils.excel import ExcelFile
 
 SCROLL = "<<Scroll left for previous years data"
 
@@ -86,7 +87,7 @@ def workbook(tmp_path):
             "User Guidance": [["User Guidance", "Links"], ["Some guidance", "https://example.org"]],
         },
     )
-    return pd.ExcelFile(path, engine="openpyxl")
+    return ExcelFile(path, engine="openpyxl")
 
 
 @pytest.fixture
@@ -207,13 +208,13 @@ class TestParseQuarterlyWorkbook:
                 "2.2": _trust_sheet(),
             },
         )
-        assert _fps.is_provisional(pd.ExcelFile(path, engine="openpyxl")) is False
+        assert _fps.is_provisional(ExcelFile(path, engine="openpyxl")) is False
 
     def test_workbook_without_tables_raises(self, tmp_path):
         path = tmp_path / "empty.xlsx"
         _write_workbook(path, {"Cover sheet": [["Cover"]], "Notes": [["Notes table"], ["1", "A note"]]})
         with pytest.raises(NISRADataNotFoundError, match="No data tables"):
-            _fps.parse_quarterly_workbook(pd.ExcelFile(path, engine="openpyxl"))
+            _fps.parse_quarterly_workbook(ExcelFile(path, engine="openpyxl"))
 
 
 class TestQuarterlySeries:
@@ -236,7 +237,7 @@ class TestQuarterlySeries:
                 ),
             },
         )
-        df = _fps.parse_quarterly_workbook(pd.ExcelFile(path, engine="openpyxl"))
+        df = _fps.parse_quarterly_workbook(ExcelFile(path, engine="openpyxl"))
         out = _fps.quarterly_series(df, title_pattern=r"Sight Tests\b", level="trust")
         assert len(out) == 12
 

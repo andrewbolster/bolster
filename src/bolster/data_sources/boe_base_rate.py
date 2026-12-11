@@ -56,7 +56,7 @@ import logging
 
 import pandas as pd
 
-from bolster.utils.excel import parse_sheet
+from bolster.utils.excel import ExcelFile, parse_sheet
 from bolster.utils.web import session
 
 logger = logging.getLogger(__name__)
@@ -196,7 +196,7 @@ def _download_workbook(force_refresh: bool = False) -> pd.ExcelFile:
     try:
         response = session.get(DATA_URL, timeout=60)
         response.raise_for_status()
-        return pd.ExcelFile(io.BytesIO(response.content), engine=_sniff_excel_engine(response.content))
+        return ExcelFile(io.BytesIO(response.content), engine=_sniff_excel_engine(response.content))
     except Exception as e:  # noqa: BLE001 - re-wrapped as a domain error
         raise BoEDataError(f"Failed to fetch BoE base rate workbook from {DATA_URL}: {e}") from e
 

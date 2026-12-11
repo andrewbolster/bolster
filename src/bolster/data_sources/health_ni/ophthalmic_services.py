@@ -57,6 +57,8 @@ import logging
 
 import pandas as pd
 
+from bolster.utils.excel import ExcelFile
+
 from ._base import (
     download_file,
     find_govuk_xlsx_attachment,
@@ -141,7 +143,7 @@ def get_latest_quarterly_data(force_refresh: bool = False) -> pd.DataFrame:
         NISRADataNotFoundError: If the newest workbook cannot be found or holds no tables.
     """
     path = download_file(find_latest_quarterly_url(), cache_ttl_hours=_CACHE_TTL_HOURS, force_refresh=force_refresh)
-    with pd.ExcelFile(path, engine="openpyxl") as workbook:
+    with ExcelFile(path, engine="openpyxl") as workbook:
         return parse_quarterly_workbook(workbook)
 
 

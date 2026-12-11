@@ -51,6 +51,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from bolster.utils.excel import read_excel
+
 from ._base import PSNIValidationError, download_file
 
 logger = logging.getLogger(__name__)
@@ -141,7 +143,7 @@ def _extract_financial_year(file_path: Path) -> str:
     Returns:
         Financial year string, e.g. ``"2025/26"``.
     """
-    df_raw = pd.read_excel(file_path, sheet_name="Statistical_Tables", header=None, nrows=5)
+    df_raw = read_excel(file_path, sheet_name="Statistical_Tables", header=None, nrows=5)
     header_text = str(df_raw.iloc[3, 0])  # Row 4 (0-indexed 3)
     match = re.search(r"(\d{4}/\d{2})", header_text)
     return match.group(1) if match else "unknown"
@@ -178,7 +180,7 @@ def parse_stop_search(file_path: Path | str) -> pd.DataFrame:
     financial_year = _extract_financial_year(file_path)
     year = int(financial_year.split("/")[0]) if "/" in financial_year else 0
 
-    df_raw = pd.read_excel(file_path, sheet_name="Statistical_Tables", header=None)
+    df_raw = read_excel(file_path, sheet_name="Statistical_Tables", header=None)
 
     # Find the row containing the month abbreviation "Apr" to locate table start
     t1_header_idx = None
@@ -191,7 +193,7 @@ def parse_stop_search(file_path: Path | str) -> pd.DataFrame:
         raise PSNIValidationError("Could not locate stop & search table header row (expected 'Apr' in column C)")
 
     # Data rows immediately follow the header
-    data_rows = df_raw.iloc[t1_header_idx + 1 : t1_header_idx + 11]  # ty: ignore[unsupported-operator]  # pandas types index and column labels as Hashable
+    data_rows = df_raw.iloc[t1_header_idx + 1 : t1_header_idx + 11]  # pandas types index and column labels as Hashable
 
     records = []
     current_reason = None
@@ -272,7 +274,7 @@ def parse_arrests(file_path: Path | str) -> pd.DataFrame:
     financial_year = _extract_financial_year(file_path)
     year = int(financial_year.split("/")[0]) if "/" in financial_year else 0
 
-    df_raw = pd.read_excel(file_path, sheet_name="Statistical_Tables", header=None)
+    df_raw = read_excel(file_path, sheet_name="Statistical_Tables", header=None)
 
     # Find the row containing a quarter label like "April 25 – June 25"
     # which is the first data row of Table 2.
@@ -288,7 +290,7 @@ def parse_arrests(file_path: Path | str) -> pd.DataFrame:
         raise PSNIValidationError("Could not locate arrests table data rows (expected quarter label in column A)")
 
     # Collect up to 5 rows: Q1, Q2, Q3, Q4, Total
-    data_rows = df_raw.iloc[t2_data_start : t2_data_start + 5]  # ty: ignore[unsupported-operator]  # pandas types index and column labels as Hashable
+    data_rows = df_raw.iloc[t2_data_start : t2_data_start + 5]  # pandas types index and column labels as Hashable
 
     # Categories correspond to column indices 1, 2, 3, 4, 6, 7
     # Col 1: Total, Col 2: Male, Col 3: Female, Col 4: Unknown/Other

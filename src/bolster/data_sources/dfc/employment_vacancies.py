@@ -75,7 +75,7 @@ from bs4 import Tag  # noqa: TC002 (used inside `cast(...)`, evaluated at runtim
 from bolster.data_sources.nisra.pxstat import PxStatError, read_dataset
 from bolster.utils.cache import CachedDownloader, bind_download_file
 from bolster.utils.embedded_downloads import coerce_numeric
-from bolster.utils.excel import find_marker_row, parse_sheet
+from bolster.utils.excel import ExcelFile, find_marker_row, parse_sheet
 from bolster.utils.text import MONTH_TOKEN_PATTERN, financial_year_label, month_number
 from bolster.utils.web import fetch_soup, make_absolute_url, scrape_file_links
 
@@ -280,7 +280,7 @@ def _open_factsheet(release: str | None, force_refresh: bool) -> tuple[pd.ExcelF
     """Download a factsheet and open it; returns the workbook and the release it came from."""
     publication = _resolve_publication(release, force_refresh)
     path = download_file(get_factsheet_url(publication["release"], force_refresh), force_refresh=force_refresh)
-    return pd.ExcelFile(path, engine="odf"), publication["release"]
+    return ExcelFile(path, engine="odf"), publication["release"]
 
 
 def _find_sheet(workbook: pd.ExcelFile, names: tuple[str, ...], release: str) -> str:

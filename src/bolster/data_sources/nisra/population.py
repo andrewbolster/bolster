@@ -51,6 +51,7 @@ from typing import Literal, cast
 
 import pandas as pd
 
+from bolster.utils.excel import read_excel
 from bolster.utils.web import session
 
 from ._base import NISRADataNotFoundError, NISRAValidationError, download_file
@@ -214,7 +215,7 @@ def parse_population_file(
 
     try:
         # Read the Flat sheet - it's already in perfect long format
-        df = pd.read_excel(file_path, sheet_name="Flat")
+        df = read_excel(file_path, sheet_name="Flat")
     except Exception as e:
         raise NISRAValidationError(f"Failed to read population file: {e}") from e
 

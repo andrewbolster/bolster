@@ -47,6 +47,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from bolster.utils.excel import read_excel
 from bolster.utils.timestamps import as_timestamp
 
 from ._base import (
@@ -274,7 +275,7 @@ def get_annual_trends(force_refresh: bool = False) -> pd.DataFrame:
         >>> int(df['year'].min())
         1998
     """
-    sheet = pd.read_excel(_download(force_refresh), sheet_name=_SHEET_TRENDS, header=None)
+    sheet = read_excel(_download(force_refresh), sheet_name=_SHEET_TRENDS, header=None)
     block = _find_block(_split_blocks(sheet), "Year")
     labels = [str(x).strip() for x in block.iloc[0, 1:].tolist()]
 
@@ -305,7 +306,7 @@ def get_offences_by_disposal_type(force_refresh: bool = False) -> pd.DataFrame:
         >>> 'disposal_type' in df.columns
         True
     """
-    sheet = pd.read_excel(_download(force_refresh), sheet_name=_SHEET_DISPOSAL, header=None)
+    sheet = read_excel(_download(force_refresh), sheet_name=_SHEET_DISPOSAL, header=None)
     block = _find_block(_split_blocks(sheet), "Disposal Type")
 
     years = [
@@ -339,7 +340,7 @@ def get_offences_by_month(force_refresh: bool = False) -> pd.DataFrame:
         >>> len(df['month'].unique())
         12
     """
-    sheet = pd.read_excel(_download(force_refresh), sheet_name=_SHEET_MONTH, header=None)
+    sheet = read_excel(_download(force_refresh), sheet_name=_SHEET_MONTH, header=None)
     block = _find_block(_split_blocks(sheet), "Offence group")
 
     months = {
@@ -383,7 +384,7 @@ def get_offences_by_age_gender(force_refresh: bool = False) -> pd.DataFrame:
         >>> sorted(df['breakdown'].unique().tolist())
         ['age', 'gender']
     """
-    sheet = pd.read_excel(_download(force_refresh), sheet_name=_SHEET_AGE_GENDER, header=None)
+    sheet = read_excel(_download(force_refresh), sheet_name=_SHEET_AGE_GENDER, header=None)
     block = _find_block(_split_blocks(sheet), "Offence group")
 
     body = block.iloc[1:]
@@ -425,7 +426,7 @@ def get_offences_by_district(force_refresh: bool = False) -> pd.DataFrame:
         >>> df.loc[df['district'] == 'Belfast City', 'lgd_code'].iloc[0]
         'N09000003'
     """
-    sheet = pd.read_excel(_download(force_refresh), sheet_name=_SHEET_DISTRICT, header=None)
+    sheet = read_excel(_download(force_refresh), sheet_name=_SHEET_DISTRICT, header=None)
     block = _find_block(_split_blocks(sheet), "District")
 
     body = block.iloc[1:].copy()
@@ -457,7 +458,7 @@ def get_offences_by_offence_and_disposal(force_refresh: bool = False) -> pd.Data
         >>> 'Speeding' in df['offence_group'].unique()
         True
     """
-    sheet = pd.read_excel(_download(force_refresh), sheet_name=_SHEET_OFFENCE_DISPOSAL, header=None)
+    sheet = read_excel(_download(force_refresh), sheet_name=_SHEET_OFFENCE_DISPOSAL, header=None)
     block = _find_block(_split_blocks(sheet), "Offence group")
     labels = [str(x).strip() for x in block.iloc[0, 1:].tolist()]
 
@@ -496,7 +497,7 @@ def get_offence_trends(offence: str, force_refresh: bool = False) -> pd.DataFram
     if sheet_name is None:
         raise PSNIDataNotFoundError(f"Unknown offence series {offence!r}. Available: {list_offence_series()}")
 
-    sheet = pd.read_excel(_download(force_refresh), sheet_name=sheet_name, header=None)
+    sheet = read_excel(_download(force_refresh), sheet_name=sheet_name, header=None)
     block = _find_block(_split_blocks(sheet), "Year")
     labels = [str(x).strip() for x in block.iloc[0, 1:].tolist()]
 
@@ -526,7 +527,7 @@ def get_top_speeds(force_refresh: bool = False) -> pd.DataFrame:
         >>> bool((df['highest_speed_mph'] > df['speed_limit_mph']).all())
         True
     """
-    sheet = pd.read_excel(_download(force_refresh), sheet_name=_OFFENCE_SHEETS["speeding"], header=None)
+    sheet = read_excel(_download(force_refresh), sheet_name=_OFFENCE_SHEETS["speeding"], header=None)
     block = _find_block(_split_blocks(sheet), "Speed limit")
 
     body = block.iloc[1:].copy()
@@ -556,7 +557,7 @@ def get_speeding_by_district(force_refresh: bool = False) -> pd.DataFrame:
         >>> len(df)
         11
     """
-    sheet = pd.read_excel(_download(force_refresh), sheet_name=_OFFENCE_SHEETS["speeding"], header=None)
+    sheet = read_excel(_download(force_refresh), sheet_name=_OFFENCE_SHEETS["speeding"], header=None)
     block = _find_block(_split_blocks(sheet), "District")
 
     body = block.iloc[1:].copy()

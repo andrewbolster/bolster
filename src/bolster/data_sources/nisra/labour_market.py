@@ -83,6 +83,7 @@ from bolster.data_sources.nisra._base import (
     safe_float,
     safe_int,
 )
+from bolster.utils.excel import read_excel
 from bolster.utils.text import MONTH_TOKEN_PATTERN, month_number
 from bolster.utils.web import fetch_soup, make_absolute_url, scrape_file_links
 
@@ -995,7 +996,7 @@ def parse_employment_by_lgd(file_path: str | Path, year: int | None = None) -> p
     # Read Table 1.16a (ages 16+)
     # Header is in row 6 (0-indexed), data starts in row 7
     # Skip first 6 rows to use row 6 as header
-    df = pd.read_excel(file_path, sheet_name=str(year), skiprows=6, nrows=12)
+    df = read_excel(file_path, sheet_name=str(year), skiprows=6, nrows=12)
 
     # Rename columns to standard names
     df.columns = [

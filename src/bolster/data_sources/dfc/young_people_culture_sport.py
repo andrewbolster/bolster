@@ -76,7 +76,7 @@ import pandas as pd
 from bs4 import Tag  # noqa: TC002 (used inside `cast(...)`, evaluated at runtime)
 
 from bolster.utils.cache import CachedDownloader, bind_download_file
-from bolster.utils.excel import parse_sheet
+from bolster.utils.excel import ExcelFile, parse_sheet
 from bolster.utils.web import fetch_soup, make_absolute_url, scrape_file_links
 
 logger = logging.getLogger(__name__)
@@ -818,7 +818,7 @@ def _load(
     skipped: list[dict] = []
     for book in workbooks:
         path = download_file(book["url"], force_refresh=force_refresh)
-        excel = pd.ExcelFile(path, engine="odf")
+        excel = ExcelFile(path, engine="odf")
         sheets = [str(s) for s in excel.sheet_names if re.match(r"^table[_ ]", str(s), re.IGNORECASE)]
         if not sheets:
             raise YoungPeopleLayoutError(f"{book['name']} has no table sheets (sheets: {excel.sheet_names})")

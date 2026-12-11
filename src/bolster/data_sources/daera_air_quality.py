@@ -48,6 +48,7 @@ from typing import TYPE_CHECKING, cast
 import pandas as pd
 
 from bolster.utils.cache import CachedDownloader, bind_download_file, load_workbook
+from bolster.utils.excel import read_excel
 from bolster.utils.web import fetch_soup, scrape_file_links
 
 if TYPE_CHECKING:
@@ -183,7 +184,7 @@ def _sheet(name: str, year: int | None = None, force_refresh: bool = False) -> p
     workbook = _load_workbook(year, force_refresh)
     if name not in workbook.sheet_names:
         raise DAERADataNotFoundError(f"Sheet {name!r} missing from workbook; have {workbook.sheet_names}")
-    return pd.read_excel(workbook, sheet_name=name, header=None)
+    return read_excel(workbook, sheet_name=name, header=None)
 
 
 # ── Sheet parsing ────────────────────────────────────────────────────────────

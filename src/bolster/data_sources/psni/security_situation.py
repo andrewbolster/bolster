@@ -50,7 +50,7 @@ from urllib.parse import urljoin
 import bs4
 import pandas as pd
 
-from bolster.utils.excel import parse_sheet
+from bolster.utils.excel import ExcelFile, parse_sheet
 from bolster.utils.web import session
 
 from ._base import (
@@ -177,7 +177,7 @@ def find_latest_workbook_url() -> str:
 def _open_workbook(force_refresh: bool = False) -> pd.ExcelFile:
     url = find_latest_workbook_url()
     path = download_file(url, cache_ttl_hours=_CACHE_TTL_HOURS, force_refresh=force_refresh)
-    return pd.ExcelFile(path, engine="calamine")
+    return ExcelFile(path, engine="calamine")
 
 
 def _parse_numeric(value: object) -> float | None:

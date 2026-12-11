@@ -44,6 +44,7 @@ import bs4
 import pandas as pd
 
 from bolster.utils.cache import hash_url
+from bolster.utils.excel import read_excel
 from bolster.utils.web import session
 
 logger = logging.getLogger(__name__)
@@ -206,7 +207,7 @@ def pull_sources(
     file_path = _download_file(source_url, cache_ttl_hours=cache_ttl_hours, force_refresh=force_refresh)
 
     # Load all worksheets
-    ni_house_price_index = pd.read_excel(file_path, sheet_name=None)
+    ni_house_price_index = read_excel(file_path, sheet_name=None)
     logger.info(f"Loaded {len(ni_house_price_index)} sheets from HPI Excel file")
 
     return ni_house_price_index

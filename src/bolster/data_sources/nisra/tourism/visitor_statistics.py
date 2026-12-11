@@ -45,6 +45,7 @@ from typing import cast
 import pandas as pd
 
 from bolster.data_sources.nisra._base import NISRADataNotFoundError, NISRAValidationError, download_file
+from bolster.utils.excel import read_excel
 from bolster.utils.web import session
 
 logger = logging.getLogger(__name__)
@@ -171,7 +172,7 @@ def _parse_visitor_statistics_file(
     """
     try:
         # Read entire sheet to find header row
-        df_raw = pd.read_excel(
+        df_raw = read_excel(
             file_path,
             sheet_name="Table 10",
             header=None,

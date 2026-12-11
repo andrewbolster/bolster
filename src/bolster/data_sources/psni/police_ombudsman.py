@@ -43,7 +43,7 @@ from typing import cast
 import pandas as pd
 from bs4 import BeautifulSoup, Tag
 
-from bolster.utils.excel import parse_sheet
+from bolster.utils.excel import ExcelFile, parse_sheet
 from bolster.utils.web import session
 
 from ._base import (
@@ -365,7 +365,7 @@ def parse_annual(file_path: str | Path) -> dict[str, pd.DataFrame]:
     Raises:
         PSNIDataNotFoundError: If required sheets cannot be found.
     """
-    xl = pd.ExcelFile(file_path)
+    xl = ExcelFile(file_path)
     return {
         "totals": _parse_annual_t1(xl),
         "by_district": _parse_annual_t8(xl),
@@ -399,7 +399,7 @@ def parse_quarterly(file_path: str | Path) -> dict[str, pd.DataFrame]:
     Raises:
         PSNIDataNotFoundError: If required sheets cannot be found.
     """
-    xl = pd.ExcelFile(file_path)
+    xl = ExcelFile(file_path)
 
     def _parse_quarterly_table(sheet_name: str, value_name: str) -> pd.DataFrame:
         raw = parse_sheet(xl, sheet_name, header=None)
