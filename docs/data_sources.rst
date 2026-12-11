@@ -2036,6 +2036,48 @@ other matrix, table or year is substituted.
     $ bolster dfe apprenticeships-ni --dataset bulletin-quarterly
     $ bolster dfe apprenticeships-ni --dataset bulletin-constituency
 
+Traineeships (Level 2)
+~~~~~~~~~~~~~~~~~~~~~~
+
+Department for the Economy Traineeships (Level 2), the work-based pathway
+delivered by the six Further Education colleges. It is not in NISRA PxStat: one
+Excel workbook (33 sheets) is published each December for the academic year just
+ended, and its link is discovered from the publication hub page. Eleven tables
+are read, located by title: starts (2021/22-2025/26) by FE college, sex, age
+group, STEM indicator, deprivation quintile, Local Government District and
+expected programme length; participants (2022/23-2025/26) by sex and district;
+grouped reasons for leaving; and final year retention, achievement and success
+rates (latest year only). Counts are students, rounded to the nearest 5, so
+rows need not sum to the published total; ``share_pct`` is the publisher's own
+percentage. Withheld cells (``-``, ``#``) are ``NaN``, never zero; the 2025/26
+edition has none and labels no year provisional. The district table covers
+NI-domiciled students only (``N92000002`` is that total, not the whole of
+Northern Ireland). Not read: framework (A4, B4), parliamentary constituency
+(A8, B8: revised boundaries and no codes), participants by age, STEM and
+deprivation (B3, B5, B6), participants by college (B1), vocational and
+Essential Skills performance (C2-C4) and the equality tables (S1-S7). The
+latest year in each table must match the year the publication page names, and
+a year that is not published raises ``DfEDataNotFoundError``; no other year is
+substituted. Academic years do not reconcile with financial or calendar years,
+and starts here are students, not the enrolments of ``further_education_activity``
+or the apprenticeship starts of ``apprenticeships_ni``.
+
+.. code-block:: python
+
+    from bolster.data_sources.dfe import traineeships_ni
+
+    by_sex = traineeships_ni.get_starts_by("sex")
+    by_lgd = traineeships_ni.get_starts_by("lgd", academic_year="2025/26")
+    participants = traineeships_ni.get_participants_by("sex")
+    leavers = traineeships_ni.get_leaving_reasons()
+    performance = traineeships_ni.get_performance_rates()
+
+.. code-block:: console
+
+    $ bolster dfe traineeships-ni
+    $ bolster dfe traineeships-ni --dataset starts-lgd --year 2025/26
+    $ bolster dfe traineeships-ni --dataset tables
+
 Further Education Sector Activity
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
