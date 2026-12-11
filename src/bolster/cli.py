@@ -13000,6 +13000,106 @@ def dfe_apprenticeships_ni_cmd(dataset, output_format, force_refresh, save):
         raise click.Abort() from e
 
 
+@dfe.command(name="traineeships-ni")
+@click.option(
+    "--dataset",
+    type=click.Choice(
+        [
+            "starts-college",
+            "starts-sex",
+            "starts-age-group",
+            "starts-stem",
+            "starts-deprivation",
+            "starts-lgd",
+            "starts-programme-length",
+            "participants-sex",
+            "participants-lgd",
+            "leaving-reasons",
+            "performance",
+            "tables",
+        ],
+        case_sensitive=False,
+    ),
+    default="starts-sex",
+    show_default=True,
+    help="starts-*: starts by FE college, sex, age group, STEM, deprivation quintile, district or programme "
+    "length. participants-*: participants by sex or district. leaving-reasons: grouped reasons for leaving. "
+    "performance: final year retention, achievement and success rates. tables: list the workbook's tables.",
+)
+@click.option("--year", help="Academic year to keep, e.g. 2025/26 (an unpublished year is an error)")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--force-refresh", is_flag=True, help="Bypass the page and download caches")
+@click.option("--save", help="Save data to file (specify filename)")
+def dfe_traineeships_ni_cmd(dataset, year, output_format, force_refresh, save):
+    r"""Traineeships (Level 2) statistics from the DfE Excel tables.
+
+    \b
+    Department for the Economy Traineeships (Level 2) starts, participants,
+    reasons for leaving and final year performance, read from the latest
+    academic-year workbook.
+
+    Examples:
+        Starts by sex for every published academic year::
+
+            bolster dfe traineeships-ni
+
+        Starts by district in 2025/26::
+
+            bolster dfe traineeships-ni --dataset starts-lgd --year 2025/26
+
+    Source:
+        https://www.economy-ni.gov.uk/articles/traineeships-level-2-ni-statistics
+    """
+    from bolster.data_sources.dfe import traineeships_ni as tni
+
+    console = Console()
+
+    try:
+        with console.status(f"[bold green]Fetching Traineeships ({dataset})..."):
+            if dataset == "tables":
+                data = tni.list_tables(force_refresh=force_refresh)
+            elif dataset == "leaving-reasons":
+                data = tni.get_leaving_reasons(academic_year=year, force_refresh=force_refresh)
+            elif dataset == "performance":
+                data = tni.get_performance_rates(force_refresh=force_refresh)
+            elif dataset.startswith("participants-"):
+                data = tni.get_participants_by(
+                    dataset.removeprefix("participants-"), academic_year=year, force_refresh=force_refresh
+                )
+            else:
+                data = tni.get_starts_by(
+                    dataset.removeprefix("starts-").replace("-", "_"), academic_year=year, force_refresh=force_refresh
+                )
+
+        console.print("[green]Traineeships data retrieved successfully[/green]")
+        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
+
+        if save:
+            if output_format == "json" or save.endswith(".json"):
+                data.to_json(save, orient="records", date_format="iso", indent=2)
+            else:
+                data.to_csv(save, index=False)
+            console.print(f"[green]Saved to: {save}[/green]")
+            return
+
+        if output_format == "json":
+            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
+        else:
+            click.echo(data.to_csv(index=False), nl=False)
+
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
+        console.print("\n[yellow]Troubleshooting:[/yellow]")
+        console.print("   - Check your internet connection")
+        raise click.Abort() from e
+
+
 @dfe.command(name="further-education-activity")
 @click.option(
     "--dataset",
