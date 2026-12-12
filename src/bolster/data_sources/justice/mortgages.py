@@ -43,6 +43,7 @@ from typing import cast
 import pandas as pd
 
 from bolster.utils.cache import CachedDownloader, bind_download_file
+from bolster.utils.excel import ExcelFile, read_excel
 from bolster.utils.web import scrape_file_links
 
 logger = logging.getLogger(__name__)
@@ -137,7 +138,7 @@ def _parse_quarterly_table(file_path: Path, sheet_name: str, value_label: str) -
         DataFrame with columns: year, quarter, period, ``value_label``,
         annual_total, annual_pct_change.
     """
-    raw = pd.read_excel(file_path, sheet_name=sheet_name, header=None, engine="odf")
+    raw = read_excel(file_path, sheet_name=sheet_name, header=None, engine="odf")
 
     # Locate the header row (the one whose first cell is exactly "Year").
     header_idx = None
@@ -198,7 +199,7 @@ def _parse_final_orders(file_path: Path, sheet_name: str = SHEET_FINAL_ORDERS) -
     Raises:
         MortgagesValidationError: If the header row cannot be found.
     """
-    raw = pd.read_excel(file_path, sheet_name=sheet_name, header=None, engine="odf")
+    raw = read_excel(file_path, sheet_name=sheet_name, header=None, engine="odf")
 
     header_idx = None
     for idx in range(min(10, len(raw))):
@@ -307,7 +308,7 @@ def parse_data(file_path: Path) -> dict[str, pd.DataFrame]:
         ['disposed', 'final_orders', 'received']
     """
     file_path = Path(file_path)
-    available = set(pd.ExcelFile(file_path, engine="odf").sheet_names)
+    available = set(ExcelFile(file_path, engine="odf").sheet_names)
 
     tables: dict[str, pd.DataFrame] = {
         "received": _parse_quarterly_table(file_path, SHEET_RECEIVED, "applications"),

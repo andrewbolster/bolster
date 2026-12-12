@@ -41,6 +41,7 @@ from typing import Literal
 
 import pandas as pd
 
+from bolster.utils.excel import read_excel
 from bolster.utils.text import clean_column_name
 
 _MIME_KINDS: dict[str, Literal["csv", "xlsx"]] = {
@@ -186,7 +187,7 @@ def clean_labels(series: pd.Series) -> pd.Series:
 
 def _parse_table(label: str, file: EmbeddedFile) -> EmbeddedTable:
     if file.kind == "xlsx":
-        raw = pd.read_excel(io.BytesIO(file.content), header=None)
+        raw = read_excel(io.BytesIO(file.content), header=None)
         title, header_row = _title_and_header_row(raw)
         return EmbeddedTable(label, title, _table_below(raw, header_row))
     raw = pd.read_csv(io.StringIO(_decode_csv(file.content)), header=None, dtype=object)

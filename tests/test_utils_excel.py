@@ -4,7 +4,7 @@ import io
 
 import pandas as pd
 
-from bolster.utils.excel import find_marker_row, parse_sheet
+from bolster.utils.excel import ExcelFile, find_marker_row, parse_sheet
 
 
 class TestFindMarkerRow:
@@ -42,7 +42,7 @@ class TestParseSheet:
             pd.DataFrame({"a": [1, 2]}).to_excel(writer, sheet_name="First", index=False)
             pd.DataFrame({"b": [3]}).to_excel(writer, sheet_name="Second", index=False)
         buffer.seek(0)
-        return pd.ExcelFile(buffer)
+        return ExcelFile(buffer)
 
     def test_returns_the_named_sheet_as_a_dataframe(self):
         result = parse_sheet(self._workbook(), "Second")

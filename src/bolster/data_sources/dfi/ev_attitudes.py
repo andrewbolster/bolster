@@ -73,6 +73,7 @@ from typing import Any
 import pandas as pd
 
 from bolster.utils.cache import CachedDownloader, bind_download_file, load_workbook
+from bolster.utils.excel import read_excel
 from bolster.utils.geography import UnknownLGDError, lgd_code
 from bolster.utils.text import collapse_whitespace
 from bolster.utils.web import scrape_file_links
@@ -199,7 +200,7 @@ def _edition(xl: pd.ExcelFile) -> str:
     cover = next((n for n in xl.sheet_names if n.lower() == "cover_sheet"), None)
     if cover is None:
         raise EVAttitudesNotFoundError("Workbook has no Cover_sheet worksheet")
-    for value in pd.read_excel(xl, sheet_name=cover, header=None, dtype=object).iloc[:, 0]:
+    for value in read_excel(xl, sheet_name=cover, header=None, dtype=object).iloc[:, 0]:
         text = _text(value)
         if text.lower().startswith("attitudes towards electric vehicles") and (m := _EDITION_RE.search(text)):
             return m.group(1)
@@ -287,7 +288,7 @@ def _parse_question(xl: pd.ExcelFile, key: str) -> pd.DataFrame:
     for sheet in xl.sheet_names:
         if sheet.strip().lower() in _NON_DATA_SHEETS:
             continue
-        rows = pd.read_excel(xl, sheet_name=sheet, header=None, dtype=object).values.tolist()
+        rows = read_excel(xl, sheet_name=sheet, header=None, dtype=object).values.tolist()
         for i, row in enumerate(rows):
             match = _TITLE_RE.match(_text(row[0]))
             if match and pattern.search(match.group(2)):

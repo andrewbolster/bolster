@@ -56,14 +56,14 @@ import logging
 
 import pandas as pd
 
-from bolster.utils.excel import parse_sheet
+from bolster.utils.excel import ExcelFile, parse_sheet
 from bolster.utils.web import session
 
 logger = logging.getLogger(__name__)
 
 #: Static workbook published by the Bank of England at a stable ``.xls`` URL.
 #: The BoE has silently switched the actual bytes served here between the
-#: legacy binary format (needs ``xlrd``) and modern OOXML (needs
+#: legacy binary format (read with ``calamine``) and modern OOXML (needs
 #: ``openpyxl``) without changing the URL, so the engine is chosen by
 #: sniffing the response content rather than trusting the ``.xls`` extension.
 DATA_URL = "https://www.bankofengland.co.uk/-/media/boe/files/monetary-policy/baserate.xls"
@@ -161,16 +161,16 @@ def _sniff_excel_engine(content: bytes) -> str:
         content: Raw response bytes.
 
     Returns:
-        ``"openpyxl"`` for OOXML (modern ``.xlsx``) content, ``"xlrd"``
+        ``"openpyxl"`` for OOXML (modern ``.xlsx``) content, ``"calamine"``
         otherwise (legacy binary ``.xls``).
 
     Example:
         >>> _sniff_excel_engine(b"PK\x03\x04rest-of-zip")
         'openpyxl'
         >>> _sniff_excel_engine(b"\xd0\xcf\x11\xe0rest-of-ole2")
-        'xlrd'
+        'calamine'
     """
-    return "openpyxl" if content.startswith(_OOXML_MAGIC) else "xlrd"
+    return "openpyxl" if content.startswith(_OOXML_MAGIC) else "calamine"
 
 
 def _download_workbook(force_refresh: bool = False) -> pd.ExcelFile:
@@ -196,7 +196,7 @@ def _download_workbook(force_refresh: bool = False) -> pd.ExcelFile:
     try:
         response = session.get(DATA_URL, timeout=60)
         response.raise_for_status()
-        return pd.ExcelFile(io.BytesIO(response.content), engine=_sniff_excel_engine(response.content))
+        return ExcelFile(io.BytesIO(response.content), engine=_sniff_excel_engine(response.content))
     except Exception as e:  # noqa: BLE001 - re-wrapped as a domain error
         raise BoEDataError(f"Failed to fetch BoE base rate workbook from {DATA_URL}: {e}") from e
 

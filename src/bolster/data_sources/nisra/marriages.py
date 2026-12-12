@@ -50,6 +50,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from bolster.utils.excel import read_excel
+
 from ._base import NISRAValidationError, download_file, find_publication_link
 
 logger = logging.getLogger(__name__)
@@ -109,7 +111,7 @@ def parse_marriages_file(file_path: str | Path) -> pd.DataFrame:
     try:
         # Read the Marriages sheet
         # Skip the header rows (first 3 rows) and read from row 4
-        df_raw = pd.read_excel(
+        df_raw = read_excel(
             file_path,
             sheet_name="Marriages",
             skiprows=3,  # Skip "All Marriages" title rows
@@ -381,7 +383,7 @@ def parse_civil_partnerships_file(file_path: str | Path) -> pd.DataFrame:
         # Row 2: "All Civil Partnerships"
         # Row 3: Headers (Month of Registration, 2006, 2007, ...)
         # Row 4+: Data (January, February, ...)
-        df_raw = pd.read_excel(
+        df_raw = read_excel(
             file_path,
             sheet_name="Civil Partnerships",
             header=None,

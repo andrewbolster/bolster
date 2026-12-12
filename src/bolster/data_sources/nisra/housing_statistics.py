@@ -45,7 +45,7 @@ from typing import TYPE_CHECKING, cast
 
 import pandas as pd
 
-from bolster.utils.excel import find_marker_row, parse_sheet
+from bolster.utils.excel import ExcelFile, find_marker_row, parse_sheet
 from bolster.utils.geography import LGDS
 from bolster.utils.text import collapse_whitespace
 from bolster.utils.web import fetch_soup, scrape_file_links
@@ -108,7 +108,7 @@ def _section1_url(edition: str, page_url: str, force_refresh: bool) -> str:
 def _open_workbook(path: str | Path) -> pd.ExcelFile:
     """Open a workbook with the engine its extension implies (ODS needs ``odfpy``)."""
     engine = "odf" if str(path).lower().endswith(".ods") else "openpyxl"
-    return pd.ExcelFile(path, engine=engine)
+    return ExcelFile(path, engine=engine)
 
 
 def _find_table(workbook: pd.ExcelFile) -> tuple[pd.DataFrame, str] | None:

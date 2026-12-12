@@ -52,6 +52,7 @@ from typing import cast
 import pandas as pd
 from bs4 import BeautifulSoup, Tag
 
+from bolster.utils.excel import read_excel
 from bolster.utils.web import session
 
 from ._base import HEALTH_NI_BASE_URL, NISRAValidationError, download_file, make_absolute_url
@@ -203,9 +204,9 @@ def _parse_cpr_trend(file_path: str | Path, content: bytes | None = None) -> lis
     if content is not None:
         from io import BytesIO
 
-        df = pd.read_excel(BytesIO(content), sheet_name="Table 2.2", header=None)
+        df = read_excel(BytesIO(content), sheet_name="Table 2.2", header=None)
     else:
-        df = pd.read_excel(file_path, sheet_name="Table 2.2", header=None)
+        df = read_excel(file_path, sheet_name="Table 2.2", header=None)
 
     records = []
 
@@ -283,9 +284,9 @@ def _parse_referrals_trend(file_path: str | Path, content: bytes | None = None) 
     if content is not None:
         from io import BytesIO
 
-        df = pd.read_excel(BytesIO(content), sheet_name="Table 2.9", header=None)
+        df = read_excel(BytesIO(content), sheet_name="Table 2.9", header=None)
     else:
-        df = pd.read_excel(file_path, sheet_name="Table 2.9", header=None)
+        df = read_excel(file_path, sheet_name="Table 2.9", header=None)
 
     records = []
     header_trusts = []
@@ -372,9 +373,9 @@ def _parse_cpr_snapshot(file_path: str | Path, content: bytes | None = None) -> 
     if content is not None:
         from io import BytesIO
 
-        df = pd.read_excel(BytesIO(content), sheet_name="Table 2.1", header=None)
+        df = read_excel(BytesIO(content), sheet_name="Table 2.1", header=None)
     else:
-        df = pd.read_excel(file_path, sheet_name="Table 2.1", header=None)
+        df = read_excel(file_path, sheet_name="Table 2.1", header=None)
 
     records = []
 
@@ -429,9 +430,9 @@ def _parse_investigations_trend(file_path: str | Path, content: bytes | None = N
     if content is not None:
         from io import BytesIO
 
-        df = pd.read_excel(BytesIO(content), sheet_name="Table 2.12", header=None)
+        df = read_excel(BytesIO(content), sheet_name="Table 2.12", header=None)
     else:
-        df = pd.read_excel(file_path, sheet_name="Table 2.12", header=None)
+        df = read_excel(file_path, sheet_name="Table 2.12", header=None)
 
     records = []
     header_years: list[int] = []
@@ -514,9 +515,9 @@ def _parse_abuse_category_trend(file_path: str | Path, content: bytes | None = N
     if content is not None:
         from io import BytesIO
 
-        df = pd.read_excel(BytesIO(content), sheet_name="Table 2.5", header=None)
+        df = read_excel(BytesIO(content), sheet_name="Table 2.5", header=None)
     else:
-        df = pd.read_excel(file_path, sheet_name="Table 2.5", header=None)
+        df = read_excel(file_path, sheet_name="Table 2.5", header=None)
 
     records = []
     header_years: list[int] = []

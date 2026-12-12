@@ -15,6 +15,7 @@ from click.testing import CliRunner
 from bolster.cli import cli
 from bolster.data_sources.dfi import mais3_road_casualties as m
 from bolster.data_sources.dfi.mais3_road_casualties import Mais3DataNotFoundError, Mais3ValidationError
+from bolster.utils.excel import ExcelFile
 from tests.frames import ragged_frame
 
 _PUB = "/publications/clinically-serious-injured-mais-3-road-casualties-northern-ireland-"
@@ -176,7 +177,7 @@ def build(tmp_path):
         if edit is not None:
             edit(sheets)
         path = write_workbook(sheets, tmp_path / f"w{next(counter)}.xlsx")
-        return patch.object(m, "_open", return_value=pd.ExcelFile(path))
+        return patch.object(m, "_open", return_value=ExcelFile(path))
 
     return _build
 

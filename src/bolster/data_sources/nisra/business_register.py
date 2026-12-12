@@ -31,6 +31,7 @@ from typing import cast
 
 import pandas as pd
 
+from bolster.utils.excel import read_excel
 from bolster.utils.web import session
 
 from ._base import NISRADataError, NISRADataNotFoundError, NISRAValidationError, download_file
@@ -127,7 +128,7 @@ def get_businesses_by_industry(force_refresh: bool = False) -> pd.DataFrame:
     path = download_file(url, cache_ttl_hours=24 * 30, force_refresh=force_refresh)
 
     try:
-        raw = pd.read_excel(path, sheet_name=_SHEET_INDUSTRY, engine="openpyxl", header=None)
+        raw = read_excel(path, sheet_name=_SHEET_INDUSTRY, engine="openpyxl", header=None)
     except Exception as e:
         raise NISRADataError(f"Failed to parse IDBR industry sheet: {e}") from e
 
@@ -153,7 +154,7 @@ def get_businesses_by_legal_status(force_refresh: bool = False) -> pd.DataFrame:
     path = download_file(url, cache_ttl_hours=24 * 30, force_refresh=force_refresh)
 
     try:
-        raw = pd.read_excel(path, sheet_name=_SHEET_LEGAL_STATUS, engine="openpyxl", header=None)
+        raw = read_excel(path, sheet_name=_SHEET_LEGAL_STATUS, engine="openpyxl", header=None)
     except Exception as e:
         raise NISRADataError(f"Failed to parse IDBR legal status sheet: {e}") from e
 
@@ -185,7 +186,7 @@ def get_businesses_by_lgd(force_refresh: bool = False) -> pd.DataFrame:
     path = download_file(url, cache_ttl_hours=24 * 30, force_refresh=force_refresh)
 
     try:
-        raw = pd.read_excel(path, sheet_name=_SHEET_LGD, engine="openpyxl", header=None)
+        raw = read_excel(path, sheet_name=_SHEET_LGD, engine="openpyxl", header=None)
     except Exception as e:
         raise NISRADataError(f"Failed to parse IDBR LGD sheet: {e}") from e
 

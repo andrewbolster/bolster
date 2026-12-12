@@ -56,6 +56,8 @@ from typing import cast
 
 import pandas as pd
 
+from bolster.utils.excel import read_excel
+
 from ._base import NISRADataNotFoundError, download_file
 
 logger = logging.getLogger(__name__)
@@ -197,7 +199,7 @@ def parse_personal_wellbeing(file_path: str | Path) -> pd.DataFrame:
     for metric, sheet_name in sheet_configs.items():
         try:
             # Read the sheet
-            df_raw = pd.read_excel(
+            df_raw = read_excel(
                 file_path,
                 sheet_name=sheet_name,
                 header=None,
@@ -263,7 +265,7 @@ def parse_loneliness(file_path: str | Path) -> pd.DataFrame:
     """
     logger.info(f"Parsing loneliness from {file_path}")
 
-    df_raw = pd.read_excel(
+    df_raw = read_excel(
         file_path,
         sheet_name="Loneliness - some of the time",
         header=None,
@@ -320,7 +322,7 @@ def parse_self_efficacy(file_path: str | Path) -> pd.DataFrame:
     """
     logger.info(f"Parsing self-efficacy from {file_path}")
 
-    df_raw = pd.read_excel(
+    df_raw = read_excel(
         file_path,
         sheet_name="Self-efficacy_avg",
         header=None,

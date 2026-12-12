@@ -55,6 +55,7 @@ from typing import cast
 import pandas as pd
 from bs4 import BeautifulSoup, Tag
 
+from bolster.utils.excel import read_excel
 from bolster.utils.web import session
 
 from . import births, deaths, population
@@ -489,7 +490,7 @@ def parse_official_migration_file(file_path: Path) -> pd.DataFrame:
     try:
         # Read Table 1.1 - Net International Migration time series
         # skiprows=2 to skip title and subtitle rows
-        df = pd.read_excel(file_path, sheet_name="Table 1.1", skiprows=2)
+        df = read_excel(file_path, sheet_name="Table 1.1", skiprows=2)
     except Exception as e:
         raise NISRAValidationError(f"Failed to read Table 1.1 from {file_path}: {e}") from e
 

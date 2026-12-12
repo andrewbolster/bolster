@@ -54,7 +54,7 @@ from typing import cast
 
 import pandas as pd
 
-from bolster.utils.excel import parse_sheet
+from bolster.utils.excel import ExcelFile, parse_sheet, read_excel
 from bolster.utils.web import session
 
 from ._base import NISRADataNotFoundError, download_file
@@ -172,7 +172,7 @@ def parse_nicei_indices(file_path: str | Path) -> pd.DataFrame:
     logger.info(f"Parsing NICEI indices from: {file_path}")
 
     # Read Table 1 - skip the title row, use row 2 as header
-    df = pd.read_excel(file_path, sheet_name="Table 1", skiprows=1)
+    df = read_excel(file_path, sheet_name="Table 1", skiprows=1)
 
     # Rename columns to match the actual content
     # Row 2 has: Year, Quarter, NICEI, Private Sector, Public Sector, Services, Production, Construction, Agriculture
@@ -248,7 +248,7 @@ def parse_nicei_contributions(file_path: str | Path) -> pd.DataFrame:
 
     # Table numbers shift when NISRA adds tables (11 -> 12 in Q2 2026), so find the sheet by title.
     # Multi-row header structure: skip the title row, next 2 rows are headers.
-    workbook = pd.ExcelFile(file_path)
+    workbook = ExcelFile(file_path)
     df = parse_sheet(workbook, _find_contributions_sheet(workbook), skiprows=2)
 
     # Rename columns based on the structure

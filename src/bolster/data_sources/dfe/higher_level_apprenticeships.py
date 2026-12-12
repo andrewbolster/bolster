@@ -55,7 +55,7 @@ import re
 import pandas as pd
 
 from bolster.utils.cache import CachedDownloader, bind_download_file
-from bolster.utils.excel import find_marker_row
+from bolster.utils.excel import find_marker_row, read_excel
 from bolster.utils.text import clean_column_name as _clean_column
 from bolster.utils.web import find_publication_link
 
@@ -121,7 +121,7 @@ def list_tables(force_refresh: bool = False) -> pd.DataFrame:
         True
     """
     path = download_file(get_workbook_url(force_refresh=force_refresh), force_refresh=force_refresh)
-    contents = pd.read_excel(path, sheet_name="Contents", header=1)
+    contents = read_excel(path, sheet_name="Contents", header=1)
     contents = contents[contents["Worksheet name"] != "Notes"].copy()
     contents["table_id"] = contents["Worksheet name"].str.replace("Table ", "", regex=False)
     contents["sheet_name"] = "Table_" + contents["table_id"]
@@ -158,7 +158,7 @@ def get_table(table_id: str, force_refresh: bool = False) -> pd.DataFrame:
     sheet_name = match["sheet_name"].iloc[0]
 
     path = download_file(get_workbook_url(force_refresh=force_refresh), force_refresh=force_refresh)
-    sheet = pd.read_excel(path, sheet_name=sheet_name, header=None)
+    sheet = read_excel(path, sheet_name=sheet_name, header=None)
 
     marker_row = find_marker_row(sheet, lambda v: isinstance(v, str) and "worksheet contains" in v.lower())
     if marker_row is None:

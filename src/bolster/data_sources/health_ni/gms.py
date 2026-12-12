@@ -60,6 +60,7 @@ from collections.abc import Set as AbstractSet
 
 import pandas as pd
 
+from bolster.utils.excel import ExcelFile
 from bolster.utils.timestamps import as_timestamp
 
 from ._base import (
@@ -472,7 +473,7 @@ def parse_quarterly_patients_by_practice(workbook: pd.ExcelFile) -> pd.DataFrame
 
 def _open_workbook(url: str, force_refresh: bool) -> pd.ExcelFile:
     path = download_file(url, cache_ttl_hours=_CACHE_TTL_HOURS, force_refresh=force_refresh)
-    return pd.ExcelFile(path, engine="openpyxl")
+    return ExcelFile(path, engine="openpyxl")
 
 
 def get_latest_quarterly_data(force_refresh: bool = False) -> pd.DataFrame:

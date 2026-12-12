@@ -44,6 +44,7 @@ from typing import Any
 import pandas as pd
 
 from bolster.utils.cache import CachedDownloader, bind_download_file, load_workbook
+from bolster.utils.excel import read_excel
 from bolster.utils.text import collapse_whitespace
 from bolster.utils.web import scrape_file_links
 
@@ -514,7 +515,7 @@ def open_workbook(page_url: str, force_refresh: bool = False) -> pd.ExcelFile:
 def workbook_survey_year(workbook: pd.ExcelFile) -> int:
     """The survey year named in the workbook's ``Contents`` sheet title."""
     try:
-        contents = pd.read_excel(workbook, sheet_name="Contents", header=None)
+        contents = read_excel(workbook, sheet_name="Contents", header=None)
     except ValueError as exc:
         raise NISRAValidationError("Workbook has no 'Contents' sheet") from exc
     for value in contents.iloc[:, 0].dropna().head(3):
@@ -538,7 +539,7 @@ def list_tables(workbook: pd.ExcelFile) -> pd.DataFrame:
     """One row per table sheet: ``table``, ``sheet`` and the published ``title``."""
     rows = []
     for table, sheet in table_sheets(workbook).items():
-        first = pd.read_excel(workbook, sheet_name=sheet, header=None, nrows=1)
+        first = read_excel(workbook, sheet_name=sheet, header=None, nrows=1)
         match = _TITLE_RE.match(_text(first.iloc[0, 0])) if not first.empty else None
         rows.append({"table": table, "sheet": sheet.strip(), "title": match.group(3).strip() if match else ""})
     return pd.DataFrame(rows, columns=["table", "sheet", "title"])
@@ -554,7 +555,7 @@ def read_table(workbook: pd.ExcelFile, table: str, title_contains: str, survey_y
     sheets = table_sheets(workbook)
     if table not in sheets:
         raise NISRADataNotFoundError(f"Table {table!r} is not in the workbook (has {sorted(sheets)})")
-    sheet = pd.read_excel(workbook, sheet_name=sheets[table], header=None)
+    sheet = read_excel(workbook, sheet_name=sheets[table], header=None)
     frame = parse_table_sheet(sheet, sheets[table], survey_year)
     if title_contains.lower() not in frame["table_title"].iloc[0].lower():
         raise NISRAValidationError(

@@ -70,6 +70,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from bolster.utils.excel import ExcelFile, read_excel
+
 from ._base import (
     NISRAValidationError,
     download_file,
@@ -183,7 +185,7 @@ def _parse_inpatient_sheet(file_path: str | Path, sheet_name: str) -> pd.DataFra
         Long-format DataFrame with columns: management, quarter_ending, trust,
         specialty, programme_of_care, weeks_waited_band, patients_waiting.
     """
-    df = pd.read_excel(file_path, sheet_name=sheet_name)
+    df = read_excel(file_path, sheet_name=sheet_name)
 
     # Select only columns that exist (band cols may differ between sheets)
     available_band_cols = [c for c in IP_BAND_COLS if c in df.columns]
@@ -226,7 +228,7 @@ def _parse_outpatient_sheet(file_path: str | Path, sheet_name: str) -> pd.DataFr
         Long-format DataFrame with columns: quarter_ending, trust, specialty,
         programme_of_care, weeks_waited_band, patients_waiting.
     """
-    df = pd.read_excel(file_path, sheet_name=sheet_name)
+    df = read_excel(file_path, sheet_name=sheet_name)
 
     available_band_cols = [c for c in OP_BAND_COLS if c in df.columns]
     select_cols = OP_ID_COLS + available_band_cols + ["Total Waiting"]
@@ -270,7 +272,7 @@ def _parse_file(file_path: str | Path, waiting_type: str) -> pd.DataFrame:
     Returns:
         Long-format DataFrame.
     """
-    with pd.ExcelFile(file_path) as xl:
+    with ExcelFile(file_path) as xl:
         sheet_names = xl.sheet_names
 
     parts = []
@@ -347,7 +349,7 @@ def parse_elective_waiting_times_file(file_path: str | Path) -> pd.DataFrame:
     Raises:
         NISRAValidationError: If neither expected sheet is found in the file.
     """
-    with pd.ExcelFile(file_path) as xl:
+    with ExcelFile(file_path) as xl:
         sheet_names = xl.sheet_names
 
     target_sheet = _resolve_sheet(sheet_names, SHEET_PRE_ENCOMPASS_CANDIDATES) or _resolve_sheet(
@@ -355,7 +357,7 @@ def parse_elective_waiting_times_file(file_path: str | Path) -> pd.DataFrame:
     )
     if target_sheet is None:
         raise NISRAValidationError(f"No data sheets found in {file_path}")
-    probe = pd.read_excel(file_path, sheet_name=target_sheet, nrows=0)
+    probe = read_excel(file_path, sheet_name=target_sheet, nrows=0)
 
     waiting_type = "inpatient_day_case" if "Management" in probe.columns else "outpatient"
     return _parse_file(file_path, waiting_type)

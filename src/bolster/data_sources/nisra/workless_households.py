@@ -52,6 +52,8 @@ from typing import TYPE_CHECKING
 
 import pandas as pd
 
+from bolster.utils.excel import read_excel
+
 from ._base import (
     NISRADataNotFoundError,
     NISRAValidationError,
@@ -161,7 +163,7 @@ def _read_ons_sheet(path, sheet: str) -> pd.DataFrame:
     Raises:
         NISRAValidationError: If the worksheet layout is not as expected.
     """
-    raw = pd.read_excel(path, sheet_name=sheet, header=None)
+    raw = read_excel(path, sheet_name=sheet, header=None)
 
     header_rows = raw.index[raw[0].astype(str).str.strip() == _HEADER_LABEL]
     if len(header_rows) == 0:
@@ -311,7 +313,7 @@ def _read_nisra_table(sheet: str, force_refresh: bool = False) -> pd.DataFrame:
     url = get_latest_publication_url(force_refresh=force_refresh)
     path = download_file(url, cache_ttl_hours=24, force_refresh=force_refresh)
 
-    raw = pd.read_excel(path, sheet_name=sheet, header=None)
+    raw = read_excel(path, sheet_name=sheet, header=None)
 
     # Every sheet opens with four lines of preamble, then a header row whose
     # second cell names the measure. That second cell is the only reliable

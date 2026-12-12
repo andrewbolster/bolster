@@ -17,6 +17,7 @@ import pandas as pd
 import pytest
 
 from bolster.data_sources.nisra import population
+from bolster.utils.excel import read_excel
 
 
 class TestPopulationDataIntegrity:
@@ -329,7 +330,7 @@ class TestAreaOptions:
         assert list(df["area_name"]) == ["Belfast Trust"]
 
     def test_area_options_maps_names_to_raw_values(self, flat_file):
-        df = pd.read_excel(flat_file, sheet_name="Flat")
+        df = read_excel(flat_file, sheet_name="Flat")
         assert population._area_options(df) == {
             "Northern Ireland": "1. Northern Ireland",
             "Local Government Districts": "2. Local Government Districts (LGD2014)",

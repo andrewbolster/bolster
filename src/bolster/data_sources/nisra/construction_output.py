@@ -51,6 +51,7 @@ from typing import cast
 
 import pandas as pd
 
+from bolster.utils.excel import read_excel
 from bolster.utils.web import session
 
 from ._base import NISRADataNotFoundError, download_file
@@ -159,7 +160,7 @@ def parse_construction_file(file_path: str | Path) -> pd.DataFrame:
 
     # Read Table 1.1: Main construction output indices
     # Skip first 4 rows to get to the header
-    df = pd.read_excel(file_path, sheet_name="Table_1.1", skiprows=4)
+    df = read_excel(file_path, sheet_name="Table_1.1", skiprows=4)
 
     # Drop empty columns
     df = df.dropna(axis=1, how="all")

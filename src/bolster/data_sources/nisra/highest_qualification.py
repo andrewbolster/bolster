@@ -52,6 +52,7 @@ import re
 
 import pandas as pd
 
+from bolster.utils.excel import read_excel
 from bolster.utils.text import clean_column_name
 
 from ._base import NISRADataNotFoundError, NISRAValidationError, download_file, find_publication_link
@@ -127,7 +128,7 @@ def _read_blocks(path, sheet_name: str) -> list[tuple[str, pd.DataFrame]]:
     Raises:
         NISRADataNotFoundError: If no ``"Table ..."`` title row is found.
     """
-    sheet = pd.read_excel(path, sheet_name=sheet_name, header=None)
+    sheet = read_excel(path, sheet_name=sheet_name, header=None)
     title_rows = [
         index
         for index in range(len(sheet))

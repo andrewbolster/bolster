@@ -11,6 +11,7 @@ import pandas as pd
 import pytest
 
 from bolster.data_sources.dfc import gambling_licensing as g
+from bolster.utils.excel import ExcelFile
 from tests.frames import ragged_frame
 
 # ---------------------------------------------------------------------------
@@ -392,7 +393,7 @@ def _workbook(tables):
         for name, rows in tables.items():
             ragged_frame(rows).to_excel(writer, sheet_name=name, header=False, index=False)
     buffer.seek(0)
-    return pd.ExcelFile(buffer)
+    return ExcelFile(buffer)
 
 
 @pytest.fixture

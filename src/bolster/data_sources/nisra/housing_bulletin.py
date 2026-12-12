@@ -56,7 +56,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 import pandas as pd
 
-from bolster.utils.excel import parse_sheet
+from bolster.utils.excel import ExcelFile, parse_sheet
 from bolster.utils.fallback import PinnedRelease, ResolvedUrl, mark_fallback, resolve_url
 from bolster.utils.geography import LGDS, UnknownLGDError, lgd_code, lgd_name
 from bolster.utils.web import find_publication_link
@@ -169,7 +169,7 @@ def get_latest_publication_url(allow_fallback: bool = False) -> str:
 def _open_workbook(file_path: str | Path) -> pd.ExcelFile:
     """Open the bulletin workbook with the engine its extension implies."""
     engine = "odf" if str(file_path).lower().endswith(".ods") else "openpyxl"
-    return pd.ExcelFile(file_path, engine=engine)
+    return ExcelFile(file_path, engine=engine)
 
 
 def _load_sheet(file_path: str | Path, sheet: str) -> pd.DataFrame:

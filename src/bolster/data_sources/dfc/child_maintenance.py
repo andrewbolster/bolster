@@ -73,7 +73,7 @@ import pandas as pd
 from bs4 import Tag  # noqa: TC002 (used inside `cast(...)`, evaluated at runtime)
 
 from bolster.utils.cache import CachedDownloader, bind_download_file
-from bolster.utils.excel import parse_sheet
+from bolster.utils.excel import ExcelFile, parse_sheet
 from bolster.utils.text import MONTH_TOKEN_PATTERN, month_number
 from bolster.utils.timestamps import as_timestamp
 from bolster.utils.web import fetch_soup, scrape_file_links
@@ -680,7 +680,7 @@ def parse_workbook(file_path: Path) -> pd.DataFrame:
         CMSDataError: If the workbook contains no parseable tables.
     """
     content = Path(file_path).read_bytes()
-    workbook = pd.ExcelFile(io.BytesIO(content))
+    workbook = ExcelFile(io.BytesIO(content))
 
     records: list[dict] = []
     for sheet in workbook.sheet_names:

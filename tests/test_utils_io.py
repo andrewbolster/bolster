@@ -6,6 +6,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
+from bolster.utils.excel import read_excel
 from bolster.utils.io import save_xls
 
 
@@ -26,7 +27,7 @@ class TestSaveXls:
 
         try:
             # Verify file was created and can be read
-            loaded_data = pd.read_excel(tmp_path, sheet_name=None)
+            loaded_data = read_excel(tmp_path, sheet_name=None)
 
             assert len(loaded_data) == 2
             assert "Sheet1" in loaded_data
@@ -64,7 +65,7 @@ class TestSaveXls:
 
             # Reset and verify we can read it
             tmp.seek(0)
-            loaded_data = pd.read_excel(tmp, sheet_name=None)
+            loaded_data = read_excel(tmp, sheet_name=None)
 
             assert len(loaded_data) == 1
             assert "TestSheet" in loaded_data

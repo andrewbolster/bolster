@@ -64,7 +64,7 @@ from typing import cast
 import bs4
 import pandas as pd
 
-from bolster.utils.excel import find_marker_row
+from bolster.utils.excel import ExcelFile, find_marker_row, read_excel
 from bolster.utils.text import clean_column_name
 from bolster.utils.web import session
 
@@ -156,7 +156,7 @@ def get_workbook_urls() -> dict[str, str]:
 
 def _data_sheet_name(path) -> str:
     """Return the first sheet name that isn't the workbook's "Data Warning" cover sheet."""
-    with pd.ExcelFile(path) as workbook:
+    with ExcelFile(path) as workbook:
         names = [name for name in workbook.sheet_names if name.strip().lower() != "data warning"]
     if not names:
         raise NISRADataNotFoundError(f"No data sheet found in {path}")
@@ -166,7 +166,7 @@ def _data_sheet_name(path) -> str:
 def _parse_flat_sheet(path) -> pd.DataFrame:
     """Parse a tidy, single-header-row sheet (the specialty/TFC file shape)."""
     sheet_name = _data_sheet_name(path)
-    table = pd.read_excel(path, sheet_name=sheet_name)
+    table = read_excel(path, sheet_name=sheet_name)
     table.columns = [_clean_column(c) for c in table.columns]
     return table
 
@@ -178,7 +178,7 @@ def _parse_single_table_sheet(path) -> pd.DataFrame:
     row, one or more blank rows, then the header row and data.
     """
     sheet_name = _data_sheet_name(path)
-    sheet = pd.read_excel(path, sheet_name=sheet_name, header=None)
+    sheet = read_excel(path, sheet_name=sheet_name, header=None)
 
     marker_row = find_marker_row(sheet, lambda v: isinstance(v, str) and "worksheet contains" in v.lower())
     if marker_row is None:

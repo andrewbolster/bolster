@@ -14,6 +14,7 @@ from click.testing import CliRunner
 from bolster.cli import cli
 from bolster.data_sources.health_ni import smoking_cessation as sc
 from bolster.data_sources.health_ni._base import NISRADataNotFoundError, NISRAValidationError
+from bolster.utils.excel import ExcelFile
 
 _PAGE_LINKS = "bolster.data_sources.health_ni.smoking_cessation.scrape_file_links"
 _OPEN = "bolster.data_sources.health_ni.smoking_cessation._open"
@@ -157,7 +158,7 @@ def write_workbook(path, sheets):
         for row in rows:
             ws.append(row)
     wb.save(path)
-    return pd.ExcelFile(path)
+    return ExcelFile(path)
 
 
 @pytest.fixture

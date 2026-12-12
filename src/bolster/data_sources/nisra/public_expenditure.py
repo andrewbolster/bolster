@@ -52,7 +52,7 @@ import pandas as pd
 
 from bolster.data_sources.nisra.pxstat import read_dataset
 from bolster.utils.embedded_downloads import extract_embedded_files
-from bolster.utils.excel import find_marker_row, parse_sheet
+from bolster.utils.excel import ExcelFile, find_marker_row, parse_sheet
 from bolster.utils.text import parse_financial_year
 from bolster.utils.web import session
 
@@ -206,7 +206,7 @@ def _read_dashboard_workbook(force_refresh: bool = False) -> pd.DataFrame:
     if not workbooks:
         raise NISRADataNotFoundError(f"No embedded workbook found on {DASHBOARD_URL}")
 
-    raw = _find_detail_sheet(pd.ExcelFile(io.BytesIO(workbooks[0].content)))
+    raw = _find_detail_sheet(ExcelFile(io.BytesIO(workbooks[0].content)))
     header_row = find_marker_row(raw, lambda v: str(v).strip() == "Department", max_rows=20)
     if header_row is None:
         raise NISRADataNotFoundError(

@@ -25,7 +25,7 @@ src/bolster/
 │   ├── cache.py        # CachedDownloader, bind_download_file, load_workbook
 │   ├── coverage.py     # build_catalogue, match_title: label a publication title covered / possible overlap / not covered
 │   ├── embedded_downloads.py  # read_tables: figures/tables from base64 data: download links
-│   ├── excel.py        # find_marker_row
+│   ├── excel.py        # find_marker_row, read_excel, ExcelFile, excel_engine: engine-naming Excel openers
 │   ├── fallback.py     # resolve_url, mark_fallback: strict-by-default pinned fallbacks (allow_fallback)
 │   ├── fuzzy.py        # fuzzy_match: stdlib fuzzy ranking of candidate strings
 │   ├── htmlwidgets.py  # extract_widgets, plotly_frame: Plotly data from R htmlwidgets pages
@@ -259,6 +259,7 @@ rather than defining a local copy:
 | `financial_year_label(start_year)`, `parse_financial_year(label)` (`utils.text`) | `2024` → `"2024/25"`; `"2024-25"`/`"2024/25"` → `("2024/25", 2024)`, raising `ValueError` unless the years are consecutive. Wrap in your module's own error class by catching `ValueError` |
 | `collapse_whitespace(value)`, `clean_label(value)` (`utils.text`) | Collapse runs of whitespace (including non-breaking spaces) in a label; `clean_label` also returns `""` for `None`/`NaN`/`NA`. Footnote-marker stripping stays module-specific because publishers' markers differ |
 | `find_marker_row(sheet, predicate, max_rows=10)` (`utils.excel`) | Index of the first row in the first `max_rows` whose column 0 satisfies `predicate`, else `None`. Callers raise their own module error on `None` |
+| `read_excel(io, ...)`, `ExcelFile(io, ...)`, `excel_engine(source)` (`utils.excel`) | Drop-in for `pd.read_excel`/`pd.ExcelFile` that names the engine from the file content (openpyxl for .xlsx, calamine for .xls, odf for .ods), so pandas 3.1 emits no engine-default or xlrd warning. Use these, never the bare `pd.` versions |
 | `load_workbook(url, download_file, **kwargs)` (`utils.cache`) | Download via the module's `download_file` and open as `pd.ExcelFile`; kwargs (`force_refresh`, `cache_ttl_hours`) pass through |
 
 `find_marker_row` is for "where does the header start"; it is not a fit for

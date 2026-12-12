@@ -52,7 +52,7 @@ import re
 import pandas as pd
 
 from bolster.utils.cache import CachedDownloader, bind_download_file
-from bolster.utils.excel import find_marker_row
+from bolster.utils.excel import find_marker_row, read_excel
 from bolster.utils.text import clean_column_name as _clean_column
 from bolster.utils.web import find_publication_link
 
@@ -115,7 +115,7 @@ def _parse_wide_table(path, sheet_name: str) -> pd.DataFrame:
     Raises:
         DfEDataNotFoundError: If the sheet has no "Mode and Year" header row.
     """
-    sheet = pd.read_excel(path, sheet_name=sheet_name, header=None)
+    sheet = read_excel(path, sheet_name=sheet_name, header=None)
 
     header_row = find_marker_row(sheet, lambda v: str(v).strip() == "Mode and Year")
     if header_row is None:

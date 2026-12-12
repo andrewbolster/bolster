@@ -59,6 +59,7 @@ import pandas as pd
 from bs4 import Tag  # noqa: TC002 (used inside `cast(...)`, evaluated at runtime)
 
 from bolster.utils.cache import CachedDownloader, bind_download_file
+from bolster.utils.excel import read_excel
 from bolster.utils.web import fetch_soup, scrape_file_links
 
 logger = logging.getLogger(__name__)
@@ -608,7 +609,7 @@ def parse_data(file_path: Path) -> pd.DataFrame:
     """
     path = Path(file_path)
     engine = "odf" if path.suffix.lower() == ".ods" else None
-    sheets = pd.read_excel(path, sheet_name=None, engine=engine, header=None)
+    sheets = read_excel(path, sheet_name=None, engine=engine, header=None)
 
     records: list[dict] = []
     for name, frame in sheets.items():

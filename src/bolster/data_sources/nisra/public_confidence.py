@@ -47,6 +47,8 @@ from typing import cast
 
 import pandas as pd
 
+from bolster.utils.excel import read_excel
+
 from ._base import NISRADataNotFoundError, download_file
 
 logger = logging.getLogger(__name__)
@@ -153,7 +155,7 @@ def _parse_time_series_sheet(file_path: str | Path, sheet_name: str) -> pd.DataF
     Raises:
         NISRADataNotFoundError: If the header row cannot be found.
     """
-    df_raw = pd.read_excel(file_path, sheet_name=sheet_name, header=None, engine="odf")
+    df_raw = read_excel(file_path, sheet_name=sheet_name, header=None, engine="odf")
 
     # Find the header row: first row where col 0 contains "Response (%)"
     header_row_idx = None
@@ -190,7 +192,7 @@ def _parse_time_series_sheet(file_path: str | Path, sheet_name: str) -> pd.DataF
 
     # Extract data rows immediately after the header until a blank/non-data row
     records = []
-    for row_idx in range(header_row_idx + 1, len(df_raw)):  # ty: ignore[unsupported-operator]  # pandas types index and column labels as Hashable
+    for row_idx in range(header_row_idx + 1, len(df_raw)):  # pandas types index and column labels as Hashable
         row = df_raw.iloc[row_idx]
         response = row.iloc[0]
 

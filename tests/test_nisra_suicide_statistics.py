@@ -18,6 +18,7 @@ from click.testing import CliRunner
 from bolster.cli import cli
 from bolster.data_sources.nisra import suicide_statistics as ss
 from bolster.data_sources.nisra._base import NISRADataNotFoundError, NISRAValidationError
+from bolster.utils.excel import ExcelFile
 from bolster.utils.geography import LGDS
 
 if TYPE_CHECKING:
@@ -317,7 +318,7 @@ def workbook(tmp_path, monkeypatch):
         monkeypatch.setattr(
             ss, "get_publication_url", lambda year=None, force_refresh=False: (2025, "https://x/w.xlsx")
         )
-        monkeypatch.setattr(ss, "load_workbook", lambda url, download_file, **k: pd.ExcelFile(path))
+        monkeypatch.setattr(ss, "load_workbook", lambda url, download_file, **k: ExcelFile(path))
         return path
 
     install()
@@ -366,19 +367,19 @@ class TestTitles:
             pd.DataFrame([[*r, *([None] * (len(rows[4]) - len(r)))] for r in rows]).to_excel(
                 writer, sheet_name="Copy", header=False, index=False
             )
-        monkeypatch.setattr(ss, "load_workbook", lambda url, download_file, **k: pd.ExcelFile(path))
+        monkeypatch.setattr(ss, "load_workbook", lambda url, download_file, **k: ExcelFile(path))
         with pytest.raises(NISRADataNotFoundError, match="found 2"):
             ss.get_suicides_by_lgd()
 
     def test_workbook_for_another_year_is_refused(self, workbook, tmp_path, monkeypatch):
         path = write_workbook(tmp_path / "other.xlsx", cover=[["Suicides in Northern Ireland, 2024"]])
-        monkeypatch.setattr(ss, "load_workbook", lambda url, download_file, **k: pd.ExcelFile(path))
+        monkeypatch.setattr(ss, "load_workbook", lambda url, download_file, **k: ExcelFile(path))
         with pytest.raises(NISRAValidationError, match="2024"):
             ss.get_suicides_by_sex()
 
     def test_workbook_without_cover_is_refused(self, workbook, tmp_path, monkeypatch):
         path = write_workbook(tmp_path / "nocover.xlsx", cover=[["Something else"]])
-        monkeypatch.setattr(ss, "load_workbook", lambda url, download_file, **k: pd.ExcelFile(path))
+        monkeypatch.setattr(ss, "load_workbook", lambda url, download_file, **k: ExcelFile(path))
         with pytest.raises(NISRAValidationError, match="None"):
             ss.get_suicides_by_sex()
 
@@ -830,7 +831,7 @@ class TestPublisherNotes:
         pd.DataFrame([["Suicides in Northern Ireland, 2025"]]).to_excel(
             path, header=False, index=False, sheet_name="Cover"
         )
-        monkeypatch.setattr(ss, "load_workbook", lambda url, download_file, **k: pd.ExcelFile(path))
+        monkeypatch.setattr(ss, "load_workbook", lambda url, download_file, **k: ExcelFile(path))
         with pytest.raises(NISRADataNotFoundError, match="Guidance sheet and Notes sheet"):
             ss.get_publisher_notes()
 

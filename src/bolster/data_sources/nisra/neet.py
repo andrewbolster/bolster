@@ -67,6 +67,7 @@ from bolster.data_sources.nisra._base import (
     download_file,
     find_publication_link,
 )
+from bolster.utils.excel import read_excel
 from bolster.utils.timestamps import as_timestamp
 
 logger = logging.getLogger(__name__)
@@ -223,7 +224,7 @@ def parse_quarterly_series(file_path: str | Path) -> pd.DataFrame:
         >>> df['quarter_code'].iloc[0]
         'Jan-Mar'
     """
-    sheet = pd.read_excel(file_path, sheet_name=_SHEET_SERIES, header=None)
+    sheet = read_excel(file_path, sheet_name=_SHEET_SERIES, header=None)
     start = _header_row(sheet, "Quarter")
     headers = list(sheet.iloc[start])
 
@@ -320,7 +321,7 @@ def get_labour_market_status(force_refresh: bool = False) -> pd.DataFrame:
         >>> 'Total population (aged 16 to 24)' in set(df['status'])
         True
     """
-    sheet = pd.read_excel(_download(force_refresh=force_refresh), sheet_name=_SHEET_STATUS, header=None)
+    sheet = read_excel(_download(force_refresh=force_refresh), sheet_name=_SHEET_STATUS, header=None)
     df = _labelled_table(sheet, "Labour Market Status", "Number")
     return df.rename(columns={"Labour Market Status": "status", "Number": "count"})
 
@@ -339,7 +340,7 @@ def get_uk_comparison(force_refresh: bool = False) -> pd.DataFrame:
         >>> len(df)
         2
     """
-    sheet = pd.read_excel(_download(force_refresh=force_refresh), sheet_name=_SHEET_UK, header=None)
+    sheet = read_excel(_download(force_refresh=force_refresh), sheet_name=_SHEET_UK, header=None)
     df = _labelled_table(sheet, "Country", "NEET rate (%) [Note 1]")
     return df.rename(columns={"Country": "country", "NEET rate (%) [Note 1]": "neet_rate_pct"})
 
@@ -361,7 +362,7 @@ def get_neet_composition(force_refresh: bool = False) -> pd.DataFrame:
         >>> int(df['count'].max()) > 0
         True
     """
-    sheet = pd.read_excel(_download(force_refresh=force_refresh), sheet_name=_SHEET_COMPOSITION, header=None)
+    sheet = read_excel(_download(force_refresh=force_refresh), sheet_name=_SHEET_COMPOSITION, header=None)
     df = _labelled_table(sheet, "Labour Market Status", "Number")
     return df.rename(columns={"Labour Market Status": "status", "Number": "count"})
 

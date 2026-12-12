@@ -59,7 +59,7 @@ dependencies = [
     "rich>=14.2.0",
     "scipy>=1.10.1",
     "tqdm>=4.67.1",
-    "xlrd>=2.0.1",
+    "python-calamine>=0.10.0",
 ]
 
 [project.urls]

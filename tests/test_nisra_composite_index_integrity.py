@@ -16,6 +16,7 @@ import pandas as pd
 import pytest
 
 from bolster.data_sources.nisra import composite_index
+from bolster.utils.excel import ExcelFile
 
 
 class TestNICEIIndicesIntegrity:
@@ -346,7 +347,7 @@ class TestContributionsSheetDiscovery:
                 row = [None] * 6
                 row[col] = title
                 pd.DataFrame([row]).to_excel(writer, sheet_name=sheet, header=False, index=False)
-        return pd.ExcelFile(path)
+        return ExcelFile(path)
 
     def test_finds_title_in_first_column(self, tmp_path):
         wb = self._workbook(tmp_path, {"Table 11": (0, "NICEI sector contributions to quarterly change, Q3 2016")})

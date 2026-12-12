@@ -86,7 +86,7 @@ from typing import cast
 
 import pandas as pd
 
-from bolster.utils.excel import find_marker_row, parse_sheet
+from bolster.utils.excel import ExcelFile, find_marker_row, parse_sheet, read_excel
 from bolster.utils.web import scrape_file_links, session
 
 from ._base import NISRADataError, NISRADataNotFoundError, download_file
@@ -252,7 +252,7 @@ def parse_ashe_timeseries_weekly(file_path: str | Path) -> pd.DataFrame:
     logger.info(f"Parsing ASHE weekly earnings from: {file_path}")
 
     # Read Weekly sheet, skip first 4 rows to get to header
-    df = pd.read_excel(file_path, sheet_name="Weekly", skiprows=4)
+    df = read_excel(file_path, sheet_name="Weekly", skiprows=4)
 
     # Convert to long format
     records = []
@@ -292,7 +292,7 @@ def parse_ashe_timeseries_hourly(file_path: str | Path) -> pd.DataFrame:
     logger.info(f"Parsing ASHE hourly earnings from: {file_path}")
 
     # Read Hourly sheet, skip first 4 rows to get to header
-    df = pd.read_excel(file_path, sheet_name="Hourly", skiprows=4)
+    df = read_excel(file_path, sheet_name="Hourly", skiprows=4)
 
     # Convert to long format
     records = []
@@ -332,7 +332,7 @@ def parse_ashe_timeseries_annual(file_path: str | Path) -> pd.DataFrame:
     logger.info(f"Parsing ASHE annual earnings from: {file_path}")
 
     # Read Annual sheet, skip first 4 rows to get to header
-    df = pd.read_excel(file_path, sheet_name="Annual", skiprows=4)
+    df = read_excel(file_path, sheet_name="Annual", skiprows=4)
 
     # Convert to long format
     records = []
@@ -382,13 +382,13 @@ def parse_ashe_geography(file_path: str | Path, basis: str = "workplace", year: 
     # Select the correct sheet
     sheet_name = "MapA" if basis == "workplace" else "MapB"
 
-    source_year = _title_year(pd.read_excel(file_path, sheet_name=sheet_name, header=None, nrows=2).iat[1, 0])
+    source_year = _title_year(read_excel(file_path, sheet_name=sheet_name, header=None, nrows=2).iat[1, 0])
     if year is not None and year != source_year:
         raise NISRADataError(f"Expected ASHE {year} data but sheet {sheet_name} in {file_path} is titled {source_year}")
     year = source_year
 
     # Read the sheet, skip first 2 rows to get to data
-    df = pd.read_excel(file_path, sheet_name=sheet_name, skiprows=2)
+    df = read_excel(file_path, sheet_name=sheet_name, skiprows=2)
 
     # The first column has LGD names, second column has earnings
     df.columns = ["lgd", "median_weekly_earnings"]
@@ -437,7 +437,7 @@ def parse_ashe_sector(file_path: str | Path) -> pd.DataFrame:
     logger.info(f"Parsing ASHE sector data from: {file_path}")
 
     # Read Figure5 sheet, skip first 3 rows to get to header
-    df = pd.read_excel(file_path, sheet_name="Figure5", skiprows=3)
+    df = read_excel(file_path, sheet_name="Figure5", skiprows=3)
 
     # Columns should be: Year, NI Public, NI Private, UK Public, UK Private
     df.columns = ["Year", "NI Public", "NI Private", "UK Public", "UK Private"]
@@ -777,7 +777,7 @@ def parse_ashe_headline_results(
     """
     if measure is not None and measure not in ASHE_MEASURES:
         raise ValueError(f"Unknown measure: {measure}. Use one of {sorted(ASHE_MEASURES)}")
-    book = pd.ExcelFile(file_path)
+    book = ExcelFile(file_path)
     estimate_sheets = {int(m.group(1)): s for s in book.sheet_names if (m := re.match(r"Table 1\.(\d+)a\b", s))}
     cv_sheets = {int(m.group(1)): s for s in book.sheet_names if (m := re.match(r"Table 1\.(\d+)b\b", s))}
     frames = []
@@ -921,7 +921,7 @@ def _open_ods_table(year: int, table_number: int, measure: str, force_refresh: b
                 f"The ASHE {year} ODS archive {url} has no Table {table_number} {measure} file"
             )
         data = archive.read(members[0])
-    return pd.ExcelFile(io.BytesIO(data), engine="odf")
+    return ExcelFile(io.BytesIO(data), engine="odf")
 
 
 def get_ashe_headline_results(

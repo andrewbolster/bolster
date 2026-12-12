@@ -38,6 +38,7 @@ from typing import cast
 import pandas as pd
 from bs4 import BeautifulSoup, Tag
 
+from bolster.utils.excel import read_excel
 from bolster.utils.timestamps import as_timestamp
 from bolster.utils.web import session
 
@@ -185,7 +186,7 @@ def parse_qes_file(file_path: str | Path, adjusted: bool = True) -> pd.DataFrame
     sheet_name = "Table 5.2" if adjusted else "Table 5.3"
 
     try:
-        raw = pd.read_excel(file_path, sheet_name=sheet_name, header=None)
+        raw = read_excel(file_path, sheet_name=sheet_name, header=None)
     except Exception as e:
         raise NISRAValidationError(f"Failed to read QES file sheet {sheet_name}: {e}") from e
 

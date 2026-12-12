@@ -20,6 +20,7 @@ import pytest
 
 from bolster.data_sources.nisra import ashe
 from bolster.data_sources.nisra._base import NISRADataError, NISRADataNotFoundError
+from bolster.utils.excel import ExcelFile
 from tests.frames import ragged_frame
 
 HEADER = [
@@ -386,7 +387,7 @@ class TestHeadlineParsing:
 
 class TestOdsTableParsing:
     def test_lgd_one_row_per_district_group_and_total_dropped(self):
-        book = pd.ExcelFile(io.BytesIO(_lgd_ods(2026)), engine="odf")
+        book = ExcelFile(io.BytesIO(_lgd_ods(2026)), engine="odf")
         df = ashe.parse_ashe_lgd_table(book, "workplace", "weekly_pay_gross", year=2026)
 
         assert set(df["year"]) == {2026}
@@ -398,12 +399,12 @@ class TestOdsTableParsing:
         assert belfast["median"] == 701.0 and belfast["mean"] == 780.0 and belfast["median_cv"] == 2.5
 
     def test_residence_table_number(self):
-        book = pd.ExcelFile(io.BytesIO(_lgd_ods(2026, table_number=8)), engine="odf")
+        book = ExcelFile(io.BytesIO(_lgd_ods(2026, table_number=8)), engine="odf")
         df = ashe.parse_ashe_lgd_table(book, "residence", "weekly_pay_gross", year=2026)
         assert set(df["basis"]) == {"residence"} and len(df) == 6
 
     def test_sector_labels_and_placeholder_dropped(self):
-        book = pd.ExcelFile(io.BytesIO(_sector_ods(2026)), engine="odf")
+        book = ExcelFile(io.BytesIO(_sector_ods(2026)), engine="odf")
         df = ashe.parse_ashe_sector_table(book, "weekly_pay_gross", year=2026)
         assert set(df["sector"]) == {"All", "Public", "Private", "Non-profit"}
         assert "Not classified" not in set(df["sector"])
@@ -412,7 +413,7 @@ class TestOdsTableParsing:
 
     def test_unrecognised_sector_raises(self):
         rows = [["Mystery sector", "[z]", 1, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]]
-        book = pd.ExcelFile(
+        book = ExcelFile(
             io.BytesIO(
                 _ods_bytes(
                     {
@@ -427,7 +428,7 @@ class TestOdsTableParsing:
             ashe.parse_ashe_sector_table(book, "weekly_pay_gross")
 
     def test_estimates_sheet_without_cv_sheet_raises(self):
-        book = pd.ExcelFile(
+        book = ExcelFile(
             io.BytesIO(_ods_bytes({"Table7_1a_All": _sheet("Table 7 (NI).1a   Pay: Northern Ireland, 2026", [])})),
             engine="odf",
         )
@@ -435,7 +436,7 @@ class TestOdsTableParsing:
             ashe.parse_ashe_ods_table(book, 7)
 
     def test_workbook_without_the_table_raises(self):
-        book = pd.ExcelFile(io.BytesIO(_sector_ods(2026)), engine="odf")
+        book = ExcelFile(io.BytesIO(_sector_ods(2026)), engine="odf")
         with pytest.raises(NISRADataNotFoundError, match="no Table7"):
             ashe.parse_ashe_ods_table(book, 7)
 
