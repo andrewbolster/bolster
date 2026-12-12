@@ -270,7 +270,7 @@ css = [
 
 [[package]]
 name = "bolster"
-version = "0.12.29"
+version = "0.12.30"
 source = { editable = "." }
 dependencies = [
     { name = "boto3" },
@@ -289,8 +289,8 @@ dependencies = [
     { name = "pillow" },
     { name = "plotly" },
     { name = "psycopg2-binary" },
-    { name = "python-calamine" },
     { name = "pytest-cov" },
+    { name = "python-calamine" },
     { name = "recurring-ical-events" },
     { name = "requests" },
     { name = "requests-cache" },
@@ -354,8 +354,8 @@ requires-dist = [
     { name = "pillow", specifier = ">=12.2.0" },
     { name = "plotly", specifier = ">=6.5.0" },
     { name = "psycopg2-binary", specifier = ">=2.9.10" },
-    { name = "python-calamine", specifier = ">=0.10.0" },
     { name = "pytest-cov", specifier = ">=5.0.0" },
+    { name = "python-calamine", specifier = ">=0.10.0" },
     { name = "recurring-ical-events", specifier = ">=3.4.1" },
     { name = "requests", specifier = ">=2.33.1" },
     { name = "requests-cache", specifier = ">=1.2.1" },
