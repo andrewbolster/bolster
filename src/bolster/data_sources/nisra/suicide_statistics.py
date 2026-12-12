@@ -109,7 +109,7 @@ from typing import TYPE_CHECKING, cast
 import pandas as pd
 
 from bolster.utils.cache import load_workbook
-from bolster.utils.excel import find_marker_row, parse_sheet
+from bolster.utils.excel import find_marker_row, parse_count, parse_sheet
 from bolster.utils.geography import UnknownLGDError, lgd_code, lgd_name
 from bolster.utils.text import clean_label
 from bolster.utils.web import fetch_soup, scrape_file_links
@@ -289,21 +289,12 @@ def _table(edition: _Edition, key: str) -> pd.DataFrame:
 
 
 def _count(value: object, where: str) -> float:
-    """A published figure: withheld markers and empty cells become NaN, never zero.
+    """A published number; the publisher's withheld markers and blank cells become NaN, never zero.
 
     Raises:
         NISRAValidationError: If the cell is neither a number nor a withheld marker, or is negative.
     """
-    if isinstance(value, str):
-        if value.strip() in _WITHHELD:
-            return float("nan")
-        raise NISRAValidationError(f"Unexpected non-numeric value {value!r} in {where}")
-    if pd.isna(value):
-        return float("nan")
-    number = float(cast("float", value))
-    if number < 0:
-        raise NISRAValidationError(f"Negative value {value!r} in {where}")
-    return number
+    return parse_count(value, where, suppressed=_WITHHELD, error_cls=NISRAValidationError)
 
 
 def _year(value: object, where: str) -> int:

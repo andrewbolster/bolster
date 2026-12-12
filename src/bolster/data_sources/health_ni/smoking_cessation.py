@@ -85,13 +85,12 @@ Example:
 
 import logging
 import re
-from typing import cast
 
 import pandas as pd
 
 from bolster.data_sources.nisra.pxstat import PxStatError, read_dataset
 from bolster.utils.cache import CachedDownloader, bind_download_file, load_workbook
-from bolster.utils.excel import parse_sheet
+from bolster.utils.excel import parse_count, parse_sheet, read_table_by_title, sheet_titles
 from bolster.utils.text import clean_label, parse_financial_year
 from bolster.utils.web import scrape_file_links
 
@@ -703,14 +702,8 @@ def _normalise_title(title: object) -> str:
 
 
 def _sheet_titles(workbook: pd.ExcelFile) -> dict[str, str]:
-    """Sheet name to table title for every sheet whose first cell is a ``Table N:`` title."""
-    titles = {}
-    for sheet in workbook.sheet_names:
-        first = parse_sheet(workbook, str(sheet), header=None, nrows=1, usecols=[0])
-        text = clean_label(first.iat[0, 0]) if first.size else ""
-        if _TITLE_PREFIX_RE.match(text):
-            titles[str(sheet)] = text
-    return titles
+    """Sheet name to table title as published, for every sheet whose first cell is a ``Table N:`` title."""
+    return sheet_titles(workbook, title_re=_TITLE_PREFIX_RE)
 
 
 def list_bulletin_tables(force_refresh: bool = False) -> pd.DataFrame:
@@ -738,30 +731,24 @@ def _read_table(workbook: pd.ExcelFile, title: str) -> tuple[pd.DataFrame, str]:
     Raises:
         NISRADataNotFoundError: If no sheet, or more than one sheet, has that title.
     """
-    wanted = [(sheet, found) for sheet, found in _sheet_titles(workbook).items() if _normalise_title(found) == title]
-    if not wanted:
-        raise NISRADataNotFoundError(f"No table titled {title!r} in the bulletin workbook")
-    if len(wanted) > 1:
-        raise NISRADataNotFoundError(f"Table title {title!r} matches several sheets: {[s for s, _ in wanted]}")
-    return parse_sheet(workbook, wanted[0][0], header=None), wanted[0][1]
+    found, sheet = read_table_by_title(
+        workbook,
+        title,
+        title_re=_TITLE_PREFIX_RE,
+        normalise=_normalise_title,
+        error_cls=NISRADataNotFoundError,
+        workbook_name="bulletin",
+    )
+    return sheet, found
 
 
 def _number(value: object, where: str) -> float:
-    """A published number; withheld markers and blank cells become NaN, never zero.
+    """A published number; the publisher's withheld markers and blank cells become NaN, never zero.
 
     Raises:
         NISRAValidationError: If the cell is neither a number nor a withheld marker, or is negative.
     """
-    if isinstance(value, str):
-        if value.strip() in _SUPPRESSED:
-            return float("nan")
-        raise NISRAValidationError(f"Unexpected non-numeric value {value!r} in {where}")
-    if pd.isna(value):
-        return float("nan")
-    number = float(cast("float", value))
-    if number < 0:
-        raise NISRAValidationError(f"Negative value {value!r} in {where}")
-    return number
+    return parse_count(value, where, suppressed=_SUPPRESSED, error_cls=NISRAValidationError)
 
 
 def _label(value: object) -> str:
