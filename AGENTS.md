@@ -25,7 +25,7 @@ src/bolster/
 │   ├── cache.py        # CachedDownloader, bind_download_file, load_workbook
 │   ├── coverage.py     # build_catalogue, match_title: label a publication title covered / possible overlap / not covered
 │   ├── embedded_downloads.py  # read_tables: figures/tables from base64 data: download links
-│   ├── excel.py        # find_marker_row, read_excel, ExcelFile, excel_engine: engine-naming Excel openers
+│   ├── excel.py        # find_marker_row, read_excel, ExcelFile, excel_engine, read_table_by_title, parse_count: Excel helpers
 │   ├── fallback.py     # resolve_url, mark_fallback: strict-by-default pinned fallbacks (allow_fallback)
 │   ├── fuzzy.py        # fuzzy_match: stdlib fuzzy ranking of candidate strings
 │   ├── htmlwidgets.py  # extract_widgets, plotly_frame: Plotly data from R htmlwidgets pages
@@ -260,6 +260,9 @@ rather than defining a local copy:
 | `collapse_whitespace(value)`, `clean_label(value)` (`utils.text`) | Collapse runs of whitespace (including non-breaking spaces) in a label; `clean_label` also returns `""` for `None`/`NaN`/`NA`. Footnote-marker stripping stays module-specific because publishers' markers differ |
 | `find_marker_row(sheet, predicate, max_rows=10)` (`utils.excel`) | Index of the first row in the first `max_rows` whose column 0 satisfies `predicate`, else `None`. Callers raise their own module error on `None` |
 | `read_excel(io, ...)`, `ExcelFile(io, ...)`, `excel_engine(source)` (`utils.excel`) | Drop-in for `pd.read_excel`/`pd.ExcelFile` that names the engine from the file content (openpyxl for .xlsx, calamine for .xls, odf for .ods), so pandas 3.1 emits no engine-default or xlrd warning. Use these, never the bare `pd.` versions |
+| `normalise_title(title, *, prefix_re, notes_re=None, period_re=None)`, `sheet_titles(workbook, *, title_re)`, `read_table_by_title(workbook, wanted, *, title_re, normalise, error_cls, workbook_name)` (`utils.excel`) | Find one table in a bulletin workbook by its published title: normalise (prefix, then notes, then period removed, lower case), list the sheets whose first cell matches `title_re`, and return `(published title, raw cells)` for the single match. Each module keeps its own regexes and passes its own `error_cls` for no-match / several-match |
+| `parse_count(value, where, *, suppressed, error_cls)` (`utils.excel`) | A published figure: withheld markers (compared after stripping) and blank cells become NaN, never zero; a non-numeric string or a negative number raises `error_cls`. Pass the publisher's own `suppressed` set |
+| `header_row(sheet, first_label, where, *, error_cls)`, `body_rows(sheet, header)` (`utils.excel`) | Index and column labels of the header row whose first cell is `first_label`; then the `(index, label)` of each data row below it, up to a blank row or a `Source:` line |
 | `load_workbook(url, download_file, **kwargs)` (`utils.cache`) | Download via the module's `download_file` and open as `pd.ExcelFile`; kwargs (`force_refresh`, `cache_ttl_hours`) pass through |
 
 `find_marker_row` is for "where does the header start"; it is not a fit for

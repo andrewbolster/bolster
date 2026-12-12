@@ -9,12 +9,15 @@ reads one named sheet with a DataFrame return type.
 """
 
 import io
+import re
 import zipfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pandas as pd
+
+from bolster.utils.text import clean_label
 
 _OLE2_MAGIC = b"\xd0\xcf\x11\xe0"
 _ZIP_MAGIC = b"PK\x03\x04"
@@ -171,3 +174,157 @@ def find_marker_row(sheet: pd.DataFrame, predicate: Callable[[object], bool], ma
         if predicate(sheet.iat[index, 0]):
             return index
     return None
+
+
+_DEFAULT_SUPPRESSED = frozenset({"-", "*", "[x]"})
+
+
+def normalise_title(
+    title: object,
+    *,
+    prefix_re: re.Pattern[str],
+    notes_re: re.Pattern[str] | None = None,
+    period_re: re.Pattern[str] | None = None,
+) -> str:
+    r"""A table title without its ``Table N:`` prefix, notes and period, lower case.
+
+    The patterns are applied in that order (prefix, then notes, then period); each is publisher-specific, so the
+    caller supplies them.
+
+    Args:
+        title: The raw title cell.
+        prefix_re: Pattern for the leading ``Table N:`` reference.
+        notes_re: Pattern for a trailing note reference, if the publisher adds one.
+        period_re: Pattern for a trailing period or date range, if the publisher adds one.
+
+    Returns:
+        The lower-case title with the matched parts removed.
+
+    Example:
+        >>> normalise_title("Table 1: Starts by sex", prefix_re=re.compile(r"^Table \d+: "))
+        'starts by sex'
+    """
+    text = prefix_re.sub("", clean_label(title))
+    if notes_re is not None:
+        text = notes_re.sub("", text)
+    if period_re is not None:
+        text = period_re.sub("", text)
+    return text.lower()
+
+
+def sheet_titles(workbook: pd.ExcelFile, *, title_re: re.Pattern[str]) -> dict[str, str]:
+    """Sheet name to table title as published, for every sheet whose first cell matches ``title_re``.
+
+    Args:
+        workbook: An open workbook.
+        title_re: Pattern a sheet's first cell must match (at its start) for the sheet to count as a table.
+
+    Returns:
+        Mapping of sheet name to the cleaned first-cell title, in sheet order.
+    """
+    titles = {}
+    for sheet in workbook.sheet_names:
+        first = parse_sheet(workbook, str(sheet), header=None, nrows=1, usecols=[0])
+        text = clean_label(first.iat[0, 0]) if first.size else ""
+        if title_re.match(text):
+            titles[str(sheet)] = text
+    return titles
+
+
+def read_table_by_title(
+    workbook: pd.ExcelFile,
+    wanted: str,
+    *,
+    title_re: re.Pattern[str],
+    normalise: Callable[[object], str],
+    error_cls: type[Exception],
+    workbook_name: str,
+) -> tuple[str, pd.DataFrame]:
+    """The published title and raw cells of the one sheet whose normalised title is ``wanted``.
+
+    Args:
+        workbook: An open workbook.
+        wanted: The normalised title to find.
+        title_re: Passed to :func:`sheet_titles`.
+        normalise: Reduces a published title to the form ``wanted`` is written in.
+        error_cls: Raised when no sheet, or more than one sheet, matches.
+        workbook_name: How the workbook is named in the error messages.
+
+    Returns:
+        ``(published title, sheet read with header=None)``.
+
+    Raises:
+        Exception: ``error_cls`` if no sheet, or more than one sheet, has that title.
+    """
+    matches = {
+        sheet: found for sheet, found in sheet_titles(workbook, title_re=title_re).items() if normalise(found) == wanted
+    }
+    if not matches:
+        raise error_cls(f"No table titled {wanted!r} in the {workbook_name} workbook")
+    if len(matches) > 1:
+        raise error_cls(f"Table title {wanted!r} matches several sheets: {list(matches)}")
+    sheet, found = next(iter(matches.items()))
+    return found, parse_sheet(workbook, sheet, header=None)
+
+
+def parse_count(
+    value: object,
+    where: str,
+    *,
+    suppressed: frozenset[str] | set[str] = _DEFAULT_SUPPRESSED,
+    error_cls: type[Exception] = ValueError,
+) -> float:
+    """A published number; the publisher's withheld markers and blank cells become NaN, never zero.
+
+    Args:
+        value: The raw cell.
+        where: Where the cell is, for error messages.
+        suppressed: The withheld markers (compared after stripping whitespace).
+        error_cls: Raised for a non-numeric string or a negative number.
+
+    Returns:
+        The number as a float, or NaN for a withheld marker or blank cell.
+
+    Raises:
+        Exception: ``error_cls`` if the cell is neither a number nor a withheld marker, or is negative.
+
+    Example:
+        >>> parse_count(" - ", "row 3")
+        nan
+        >>> parse_count(12, "row 3")
+        12.0
+    """
+    if isinstance(value, str):
+        if value.strip() in suppressed:
+            return float("nan")
+        raise error_cls(f"Unexpected non-numeric value {value!r} in {where}")
+    if pd.isna(value):
+        return float("nan")
+    number = float(cast("float", value))
+    if number < 0:
+        raise error_cls(f"Negative value {value!r} in {where}")
+    return number
+
+
+def header_row(
+    sheet: pd.DataFrame, first_label: str, where: str, *, error_cls: type[Exception]
+) -> tuple[int, dict[int, str]]:
+    """Index of the header row whose first cell is ``first_label``, and its non-blank column labels by column index.
+
+    Raises:
+        Exception: ``error_cls`` if no row starts with ``first_label``.
+    """
+    for index in range(len(sheet)):
+        if clean_label(sheet.iat[index, 0]) == first_label:
+            labels = {col: clean_label(sheet.iat[index, col]) for col in range(1, sheet.shape[1])}
+            return index, {col: label for col, label in labels.items() if label}
+    raise error_cls(f"Could not find the {first_label!r} header row in {where}")
+
+
+def body_rows(sheet: pd.DataFrame, header: int) -> Iterator[tuple[int, str]]:
+    """Row index and first-cell label of each data row below the header, up to a blank row or a source line."""
+    for index in range(header + 1, len(sheet)):
+        label = clean_label(sheet.iat[index, 0])
+        if not label or label.lower().startswith("source:"):
+            return
+        yield index, label

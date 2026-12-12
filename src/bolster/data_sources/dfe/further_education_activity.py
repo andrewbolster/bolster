@@ -58,7 +58,7 @@ import pandas as pd
 
 from bolster.data_sources.nisra.pxstat import PxStatError, read_dataset
 from bolster.utils.cache import CachedDownloader, bind_download_file, load_workbook
-from bolster.utils.excel import parse_sheet
+from bolster.utils.excel import normalise_title, parse_count, read_table_by_title, sheet_titles
 from bolster.utils.geography import UnknownLGDError, lgd_name
 from bolster.utils.text import clean_label
 from bolster.utils.web import fetch_soup, scrape_file_links
@@ -483,20 +483,13 @@ def get_bulletin_url(force_refresh: bool = False) -> str:
 
 
 def _normalise_title(title: object) -> str:
-    """A sheet title without its ``Table N:`` prefix and trailing period, lower case."""
-    text = _TITLE_PERIOD_RE.sub("", _TITLE_PREFIX_RE.sub("", clean_label(title)))
-    return text.lower()
+    """A sheet title without its ``Table N:`` prefix and period, lower case."""
+    return normalise_title(title, prefix_re=_TITLE_PREFIX_RE, period_re=_TITLE_PERIOD_RE)
 
 
 def _sheet_titles(workbook: pd.ExcelFile) -> dict[str, str]:
     """Sheet name to table title as published, for every sheet whose first cell is a ``Table N:`` title."""
-    titles = {}
-    for sheet in workbook.sheet_names:
-        first = parse_sheet(workbook, str(sheet), header=None, nrows=1, usecols=[0])
-        text = clean_label(first.iat[0, 0]) if first.size else ""
-        if _TITLE_PREFIX_RE.match(text):
-            titles[str(sheet)] = text
-    return titles
+    return sheet_titles(workbook, title_re=_TITLE_PREFIX_RE)
 
 
 def _read_table(workbook: pd.ExcelFile, title: str) -> pd.DataFrame:
@@ -505,12 +498,14 @@ def _read_table(workbook: pd.ExcelFile, title: str) -> pd.DataFrame:
     Raises:
         DfEDataNotFoundError: If no sheet, or more than one sheet, has that title.
     """
-    matches = [sheet for sheet, found in _sheet_titles(workbook).items() if _normalise_title(found) == title]
-    if not matches:
-        raise DfEDataNotFoundError(f"No table titled {title!r} in the FE Sector Activity workbook")
-    if len(matches) > 1:
-        raise DfEDataNotFoundError(f"Table title {title!r} matches several sheets: {matches}")
-    return parse_sheet(workbook, matches[0], header=None)
+    return read_table_by_title(
+        workbook,
+        title,
+        title_re=_TITLE_PREFIX_RE,
+        normalise=_normalise_title,
+        error_cls=DfEDataNotFoundError,
+        workbook_name="FE Sector Activity",
+    )[1]
 
 
 def _open(force_refresh: bool) -> pd.ExcelFile:
@@ -536,22 +531,12 @@ def list_bulletin_tables(force_refresh: bool = False) -> pd.DataFrame:
 
 
 def _count(value: object, where: str) -> float:
-    """A published count or rate; the publisher's withheld marker and blank cells become NaN, never zero.
+    """A published number; the publisher's withheld markers and blank cells become NaN, never zero.
 
     Raises:
         DfEValidationError: If the cell is neither a number nor a withheld marker, or is negative.
     """
-    if isinstance(value, str):
-        text = value.strip()
-        if text in _SUPPRESSED:
-            return float("nan")
-        raise DfEValidationError(f"Unexpected non-numeric value {value!r} in {where}")
-    if pd.isna(value):
-        return float("nan")
-    number = float(cast("float", value))
-    if number < 0:
-        raise DfEValidationError(f"Negative value {value!r} in {where}")
-    return number
+    return parse_count(value, where, suppressed=_SUPPRESSED, error_cls=DfEValidationError)
 
 
 def _year_columns(row: pd.Series, first: int, where: str) -> dict[int, str]:

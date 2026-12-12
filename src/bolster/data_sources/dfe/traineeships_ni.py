@@ -62,9 +62,15 @@ from typing import TYPE_CHECKING, cast
 import pandas as pd
 
 from bolster.utils.cache import CachedDownloader, bind_download_file, load_workbook
-from bolster.utils.excel import parse_sheet
+from bolster.utils.excel import (
+    body_rows,
+    header_row,
+    normalise_title,
+    parse_count,
+    read_table_by_title,
+    sheet_titles,
+)
 from bolster.utils.geography import UnknownLGDError, lgd_code, lgd_name
-from bolster.utils.text import clean_label
 from bolster.utils.web import fetch_soup, scrape_file_links
 
 from ._base import DfEDataNotFoundError, DfEValidationError
@@ -216,19 +222,12 @@ def get_workbook_url(force_refresh: bool = False) -> str:
 
 def _normalise_title(title: object) -> str:
     """A sheet title without its ``Table N:`` prefix, notes and period, lower case."""
-    text = _TITLE_PREFIX_RE.sub("", clean_label(title))
-    return _TITLE_PERIOD_RE.sub("", _TITLE_NOTES_RE.sub("", text)).lower()
+    return normalise_title(title, prefix_re=_TITLE_PREFIX_RE, notes_re=_TITLE_NOTES_RE, period_re=_TITLE_PERIOD_RE)
 
 
 def _sheet_titles(workbook: pd.ExcelFile) -> dict[str, str]:
     """Sheet name to table title as published, for every sheet whose first cell is a ``Table N:`` title."""
-    titles = {}
-    for sheet in workbook.sheet_names:
-        first = parse_sheet(workbook, str(sheet), header=None, nrows=1, usecols=[0])
-        text = clean_label(first.iat[0, 0]) if first.size else ""
-        if _TITLE_PREFIX_RE.match(text):
-            titles[str(sheet)] = text
-    return titles
+    return sheet_titles(workbook, title_re=_TITLE_PREFIX_RE)
 
 
 def _open(force_refresh: bool) -> tuple[pd.ExcelFile, str]:
@@ -242,13 +241,14 @@ def _read_table(workbook: pd.ExcelFile, title: str) -> tuple[str, pd.DataFrame]:
     Raises:
         DfEDataNotFoundError: If no sheet, or more than one sheet, has that title.
     """
-    matches = {sheet: found for sheet, found in _sheet_titles(workbook).items() if _normalise_title(found) == title}
-    if not matches:
-        raise DfEDataNotFoundError(f"No table titled {title!r} in the Traineeships workbook")
-    if len(matches) > 1:
-        raise DfEDataNotFoundError(f"Table title {title!r} matches several sheets: {list(matches)}")
-    sheet, found = next(iter(matches.items()))
-    return found, parse_sheet(workbook, sheet, header=None)
+    return read_table_by_title(
+        workbook,
+        title,
+        title_re=_TITLE_PREFIX_RE,
+        normalise=_normalise_title,
+        error_cls=DfEDataNotFoundError,
+        workbook_name="Traineeships",
+    )
 
 
 def list_tables(force_refresh: bool = False) -> pd.DataFrame:
@@ -275,34 +275,17 @@ def _count(value: object, where: str) -> float:
     Raises:
         DfEValidationError: If the cell is neither a number nor a withheld marker, or is negative.
     """
-    if isinstance(value, str):
-        if value.strip() in _SUPPRESSED:
-            return float("nan")
-        raise DfEValidationError(f"Unexpected non-numeric value {value!r} in {where}")
-    if pd.isna(value):
-        return float("nan")
-    number = float(cast("float", value))
-    if number < 0:
-        raise DfEValidationError(f"Negative value {value!r} in {where}")
-    return number
+    return parse_count(value, where, suppressed=_SUPPRESSED, error_cls=DfEValidationError)
 
 
 def _header(sheet: pd.DataFrame, first_label: str, where: str) -> tuple[int, dict[int, str]]:
     """Index of the header row whose first cell is ``first_label``, and its column labels by column index."""
-    for index in range(len(sheet)):
-        if clean_label(sheet.iat[index, 0]) == first_label:
-            labels = {col: clean_label(sheet.iat[index, col]) for col in range(1, sheet.shape[1])}
-            return index, {col: label for col, label in labels.items() if label}
-    raise DfEValidationError(f"Could not find the {first_label!r} header row in {where}")
+    return header_row(sheet, first_label, where, error_cls=DfEValidationError)
 
 
 def _body_rows(sheet: pd.DataFrame, header: int) -> Iterator[tuple[int, str]]:
     """Row index and first-cell label of each data row below the header, up to a blank row or a source line."""
-    for index in range(header + 1, len(sheet)):
-        label = clean_label(sheet.iat[index, 0])
-        if not label or label.lower().startswith("source:"):
-            return
-        yield index, label
+    return body_rows(sheet, header)
 
 
 def _year_columns(labels: dict[int, str], edition: str, where: str) -> dict[str, tuple[int, int]]:
