@@ -390,7 +390,7 @@ class TestAccessors:
     def test_presentations_by_reason(self, workbook):
         df = hb.get_presentations_by_reason()
         assert hb.validate_data(df, {"reason", "households"})
-        assert df.attrs == {}
+        assert set(df.attrs) == {"release"}  # no "fallback" marker
 
     def test_presentations_by_household_type(self, workbook):
         df = hb.get_presentations_by_household_type()

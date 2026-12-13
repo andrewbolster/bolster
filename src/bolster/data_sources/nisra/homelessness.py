@@ -25,7 +25,8 @@ Units:
 Coverage:
     Households tables: biannual, 2018/19 to the latest release that has them (Oct-Mar 2025/26).
     Individuals tables: Apr-Sep 2026/27 onwards (one period so far).
-    Geography: 11 Local Government Districts (LGDs) + NI total.
+    Geography: 11 Local Government Districts (LGDs) + NI total. Every district-keyed frame has a trailing
+    ``lgd_code`` (ONS ``N09...``, NaN on the ``'Northern Ireland'`` row) and ``df.attrs["release"]``.
 
 Example:
     >>> from bolster.data_sources.nisra import homelessness
@@ -49,7 +50,7 @@ from bs4 import Tag  # noqa: TC002 (used inside `cast(...)`, evaluated at runtim
 
 from bolster.utils.excel import ExcelFile, parse_sheet, read_excel
 from bolster.utils.fallback import FallbackWarning, PinnedRelease, ResolvedUrl, mark_fallback, resolve_url
-from bolster.utils.geography import UnknownLGDError, lgd_code
+from bolster.utils.geography import UnknownLGDError, lgd_code, with_lgd_code
 from bolster.utils.web import fetch_soup, make_absolute_url, scrape_file_links
 
 from ._base import NISRADataNotFoundError, NISRAValidationError, download_file  # noqa: F401
@@ -294,8 +295,9 @@ def _parse_lgd_period_sheet(
 
     Returns:
         Long-format DataFrame with columns year, period, lgd, ``value_col_name``
-        and, when ``with_rate`` is true, ``rate_per_1000`` (households per 1,000
-        population, as published). Rows with '*' suppressed counts are dropped.
+        ``rate_per_1000`` when ``with_rate`` is true (households per 1,000
+        population, as published) and a trailing ``lgd_code`` (ONS ``N09...``; NaN on the
+        ``'Northern Ireland'`` row). Rows with '*' suppressed counts are dropped.
 
     Raises:
         NISRAValidationError: If the title, header rows or column layout are not
@@ -382,7 +384,8 @@ def _parse_lgd_period_sheet(
                 record["rate_per_1000"] = rate
             records.append(record)
 
-    return pd.DataFrame(records)
+    table = pd.DataFrame(records)
+    return with_lgd_code(table) if records else table
 
 
 def _normalise_period(period: str) -> str:
@@ -526,6 +529,8 @@ def get_latest_data(
         - **presentations** (int): Households presenting as homeless.
         - **rate_per_1000** (float): Households presenting per 1,000 population,
           as published by DfC (population from the latest NISRA mid-year estimates).
+        - **lgd_code** (str): ONS ``N09...`` district code, the join key to
+          :mod:`bolster.utils.geography` and other sources; NaN on the ``'Northern Ireland'`` row.
 
         For ``section='acceptances'``, ``'presentations'`` is replaced by
         ``'acceptances'`` (households accepted as homeless) and there is no
@@ -568,6 +573,7 @@ def get_latest_data(
         acc = acc.rename(columns={"acceptances": "count"})
 
         df = pd.concat([pres, acc], ignore_index=True)
+        df = df[[c for c in df.columns if c != "lgd_code"] + ["lgd_code"]]  # keep lgd_code last
 
     if resolved.fallback_reason is None:
         return _mark_release(df, cast("Release", release))
@@ -759,8 +765,9 @@ def _parse_lgd(raw: pd.DataFrame, table: str, value: str) -> pd.DataFrame:
     same period and goes in ``rate_per_1000``; any other column holds ``value``.
 
     Returns:
-        Long frame with year, period, lgd, ``value`` (nullable integer), if published ``rate_per_1000``, and
-        ``is_total`` (``True`` on the ``Northern Ireland`` row, which is the sum of the districts).
+        Long frame with year, period, lgd, ``value`` (nullable integer), if published ``rate_per_1000``,
+        ``is_total`` (``True`` on the ``Northern Ireland`` row, which is the sum of the districts) and a
+        trailing ``lgd_code`` (NaN on the ``Northern Ireland`` row).
 
     Raises:
         NISRAValidationError: If a header or column label is missing, or a row is not a known district.
@@ -796,7 +803,7 @@ def _parse_lgd(raw: pd.DataFrame, table: str, value: str) -> pd.DataFrame:
     if "rate_per_1000" in df.columns:
         df["rate_per_1000"] = df["rate_per_1000"].astype("float64")
     df["is_total"] = df["lgd"].eq(_NI)
-    return df
+    return with_lgd_code(df)
 
 
 def _parse_snapshot(raw: pd.DataFrame, table: str, value: str) -> pd.DataFrame:
@@ -971,10 +978,10 @@ def get_individuals_table(table: str, force_refresh: bool = False, allow_fallbac
     Returns:
         Long-format DataFrame. Columns: reason tables ``year, period, reason, <count>`` (``individuals`` or
         ``accepted``); district tables ``year, period, lgd, <count>`` (``individuals`` plus ``rate_per_1000``,
-        ``accepted`` or ``placements``); ``placements_by_type``
+        ``accepted`` or ``placements``, and a trailing ``lgd_code``, NaN on the ``'Northern Ireland'`` row); ``placements_by_type``
         ``year, period, accommodation_type, placements``; ``length_of_stay``
         ``snapshot, accommodation_type, length_of_stay, individuals``. ``lgd`` includes ``'Northern Ireland'``;
-        join to other sources with :mod:`bolster.utils.geography`.
+        join to other sources on ``lgd_code`` (ONS ``N09...``, from :mod:`bolster.utils.geography`).
 
         Every frame also has ``is_total`` (bool), ``True`` on the published ``Total`` column of the reason and
         type tables, the ``Northern Ireland`` row of the district tables, and the ``Total`` row and column of

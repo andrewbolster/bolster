@@ -32,6 +32,18 @@ Geographic Coverage: Northern Ireland, GB, Republic of Ireland, EU and
     non-EU (by domicile/location, not sub-NI geography).
 Reference Period: Academic year (e.g. 2024/25), 2015/16 to present.
 
+Column names:
+    ``ou`` in a column name is the **Open University** (the workbook's own column heading is ``OU(1)``, with
+    the note "Open University. May include a few NI students who are registered with the OU in GB rather than
+    NI"). The ``_1`` suffix is that footnote marker ``(1)`` left in the cleaned name, so ``first_degree_ou_1``
+    is first-degree students at the Open University. ``ni_heis_incl_ni_ou`` is the workbook's ``NI HEIs (incl.
+    NI OU)`` column: students at NI higher education institutions including the Open University in NI.
+    The names are kept as published; a rename is a breaking change.
+
+    ``year`` is the academic year as published (``"2024/25"``); ``year_start`` is its first calendar year (an
+    int, ``2024``), the same convention as ``year_start`` in the enrolments and apprenticeships modules and
+    ``year_ending - 1`` in school leavers.
+
 Note:
     **Summing modes double counts.** ``mode`` holds ``full_time``, ``part_time`` and a published
     ``total`` block (full-time plus part-time), so summing all three triples the count. ``is_total``
@@ -60,6 +72,7 @@ import pandas as pd
 from bolster.utils.cache import CachedDownloader, bind_download_file
 from bolster.utils.excel import find_marker_row, read_excel
 from bolster.utils.text import clean_column_name as _clean_column
+from bolster.utils.text import parse_financial_year
 from bolster.utils.web import find_publication_link
 
 from ._base import DfEDataNotFoundError, DfEValidationError
@@ -117,8 +130,9 @@ def _parse_wide_table(path, sheet_name: str) -> pd.DataFrame:
 
     Returns:
         DataFrame with columns ``mode``, ``year``, one numeric column per
-        (level of study x location/domicile) combination, and ``is_total``
-        (``True`` on the published ``Total`` mode block).
+        (level of study x location/domicile) combination, ``is_total``
+        (``True`` on the published ``Total`` mode block) and ``year_start`` (int, first calendar year of
+        the academic year in ``year``: ``2015`` for ``"2015/16"``).
 
     Raises:
         DfEDataNotFoundError: If the sheet has no "Mode and Year" header row.
@@ -167,6 +181,7 @@ def _parse_wide_table(path, sheet_name: str) -> pd.DataFrame:
     for column in columns[2:]:
         table[column] = pd.to_numeric(table[column], errors="coerce")
     table["is_total"] = is_total
+    table["year_start"] = [parse_financial_year(label)[1] for label in table["year"]]
     return table
 
 
@@ -184,7 +199,8 @@ def get_ni_domiciled_enrolments(force_refresh: bool = False) -> pd.DataFrame:
         ``ni_heis_incl_ni_ou``, a convenience total across all levels for
         students at NI institutions specifically, plus ``is_total`` (``True``
         on the ``total`` mode rows, which are full-time plus part-time: sum
-        ``df[~df.is_total]`` to add the modes, or read ``df[df.is_total]``).
+        ``df[~df.is_total]`` to add the modes, or read ``df[df.is_total]``) and ``year_start`` (int,
+        ``2015`` for ``"2015/16"``).
 
     Example:
         >>> df = get_ni_domiciled_enrolments()  # doctest: +SKIP
@@ -207,7 +223,8 @@ def get_ni_hei_enrolments(force_refresh: bool = False) -> pd.DataFrame:
         (level of study x country of domicile) combination -- e.g.
         ``first_degree_ni``, ``postgraduate_non_eu`` -- and ``is_total``
         (``True`` on the ``total`` mode rows, which are full-time plus part-time:
-        sum ``df[~df.is_total]`` to add the modes, or read ``df[df.is_total]``).
+        sum ``df[~df.is_total]`` to add the modes, or read ``df[df.is_total]``) and ``year_start``
+        (int, ``2015`` for ``"2015/16"``).
 
     Example:
         >>> df = get_ni_hei_enrolments()  # doctest: +SKIP
@@ -242,7 +259,7 @@ def validate_data(df: pd.DataFrame) -> bool:
     if not {"mode", "year"}.issubset(df.columns):
         raise DfEValidationError(f"Missing expected 'mode'/'year' columns in {list(df.columns)}")
 
-    data_columns = [c for c in df.columns if c not in {"mode", "year", "is_total"}]
+    data_columns = [c for c in df.columns if c not in {"mode", "year", "is_total", "year_start"}]
     if not data_columns:
         raise DfEValidationError("No data columns found")
 

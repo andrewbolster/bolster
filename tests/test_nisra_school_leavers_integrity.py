@@ -35,6 +35,7 @@ class TestAttainmentIntegrity:
             "count",
             "percentage",
             "is_total",
+            "year_start",
         }
         assert expected == set(data.columns)
 
@@ -121,6 +122,7 @@ class TestEqualityGroups:
             "count",
             "percentage",
             "is_total",
+            "year_start",
         }
         assert expected == set(data.columns)
 

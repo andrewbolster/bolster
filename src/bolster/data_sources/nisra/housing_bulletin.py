@@ -41,6 +41,11 @@ Coverage:
     2005/06, waiting list from 2021/22, Affordable Warmth from 2023/24.
     Geography: Northern Ireland and 11 Local Government Districts (LGDs).
 
+Every frame carries ``df.attrs["release"]`` (``edition``, ``workbook_url``, ``hub_url``,
+``is_pinned_edition``), and every frame keyed by district has a trailing ``lgd_code`` (ONS ``N09...``,
+NaN on the ``'Northern Ireland'`` row), the join key to other sources through
+:mod:`bolster.utils.geography`.
+
 Example:
     >>> from bolster.data_sources.nisra import housing_bulletin
     >>> df = housing_bulletin.get_social_housing_starts()
@@ -58,7 +63,7 @@ import pandas as pd
 
 from bolster.utils.excel import ExcelFile, parse_sheet
 from bolster.utils.fallback import PinnedRelease, ResolvedUrl, mark_fallback, resolve_url
-from bolster.utils.geography import LGDS, UnknownLGDError, lgd_code, lgd_name
+from bolster.utils.geography import LGDS, UnknownLGDError, lgd_code, lgd_name, with_lgd_code
 from bolster.utils.web import find_publication_link
 
 from ._base import NISRADataNotFoundError, NISRAValidationError, download_file
@@ -402,7 +407,8 @@ def _parse_lgd_table(raw: pd.DataFrame, header_row: int, columns: dict[int, str]
         for col, name in columns.items():
             record[name] = _clean_number(raw.iat[row_idx, col])
         records.append(record)
-    return pd.DataFrame(records)
+    table = pd.DataFrame(records)
+    return with_lgd_code(table) if records else table
 
 
 def normalise_lgd(name: object) -> str:
@@ -521,7 +527,7 @@ def get_dwelling_stock_by_tenure(force_refresh: bool = False, allow_fallback: bo
         DataFrame with one row per LGD plus a ``'Northern Ireland'`` total, and
         columns **lgd**, **total_stock**, **occupied_stock**, **owner_occupied**,
         **private_rented**, **social_rented**, **rent_free** (all float dwelling
-        counts).
+        counts) and **lgd_code** (ONS ``N09...`` district code; NaN on the ``'Northern Ireland'`` row).
 
     Raises:
         NISRADataNotFoundError: If the resolved bulletin has no table 1.3 and
@@ -621,7 +627,8 @@ def get_waiting_list_by_district(force_refresh: bool = False, allow_fallback: bo
 
     Returns:
         DataFrame with columns **lgd**, **total_applicants**,
-        **applicants_in_housing_stress**, **applicants_with_fda_status**.
+        **applicants_in_housing_stress**, **applicants_with_fda_status** and **lgd_code** (ONS ``N09...``
+        district code; NaN on the ``'Northern Ireland'`` row).
         Figures are a snapshot at the end of the reporting quarter.
 
     Example:
@@ -658,7 +665,8 @@ def get_allocations_by_district(force_refresh: bool = False, allow_fallback: boo
     Returns:
         DataFrame with columns **lgd**, **allocations_to_applicants**,
         **allocations_to_nihe_transfers**,
-        **allocations_to_housing_association_transfers**, **total_allocations**.
+        **allocations_to_housing_association_transfers**, **total_allocations** and **lgd_code** (ONS
+        ``N09...`` district code; NaN on the ``'Northern Ireland'`` row).
 
     Example:
         >>> df = get_allocations_by_district()
@@ -751,7 +759,8 @@ def get_new_dwelling_sales_by_district(force_refresh: bool = False, allow_fallba
     Returns:
         Long-format DataFrame with columns **lgd**, **sector** (``'Private'``,
         ``'Public'`` or ``'All'``), **quarter**, **sales**, and
-        **average_price** (in £; the source publishes £'000).
+        **average_price** (in £; the source publishes £'000) and **lgd_code** (ONS ``N09...`` district
+        code; NaN on the ``'Northern Ireland'`` row).
 
     Example:
         >>> df = get_new_dwelling_sales_by_district()
@@ -783,7 +792,7 @@ def get_new_dwelling_sales_by_district(force_refresh: bool = False, allow_fallba
                 }
             )
 
-    return _finish(pd.DataFrame(records), source)
+    return _finish(with_lgd_code(pd.DataFrame(records)), source)
 
 
 def get_affordable_warmth(force_refresh: bool = False, allow_fallback: bool = False) -> pd.DataFrame:
@@ -1061,7 +1070,8 @@ def get_waiting_list_individuals_by_district(force_refresh: bool = False, allow_
     Returns:
         DataFrame with one row per LGD plus ``'Northern Ireland'`` and columns **lgd**,
         **total_individuals**, **individuals_in_housing_stress**,
-        **individuals_with_fda_status**. Figures are a snapshot at the end of the reporting quarter.
+        **individuals_with_fda_status** and **lgd_code** (ONS ``N09...`` district code; NaN on the
+        ``'Northern Ireland'`` row). Figures are a snapshot at the end of the reporting quarter.
 
     Raises:
         NISRADataNotFoundError: If the resolved bulletin has no table 2.2a.
@@ -1211,7 +1221,11 @@ def get_acceptances_by_reason(force_refresh: bool = False, allow_fallback: bool 
         Long-format DataFrame shaped as :func:`get_presentations_by_reason`, with two further
         columns filled only on the ``'Total'`` reason rows: **discharged_full_duty** and
         **live_full_duty** (households accepted in the quarter whose full duty had or had not been
-        discharged at the end of it). Sub-reasons of Intimidation use the source's own
+        discharged at the end of it). **households** is every accepted household, on every row;
+        ``live_full_duty`` and ``discharged_full_duty`` are subsets of it that split the ``'Total'``
+        row (10,852 = 8,890 live + 1,962 discharged for 2025/26) and are NaN on every other reason row, so
+        never add them to ``households`` and never read their NaN as zero. They sum to ``households``
+        on most ``'Total'`` rows (49 of 53 in the Jul-Sep 2026 bulletin), not all: the others are as published. Sub-reasons of Intimidation use the source's own
         breakdown, which differs from table 2.4. The source publishes one negative value
         (2017/18 Jan-Mar, ``'Fire/flood/other emergency'``, -9), kept as published.
 
@@ -1349,7 +1363,13 @@ def _download(force_refresh: bool = False, allow_fallback: bool = False) -> _Sou
 
 
 def _finish(df: pd.DataFrame, source: _Source) -> pd.DataFrame:
-    """Mark ``df`` as built from the pinned edition if that is where it came from."""
+    """Record the workbook ``df`` came from in ``df.attrs["release"]`` and mark it if it is the pinned edition."""
+    df.attrs["release"] = {
+        "edition": source.edition,
+        "workbook_url": source.url,
+        "hub_url": _HUB_URL,
+        "is_pinned_edition": source.fallback_reason is not None,
+    }
     if source.fallback_reason is None:
         return df
     return mark_fallback(

@@ -873,6 +873,8 @@ def get_series(series: SeriesName, release: str | None = None, force_refresh: bo
             * ``"households"``: ``total_households``, ``households_in_payment``, ``households_not_in_payment``.
             * ``"family_types"``: households in payment by ``couple_without_children``,
               ``couple_with_child_ren``, ``single_without_children``, ``lone_parents`` and ``total_households``.
+              ``couple_with_child_ren`` is the workbook's "Couple with child(ren)" with its parentheses cleaned to
+              underscores; the name is kept as published and a rename would be a breaking change.
             * ``"average_payment"``: mean monthly payment in pounds for the same family types.
             * ``"advances"``: ``households_availing_of_an_advance`` and ``average_advance`` (pounds) for new
               claim advances.
