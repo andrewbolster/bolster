@@ -572,8 +572,9 @@ def get_latest_data(
         acc["section"] = "acceptances"
         acc = acc.rename(columns={"acceptances": "count"})
 
-        df = pd.concat([pres, acc], ignore_index=True)
-        df = df[[c for c in df.columns if c != "lgd_code"] + ["lgd_code"]]  # keep lgd_code last
+        stacked = pd.concat([pres, acc], ignore_index=True)
+        # lgd_code stays the last column, after ``section``
+        df = stacked[[c for c in stacked.columns if c != "lgd_code"] + [c for c in stacked.columns if c == "lgd_code"]]
 
     if resolved.fallback_reason is None:
         return _mark_release(df, cast("Release", release))

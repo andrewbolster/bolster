@@ -20,7 +20,7 @@ from bolster.data_sources.nisra import housing_statistics as hs
 from bolster.data_sources.nisra import life_expectancy as le
 from bolster.data_sources.nisra import school_leavers
 from bolster.utils.embedded_downloads import EmbeddedTable
-from bolster.utils.fallback import ResolvedUrl
+from bolster.utils.fallback import FallbackWarning, ResolvedUrl
 from bolster.utils.geography import LGDS, UnknownLGDError, lgd_code, with_lgd_code
 from tests.frames import ragged_frame
 from tests.test_nisra_homelessness_individuals import (
@@ -372,3 +372,40 @@ def test_every_district_keyed_frame_exposes_lgd_code_as_its_last_column(bulletin
         assert (named["lgd_code"] == named["lgd"].map(CODES)).all(), name
         assert set(named["lgd_code"]) <= {d.code for d in LGDS}, name
         assert df.loc[df["lgd_code"].isna(), "lgd"].eq("Northern Ireland").all(), name
+
+
+# --- the strict-fallback signal survives the lgd_code step ----------------------------------------------------
+
+
+class TestFallbackSurvivesLgdCode:
+    @pytest.mark.parametrize("section", ["presentations", "acceptances", "all"])
+    def test_every_section_is_marked_and_keeps_its_codes(self, monkeypatch, section):
+        pinned = ResolvedUrl("https://example.org/pinned.xlsx", "no newer release")
+        monkeypatch.setattr(h, "_resolve_release", lambda individuals, allow_fallback: (pinned, None))
+        monkeypatch.setattr(h, "download_file", lambda *args, **kwargs: "unused")
+        monkeypatch.setattr(
+            h,
+            "parse_presentations",
+            lambda path: h._parse_lgd_period_sheet(
+                _presentations_sheet(), "presentations", "1_3", "presenting", with_rate=True
+            ),
+        )
+        monkeypatch.setattr(
+            h,
+            "parse_acceptances",
+            lambda path: h._parse_lgd_period_sheet(_acceptances_sheet(), "acceptances", "2_3", "accepted", False),
+        )
+        with pytest.warns(FallbackWarning):
+            df = h.get_latest_data(section=section, allow_fallback=True)
+        assert df["fallback_used"].all()
+        assert set(df["served_period"]) == {h._PINNED_EDITION}
+        assert df.attrs["fallback"]["served"] == h._PINNED_EDITION
+        assert df.loc[df["lgd"] == "Belfast", "lgd_code"].eq("N09000003").all()
+
+    def test_release_and_fallback_attrs_coexist_on_the_bulletin_frames(self):
+        source = hb._Source("unused", "no newer edition", hb._FALLBACK_URL)
+        with pytest.warns(FallbackWarning):
+            df = hb._finish(with_lgd_code(pd.DataFrame({"lgd": ["Belfast"]})), source)
+        assert set(df.attrs) == {"release", "fallback"}
+        assert df["fallback_used"].all()
+        assert df["served_period"].eq(hb._PINNED_EDITION).all()
