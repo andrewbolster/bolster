@@ -11499,14 +11499,18 @@ def nisra_life_expectancy_cmd(source, measure, level, period, force_refresh, out
     default="csv",
     help="Output format (default: csv)",
 )
+@click.option("--fuzzy", is_flag=True, help="If nothing matches, rank near matches by word similarity")
 @click.option("--force-refresh", is_flag=True, help="Re-download the matrix catalogue instead of using the cache")
-def nisra_pxstat_search_cmd(pattern, geography, output_format, force_refresh):
+def nisra_pxstat_search_cmd(pattern, geography, output_format, fuzzy, force_refresh):
     r"""Search the NISRA PxStat catalogue for matrices.
 
     \b
     PATTERN is a case-insensitive regular expression matched against each
-    matrix's label and code. Output is one row per matrix: code, label and
-    geography suffix (LGD, DEA, SOA, HSCT, NI or other).
+    matrix's label, code and dimension names. Output is one row per matrix: code,
+    label, geography suffix (LGD, DEA, SOA, HSCT, NI or other), last_updated,
+    first_period, last_period, dimensions and stale (catalogue update more than
+    two years old; check last_period for the data's own end). With --fuzzy and
+    no match, near matches are listed best first with a score column.
 
     Examples:
         Find business inquiry matrices::
@@ -11517,11 +11521,22 @@ def nisra_pxstat_search_cmd(pattern, geography, output_format, force_refresh):
 
             bolster nisra pxstat-search "apprentice" --geography LGD
 
+        Tolerate typos::
+
+            bolster nisra pxstat-search "dwelings" --fuzzy
+
     Source:
         NISRA PxStat: https://data.nisra.gov.uk/
     """
     try:
-        data = nisra_pxstat.search_matrices(pattern, geography=geography, force_refresh=force_refresh)
+        data = nisra_pxstat.search_matrices(
+            pattern,
+            geography=geography,
+            details=True,
+            search_dimensions=True,
+            fuzzy=fuzzy,
+            force_refresh=force_refresh,
+        )
     except (ValueError, nisra_pxstat.PxStatError) as e:
         raise click.ClickException(str(e)) from e
 
