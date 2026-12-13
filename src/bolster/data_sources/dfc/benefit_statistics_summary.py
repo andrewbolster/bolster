@@ -882,6 +882,12 @@ def get_claimants_by_extract_date(benefit: str | None = None, force_refresh: boo
         benefit: One benefit key (see :func:`list_benefits`), or ``None`` for all, stacked.
         force_refresh: Bypass the caches.
 
+    A ``claimants`` of ``0`` is a published number, a blank or suppression symbol is ``NaN``. The Income Support
+    sheet prints a numeric ``0`` at every extract from 19 October 2025 (it was 100 at 21 September and 5 October
+    2025); the workbook's notes say only that figures are rounded to the nearest hundred, provisional and
+    "an indicative guide", and give no reason for the zeros, so they are kept as published and not read here as
+    suppressed.
+
     Returns:
         Frame with ``benefit``, ``date``, ``claimants`` and ``measure``.
 
