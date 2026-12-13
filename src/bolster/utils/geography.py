@@ -20,8 +20,11 @@ Example:
 import json
 import logging
 import re
+from collections.abc import Collection
 from dataclasses import dataclass
 from urllib.parse import urlencode
+
+import pandas as pd
 
 from .cache import CachedDownloader, DownloadError
 
@@ -37,6 +40,7 @@ __all__ = [
     "lgd_code",
     "lgd_name",
     "plot_lgd_choropleth",
+    "with_lgd_code",
 ]
 
 
@@ -125,6 +129,37 @@ def lgd_code(name: str) -> str:
         if code is not None:
             return code
     raise UnknownLGDError(f"{name!r} is not a recognised Northern Ireland local government district name")
+
+
+def with_lgd_code(
+    df: pd.DataFrame, column: str = "lgd", *, non_districts: Collection[str] = ("Northern Ireland",)
+) -> pd.DataFrame:
+    """Add a trailing ``lgd_code`` column holding the ONS code of the district named in ``column``.
+
+    Rows whose name is listed in ``non_districts`` (for example the ``"Northern Ireland"`` total)
+    get NaN. Any other name that is not a district raises, so a mislabelled row cannot silently
+    lose its code. ``df`` is modified in place and returned; no existing column is touched.
+
+    Args:
+        df: Frame with a district name column.
+        column: Name of the district column.
+        non_districts: Labels that legitimately are not districts and map to NaN.
+
+    Returns:
+        ``df`` with ``lgd_code`` as its last column.
+
+    Raises:
+        UnknownLGDError: If a name is neither a district nor in ``non_districts``.
+
+    Example:
+        >>> frame = pd.DataFrame({"lgd": ["Belfast", "Northern Ireland"]})
+        >>> with_lgd_code(frame)["lgd_code"].tolist()
+        ['N09000003', nan]
+    """
+    skip = frozenset(non_districts)
+    codes = {name: None if name in skip else lgd_code(name) for name in df[column].dropna().unique()}
+    df["lgd_code"] = pd.Series(df[column].map(codes), index=df.index, dtype="str")
+    return df
 
 
 def lgd_name(code: str, *, short: bool = False) -> str:

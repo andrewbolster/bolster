@@ -29,6 +29,10 @@ PxStat matrices used:
     - ``DESLSADEA`` / ``DESLSDDEA`` — District Electoral Area, 2012/13-
     - ``SLSAEQ``                    — attainment by equality group, 2018/19-
 
+Year columns: ``year_ending`` is the calendar year the academic year ends (``2025`` for ``"2024/25"``) and
+``year_start`` is the year it starts (``year_ending - 1``), the convention of the enrolments and
+apprenticeships modules, so join leavers to enrolments on ``year_start``, never on ``year_ending``.
+
 Update Frequency: Annual (published May/June following the academic year end)
 Geographic Coverage: Northern Ireland
 
@@ -175,6 +179,7 @@ def get_latest_school_leavers(
             - ``percentage``: Percentage of school leavers (NaN where suppressed)
             - ``is_total``: ``True`` on the ``"Total leavers"`` category (every leaver, the denominator
               of the percentages) and ``False`` on the thresholds or destinations
+            - ``year_start``: Calendar year the academic year starts (int, ``year_ending - 1``)
 
         Destinations add to ``"Total leavers"``, so summing ``count`` over the whole frame counts every
         leaver twice. Select the categories with ``df[~df.is_total]`` and the denominator with
@@ -227,6 +232,7 @@ def get_latest_school_leavers(
     result = _pivot_statistics(df, index_cols)
     result = result.rename(columns={"Academic year": "academic_year"})
     result["year_ending"] = _academic_year_ending(result["academic_year"])
+    result["year_start"] = result["year_ending"] - 1
 
     result = result[
         [
@@ -239,6 +245,7 @@ def get_latest_school_leavers(
             "count",
             "percentage",
             "is_total",
+            "year_start",
         ]
     ]
     return result.sort_values(["academic_year", "geography", "category", "fsm_entitlement"]).reset_index(drop=True)
@@ -266,6 +273,7 @@ def get_attainment_by_equality_group(force_refresh: bool = False) -> pd.DataFram
             - ``percentage``: Percentage of school leavers (NaN where suppressed)
             - ``is_total``: ``True`` on the ``"Total leavers"`` category (the denominator of the
               percentages), ``False`` on the attainment thresholds, which overlap and are not additive
+            - ``year_start``: Calendar year the academic year starts (int, ``year_ending - 1``)
 
         ``equality_type`` ``"Total"`` is the Northern Ireland row that the Sex, Religion and Ethnic group
         rows each add to; filter it out (``df.equality_type.ne("Total")``) before adding groups.
@@ -289,6 +297,7 @@ def get_attainment_by_equality_group(force_refresh: bool = False) -> pd.DataFram
     result = _pivot_statistics(df, index_cols)
     result = result.rename(columns={"Academic year": "academic_year"})
     result["year_ending"] = _academic_year_ending(result["academic_year"])
+    result["year_start"] = result["year_ending"] - 1
 
     result = result[
         [
@@ -300,6 +309,7 @@ def get_attainment_by_equality_group(force_refresh: bool = False) -> pd.DataFram
             "count",
             "percentage",
             "is_total",
+            "year_start",
         ]
     ]
     return result.sort_values(["academic_year", "equality_type", "equality_group", "category"]).reset_index(drop=True)

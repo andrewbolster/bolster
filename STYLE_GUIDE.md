@@ -355,6 +355,25 @@ currently true everywhere (a handful of existing public functions take a
 genuinely dynamic third-party/stdlib object, e.g. an `icalendar` component
 or a Lambda `context`) — a review-time judgment call, not a hard rule.
 
+### Column naming: years, totals and districts
+
+Frames from different sources have to join, so use these names for new columns, and add them (never rename an
+existing column: that breaks callers) to old frames that lack them:
+
+- **`year_start`** is the first calendar year of the period (`2024` for the academic or financial year
+  `"2024/25"`, an `int`). **`year_ending`** is the calendar year the period ends (`2025`), so
+  `year_ending == year_start + 1` for a two-year label. Frames keyed by an academic or financial year carry
+  `year_start`, and `year_ending` as well where the source leads with it. Join on `year_start`: joining one
+  frame's `year_ending` to another's `year_start` silently shifts every year by one. Parse labels with
+  `utils.text.parse_financial_year`.
+- **`is_total`** (bool) is `True` on the rows that are the sum of other rows (including the Northern Ireland
+  row of a district or geography frame). Do not invent `is_ni`, `is_ni_total` or `is_overall` for the same job.
+- **`lgd_code`** is the ONS code (`N09000001`..`N09000011`) of the district named in an `lgd`/`district`
+  column, and **every frame keyed by local government district has one**. Add it with
+  `utils.geography.with_lgd_code`, which raises `UnknownLGDError` on a name that is not a district unless it is
+  listed in `non_districts` (default `"Northern Ireland"`), whose code is NaN. Frames that already carry the
+  published `geography_code` (PxStat cubes) use that for the join and need no `lgd_code`.
+
 ### CLI integration
 
 Data source modules that produce standalone-useful output expose at least

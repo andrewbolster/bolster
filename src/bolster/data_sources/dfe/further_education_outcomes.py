@@ -34,6 +34,7 @@ import re
 import pandas as pd
 
 from bolster.utils.embedded_downloads import EmbeddedTable, clean_labels, coerce_numeric, read_tables
+from bolster.utils.geography import with_lgd_code
 from bolster.utils.web import LinkNotFoundError, find_academic_year_publication_link, is_url_host, session
 
 from ._base import DfEDataNotFoundError, DfEValidationError
@@ -136,7 +137,9 @@ def get_leavers_working_by_lgd(force_refresh: bool = False) -> pd.DataFrame:
         force_refresh: Bypass the page cache.
 
     Returns:
-        DataFrame with ``lgd`` (Local Government District, plus ``Don't know``), ``pct`` and ``academic_year``.
+        DataFrame with ``lgd`` (Local Government District, plus ``Don't know``), ``pct``, ``academic_year`` and a
+        trailing ``lgd_code`` (ONS ``N09...`` district code; NaN on the ``Don't know`` row). The source spells
+        Belfast ``Belfast City``; the code is the same.
     """
     url, tables = _load(force_refresh)
     df = _find_table(tables, "working in ni by lgd").data.copy()
@@ -144,7 +147,7 @@ def get_leavers_working_by_lgd(force_refresh: bool = False) -> pd.DataFrame:
     df["lgd"] = clean_labels(df["lgd"])
     df["pct"] = coerce_numeric(df["pct"])
     df["academic_year"] = _academic_year(url)
-    return df
+    return with_lgd_code(df, non_districts=("Don't know",))
 
 
 def get_work_quality_indicators(force_refresh: bool = False) -> pd.DataFrame:

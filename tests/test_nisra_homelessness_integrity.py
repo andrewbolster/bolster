@@ -115,7 +115,7 @@ class TestAcceptancesIntegrity:
         assert not df.empty
 
     def test_required_columns(self, df: pd.DataFrame) -> None:
-        assert list(df.columns) == ["year", "period", "lgd", "acceptances"]
+        assert list(df.columns) == ["year", "period", "lgd", "acceptances", "lgd_code"]
 
     def test_ni_total_present(self, df: pd.DataFrame) -> None:
         assert "Northern Ireland" in df["lgd"].values
@@ -342,15 +342,23 @@ class TestParseLgdPeriodSheet:
         df = homelessness._parse_lgd_period_sheet(
             _presentations_sheet(), "presentations", "1_3", "presenting", with_rate=True
         )
-        assert list(df.columns) == ["year", "period", "lgd", "presentations", "rate_per_1000"]
+        assert list(df.columns) == ["year", "period", "lgd", "presentations", "rate_per_1000", "lgd_code"]
         assert df.astype(object).where(df.notna(), None).to_dict("records") == [
-            {"year": "2023/24", "period": "Oct-Mar", "lgd": "Belfast", "presentations": 1000, "rate_per_1000": 2.5},
+            {
+                "year": "2023/24",
+                "period": "Oct-Mar",
+                "lgd": "Belfast",
+                "presentations": 1000,
+                "rate_per_1000": 2.5,
+                "lgd_code": "N09000003",
+            },
             {
                 "year": "2023/24",
                 "period": "Oct-Mar",
                 "lgd": "Northern Ireland",
                 "presentations": 8000,
                 "rate_per_1000": 4.25,
+                "lgd_code": None,
             },
             {
                 "year": "2024/25",
@@ -358,6 +366,7 @@ class TestParseLgdPeriodSheet:
                 "lgd": "Northern Ireland",
                 "presentations": 4000,
                 "rate_per_1000": None,
+                "lgd_code": None,
             },
         ]
 
@@ -365,7 +374,7 @@ class TestParseLgdPeriodSheet:
         df = homelessness._parse_lgd_period_sheet(
             _acceptances_sheet(), "acceptances", "2_3", "accepted", with_rate=False
         )
-        assert list(df.columns) == ["year", "period", "lgd", "acceptances"]
+        assert list(df.columns) == ["year", "period", "lgd", "acceptances", "lgd_code"]
         ni = df[df["lgd"] == "Northern Ireland"]
         assert list(zip(ni["year"], ni["period"], ni["acceptances"], strict=True)) == [
             ("2023/24", "Oct-Mar", 5000),

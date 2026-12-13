@@ -39,6 +39,12 @@ Cubes are updated independently and end at different windows; use
 The publisher gives no confidence intervals in any of these sources, so none are returned.
 Values are in years. Suppressed or unavailable cells are returned as NaN, never zero.
 
+Every frame has a trailing ``is_total`` (bool), ``True`` on the Northern Ireland row (``geography_code``
+``N92000002``, ``deprivation_quintile_code`` ``N92000002`` or ``group`` ``northern_ireland``), the same
+convention as ``is_total`` in the homelessness and school leavers modules. The published labels
+(``geography`` ``"NI"``, ``group``) and the measure names differ between the PxStat cubes and the workbook
+and are kept as published.
+
 Geography codes are the published ones (``N09...`` LGD, ``N06...`` Assembly Area,
 ``N10...`` DEA, ``BHSCT``... HSCT, ``N92000002`` Northern Ireland), so they join to
 ``bolster.utils.geography`` and the other NISRA modules on code.
@@ -217,8 +223,9 @@ def get_life_expectancy(
 
     Returns:
         Frame with columns ``period``, ``period_start``, ``period_end``, ``measure``,
-        ``level``, ``geography_code``, ``geography``, ``sex``, ``value`` (years) and
-        ``source`` (``"pxstat:<MATRIX>"``). ``geography`` is the published label;
+        ``level``, ``geography_code``, ``geography``, ``sex``, ``value`` (years),
+        ``source`` (``"pxstat:<MATRIX>"``) and ``is_total`` (``True`` on the Northern Ireland row,
+        ``geography_code == "N92000002"``). ``geography`` is the published label;
         join on ``geography_code``. Windows overlap, so rows are not independent.
 
     Raises:
@@ -256,7 +263,9 @@ def get_life_expectancy(
     )
     df = _add_period_columns(df, "raw_period").drop(columns="raw_period")
     df = _select_period(df, period, matrix)
-    return _ordered(df, ["period", "period_start", "period_end", "measure", "level", "geography_code", "geography"])
+    df = _ordered(df, ["period", "period_start", "period_end", "measure", "level", "geography_code", "geography"])
+    df["is_total"] = df["geography_code"].eq(_NI_CODE)
+    return df
 
 
 def get_dfle_by_deprivation_quintile(period: str | None = None, force_refresh: bool = False) -> pd.DataFrame:
@@ -274,7 +283,7 @@ def get_dfle_by_deprivation_quintile(period: str | None = None, force_refresh: b
     Returns:
         Frame with ``period``, ``period_start``, ``period_end``, ``measure``,
         ``deprivation_quintile_code``, ``deprivation_quintile``, ``sex``, ``value``
-        (years) and ``source`` (``"pxstat:DFLEDEPQUIN"``).
+        (years), ``source`` (``"pxstat:DFLEDEPQUIN"``) and ``is_total`` (``True`` on the Northern Ireland row).
 
     Raises:
         NISRADataNotFoundError: If ``period`` is not in the cube.
@@ -303,7 +312,9 @@ def get_dfle_by_deprivation_quintile(period: str | None = None, force_refresh: b
     )
     df = _add_period_columns(df, "raw_period").drop(columns="raw_period")
     df = _select_period(df, period, matrix)
-    return _ordered(df, ["period", "period_start", "period_end", "measure", "deprivation_quintile_code"])
+    df = _ordered(df, ["period", "period_start", "period_end", "measure", "deprivation_quintile_code"])
+    df["is_total"] = df["deprivation_quintile_code"].eq(_NI_CODE)
+    return df
 
 
 def _ordered(df: pd.DataFrame, lead: list[str]) -> pd.DataFrame:
@@ -445,7 +456,7 @@ def parse_workbook_summary(path: Path | str, source: str = "workbook") -> pd.Dat
         (``life_expectancy_birth``, ``life_expectancy_65``, ``healthy_life_expectancy``,
         ``disability_free_life_expectancy``), ``group`` (``northern_ireland``,
         ``most_deprived``, ``least_deprived``, ``inequality_gap``), ``sex``, ``value``
-        (years) and ``source``.
+        (years), ``source`` and ``is_total`` (``True`` where ``group`` is ``northern_ireland``).
 
     Raises:
         NISRADataNotFoundError: If the table is not found or a formula cell has no cached value.
@@ -513,7 +524,9 @@ def parse_workbook_summary(path: Path | str, source: str = "workbook") -> pd.Dat
     df = _add_period_columns(pd.DataFrame(records), "raw_period").drop(columns="raw_period")
     lead = ["period", "period_start", "period_end", "measure", "group"]
     df = df.sort_values([*lead, "sex"], kind="stable").reset_index(drop=True)
-    return df[[*lead, "sex", "value", "source"]]
+    df = df[[*lead, "sex", "value", "source"]]
+    df["is_total"] = df["group"].eq("northern_ireland")
+    return df
 
 
 def parse_workbook_by_geography(path: Path | str, level: str = "lgd", source: str = "workbook") -> pd.DataFrame:
@@ -600,7 +613,9 @@ def parse_workbook_by_geography(path: Path | str, level: str = "lgd", source: st
     df["source"] = source
     df = _add_period_columns(df, "raw_period").drop(columns="raw_period")
     lead = ["period", "period_start", "period_end", "measure", "level", "geography_code", "geography"]
-    return _ordered(df, lead)[[*lead, "sex", "value", "source"]]
+    df = _ordered(df, lead)[[*lead, "sex", "value", "source"]]
+    df["is_total"] = df["geography_code"].eq(_NI_CODE)
+    return df
 
 
 def _area_name(code: str) -> str:

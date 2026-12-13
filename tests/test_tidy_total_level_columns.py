@@ -277,7 +277,7 @@ class TestEnrolmentsIsTotal:
         assert table.set_index("mode")["is_total"].to_dict() == {"full_time": False, "part_time": False, "total": True}
 
     def test_modes_sum_to_the_published_total(self, table):
-        numbers = [c for c in table.columns if c not in {"mode", "year", "is_total"}]
+        numbers = [c for c in table.columns if c not in {"mode", "year", "is_total", "year_start"}]
         parts = table[~table["is_total"]][numbers].sum()
         total = table[table["is_total"]][numbers].iloc[0]
         assert parts.tolist() == total.tolist() == [11, 22]
@@ -335,7 +335,7 @@ class TestSchoolLeaversIsTotal:
         parts = one_year[~one_year["is_total"]].groupby("geography")["count"].sum()
         published = one_year[one_year["is_total"]].set_index("geography")["count"]
         pd.testing.assert_series_equal(parts, published, check_names=False)
-        assert list(df.columns[:-1]) == [
+        assert list(df.columns[:-2]) == [
             "academic_year",
             "year_ending",
             "geography_code",
@@ -379,7 +379,7 @@ class TestSchoolLeaversIsTotal:
         df = school_leavers.get_attainment_by_equality_group()
         assert set(df[df["is_total"]]["category"]) == {"Total leavers"}
         assert df["is_total"].sum() == 3
-        assert list(df.columns[-3:]) == ["count", "percentage", "is_total"]
+        assert list(df.columns[-4:]) == ["count", "percentage", "is_total", "year_start"]
 
 
 # --- PIP claims by district -----------------------------------------------------------------------------------
