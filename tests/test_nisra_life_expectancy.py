@@ -34,7 +34,7 @@ def _cube(code_col, label_col, sex_col, areas, periods=("2021-23", "2022-24"), v
 @pytest.fixture
 def lgd_cube(monkeypatch):
     df = _cube("LGD2014", "Local Government District", "SEX", [("N09000003", "Belfast"), ("N92000002", "NI")])
-    monkeypatch.setattr(le, "read_dataset", lambda matrix: df)
+    monkeypatch.setattr(le, "read_dataset", lambda matrix, **_: df)
     return df
 
 
@@ -84,20 +84,20 @@ class TestPxStat:
             le.get_life_expectancy("birth", "x")
 
     def test_missing_columns(self, monkeypatch):
-        monkeypatch.setattr(le, "read_dataset", lambda matrix: pd.DataFrame({"VALUE": [1]}))
+        monkeypatch.setattr(le, "read_dataset", lambda matrix, **_: pd.DataFrame({"VALUE": [1]}))
         with pytest.raises(NISRAValidationError, match="missing expected columns"):
             le.get_life_expectancy("birth", "lgd")
 
     def test_unknown_sex_code(self, monkeypatch):
         df = _cube("HSCT", "Health and Social Care Trust", "Sex", [("BHSCT", "Belfast")])
         df["Sex"] = 9
-        monkeypatch.setattr(le, "read_dataset", lambda matrix: df)
+        monkeypatch.setattr(le, "read_dataset", lambda matrix, **_: df)
         with pytest.raises(NISRAValidationError, match="sex codes"):
             le.get_life_expectancy("age65", "hsct")
 
     def test_nan_is_kept_not_zeroed(self, monkeypatch):
         df = _cube("AA", "Assembly Area", "SEX", [("N06000001", "Belfast East")], values=[None, 80.0, 81.0, 82.0])
-        monkeypatch.setattr(le, "read_dataset", lambda matrix: df)
+        monkeypatch.setattr(le, "read_dataset", lambda matrix, **_: df)
         out = le.get_life_expectancy("birth", "aa")
         assert out["value"].isna().sum() == 1
         assert (out["value"].dropna() > 0).all()
@@ -114,7 +114,7 @@ class TestPxStat:
             for q in (1, "N92000002")
             for sex in (1, 2)
         ]
-        monkeypatch.setattr(le, "read_dataset", lambda matrix: pd.DataFrame(rows))
+        monkeypatch.setattr(le, "read_dataset", lambda matrix, **_: pd.DataFrame(rows))
         df = le.get_dfle_by_deprivation_quintile("2022-24")
         assert set(df["deprivation_quintile_code"]) == {"1", "N92000002"}
         assert set(df["source"]) == {"pxstat:DFLEDEPQUIN"}
@@ -123,7 +123,7 @@ class TestPxStat:
             le.get_dfle_by_deprivation_quintile("2023-25")
 
     def test_dfle_missing_columns(self, monkeypatch):
-        monkeypatch.setattr(le, "read_dataset", lambda matrix: pd.DataFrame({"VALUE": [1]}))
+        monkeypatch.setattr(le, "read_dataset", lambda matrix, **_: pd.DataFrame({"VALUE": [1]}))
         with pytest.raises(NISRAValidationError):
             le.get_dfle_by_deprivation_quintile()
 

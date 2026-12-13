@@ -24,7 +24,7 @@ def patch_fetch(monkeypatch):
     """Serve a fixture file for every matrix request."""
 
     def _patch(name: str):
-        monkeypatch.setattr(census_health, "read_dataset", lambda matrix: _read(name))
+        monkeypatch.setattr(census_health, "read_dataset", lambda matrix, **_: _read(name))
 
     return _patch
 
@@ -100,20 +100,20 @@ class TestErrors:
             census_health.share_limited("dea", age_min=16)
 
     def test_empty_matrix_raises(self, monkeypatch):
-        monkeypatch.setattr(census_health, "read_dataset", lambda matrix: _read("C21008LGD.csv").iloc[0:0])
+        monkeypatch.setattr(census_health, "read_dataset", lambda matrix, **_: _read("C21008LGD.csv").iloc[0:0])
         with pytest.raises(PxStatError, match="no rows"):
             census_health.get_disability("lgd")
 
     def test_missing_column_raises(self, monkeypatch):
         monkeypatch.setattr(
-            census_health, "read_dataset", lambda matrix: _read("C21008LGD.csv").drop(columns=["DISABILITY"])
+            census_health, "read_dataset", lambda matrix, **_: _read("C21008LGD.csv").drop(columns=["DISABILITY"])
         )
         with pytest.raises(PxStatError, match="missing expected columns"):
             census_health.get_disability("lgd")
 
     def test_requests_the_expected_matrix(self, monkeypatch):
         seen = []
-        monkeypatch.setattr(census_health, "read_dataset", lambda m: seen.append(m) or _read("C21008LGD.csv"))
+        monkeypatch.setattr(census_health, "read_dataset", lambda m, **_: seen.append(m) or _read("C21008LGD.csv"))
         census_health.get_disability("lgd")
         assert seen == ["C21008LGD"]
 

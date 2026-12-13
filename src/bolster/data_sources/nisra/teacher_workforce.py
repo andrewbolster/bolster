@@ -98,14 +98,14 @@ def _academic_year_start(academic_year: pd.Series) -> pd.Series:
     return academic_year.str.slice(0, 4).astype(int)
 
 
-def _process_headcount() -> pd.DataFrame:
+def _process_headcount(force_refresh: bool = False) -> pd.DataFrame:
     """Fetch and tidy the teacher headcount matrix.
 
     Returns:
         DataFrame with columns ``academic_year``, ``year_start``,
         ``geography_code``, ``geography``, ``statistic`` and ``value``.
     """
-    df = read_dataset(_MATRIX_HEADCOUNT)
+    df = read_dataset(_MATRIX_HEADCOUNT, force_refresh=force_refresh)
     df = df.rename(
         columns={
             "Academic year": "academic_year",
@@ -130,19 +130,20 @@ def _process_headcount() -> pd.DataFrame:
     return result.sort_values(["statistic", "year_start", "geography"]).reset_index(drop=True)
 
 
-def _process_by_school_type(matrix: str, measure: str) -> pd.DataFrame:
+def _process_by_school_type(matrix: str, measure: str, force_refresh: bool = False) -> pd.DataFrame:
     """Fetch and tidy a school-type-dimensioned matrix.
 
     Args:
         matrix: PxStat matrix code.
         measure: Value stored in the ``measure`` column, e.g. ``"fte"``.
+        force_refresh: Bypass the cache and re-download the PxStat data.
 
     Returns:
         DataFrame with columns ``academic_year``, ``year_start``,
         ``geography_code``, ``geography``, ``school_type``,
         ``school_type_label``, ``measure`` and ``value``.
     """
-    df = read_dataset(matrix)
+    df = read_dataset(matrix, force_refresh=force_refresh)
     df = df.rename(
         columns={
             "Academic year": "academic_year",
@@ -174,12 +175,8 @@ def _process_by_school_type(matrix: str, measure: str) -> pd.DataFrame:
 def get_headcount(force_refresh: bool = False) -> pd.DataFrame:
     """Return teacher headcount by age band, sex and working pattern.
 
-    Note:
-        ``force_refresh`` is accepted for API compatibility but is ignored —
-        the PxStat API is called directly with no local cache layer.
-
     Args:
-        force_refresh: Ignored.  Retained for API compatibility.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with columns:
@@ -198,17 +195,14 @@ def get_headcount(force_refresh: bool = False) -> pd.DataFrame:
         >>> "all_teachers" in set(df["statistic"])
         True
     """
-    return _process_headcount()
+    return _process_headcount(force_refresh=force_refresh)
 
 
 def get_fte(force_refresh: bool = False) -> pd.DataFrame:
     """Return full-time equivalent teachers by school type.
 
-    Note:
-        ``force_refresh`` is accepted for API compatibility but is ignored.
-
     Args:
-        force_refresh: Ignored.  Retained for API compatibility.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with columns ``academic_year``, ``year_start``,
@@ -220,17 +214,14 @@ def get_fte(force_refresh: bool = False) -> pd.DataFrame:
         >>> set(df["measure"]) == {"fte"}
         True
     """
-    return _process_by_school_type(_MATRIX_FTE, "fte")
+    return _process_by_school_type(_MATRIX_FTE, "fte", force_refresh=force_refresh)
 
 
 def get_pupil_teacher_ratios(force_refresh: bool = False) -> pd.DataFrame:
     """Return pupil:teacher ratios by school type.
 
-    Note:
-        ``force_refresh`` is accepted for API compatibility but is ignored.
-
     Args:
-        force_refresh: Ignored.  Retained for API compatibility.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with columns ``academic_year``, ``year_start``,
@@ -242,7 +233,7 @@ def get_pupil_teacher_ratios(force_refresh: bool = False) -> pd.DataFrame:
         >>> set(df["measure"]) == {"ptr"}
         True
     """
-    return _process_by_school_type(_MATRIX_PTR, "ptr")
+    return _process_by_school_type(_MATRIX_PTR, "ptr", force_refresh=force_refresh)
 
 
 def get_latest_data(
@@ -250,10 +241,6 @@ def get_latest_data(
     force_refresh: bool = False,
 ) -> pd.DataFrame | dict[str, pd.DataFrame]:
     """Download and return the latest teacher workforce data.
-
-    Note:
-        ``force_refresh`` is accepted for API compatibility but is ignored —
-        the PxStat API always returns current data.
 
     Args:
         dimension: Which view to return.  One of:
@@ -263,7 +250,7 @@ def get_latest_data(
             - ``"ptr"`` — pupil:teacher ratios by school type
             - ``"all"`` — dict containing all three (default)
 
-        force_refresh: Ignored.  Retained for API compatibility.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         A single DataFrame, or for ``"all"`` a dict keyed by
@@ -282,24 +269,27 @@ def get_latest_data(
         raise ValueError(f"dimension must be one of {valid}, got {dimension!r}")
 
     if dimension == "headcount":
-        return get_headcount()
+        return get_headcount(force_refresh=force_refresh)
     if dimension == "fte":
-        return get_fte()
+        return get_fte(force_refresh=force_refresh)
     if dimension == "ptr":
-        return get_pupil_teacher_ratios()
+        return get_pupil_teacher_ratios(force_refresh=force_refresh)
 
     return {
-        "headcount": get_headcount(),
-        "fte": get_fte(),
-        "ptr": get_pupil_teacher_ratios(),
+        "headcount": get_headcount(force_refresh=force_refresh),
+        "fte": get_fte(force_refresh=force_refresh),
+        "ptr": get_pupil_teacher_ratios(force_refresh=force_refresh),
     }
 
 
-def get_ni_summary() -> pd.DataFrame:
+def get_ni_summary(force_refresh: bool = False) -> pd.DataFrame:
     """Return the Northern Ireland headline series across all three views.
 
     Combines the NI-wide totals from each matrix into a single long frame,
     giving a compact overview of how the teaching workforce has changed.
+
+    Args:
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with columns ``academic_year``, ``year_start``, ``measure``,
@@ -311,14 +301,14 @@ def get_ni_summary() -> pd.DataFrame:
         >>> sorted(df["measure"].unique())
         ['fte', 'headcount', 'ptr']
     """
-    head = get_headcount()
+    head = get_headcount(force_refresh=force_refresh)
     head = head[head["geography"] == NI_GEOGRAPHY].copy()
     head["measure"] = "headcount"
     head = head.rename(columns={"statistic": "category"})
 
     frames = [head[["academic_year", "year_start", "measure", "category", "value"]]]
 
-    for df in (get_fte(), get_pupil_teacher_ratios()):
+    for df in (get_fte(force_refresh=force_refresh), get_pupil_teacher_ratios(force_refresh=force_refresh)):
         sub = df[df["geography"] == NI_GEOGRAPHY].copy()
         sub = sub.rename(columns={"school_type": "category"})
         frames.append(sub[["academic_year", "year_start", "measure", "category", "value"]])

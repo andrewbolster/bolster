@@ -13,7 +13,10 @@ API endpoint pattern::
         PxStat.Data.Cube_API.ReadDataset/{MATRIX}/CSV/1.0/en
 
 CSV responses include a UTF-8 BOM, which :func:`read_dataset` removes by
-decoding with ``utf-8-sig``.
+decoding with ``utf-8-sig``. The raw response is cached on disk for 24 hours
+(``force_refresh=True`` bypasses it, ``cache_ttl_hours=0`` disables it); cached
+files live in ``~/.cache/bolster/pxstat/`` and a large matrix such as ``DWT`` is
+tens of megabytes.
 
 Discovery helpers use two more endpoints of the same API::
 
@@ -79,8 +82,33 @@ def _is_rejection(text: str) -> bool:
     return text.lstrip()[:5].lower() in ("<html", "<!doc")
 
 
-def read_dataset(matrix: str, timeout: int = 30) -> pd.DataFrame:
+def _cache_path(downloader: CachedDownloader, url: str) -> Path:
+    """Return the on-disk cache path :class:`CachedDownloader` uses for ``url``."""
+    return downloader.cache_dir / f"{hash_url(url)}{Path(url).suffix or '.bin'}"
+
+
+def _parse_csv(matrix: str, content: bytes, url: str) -> pd.DataFrame:
+    """Decode and parse a ReadDataset CSV body.
+
+    Raises:
+        PxStatError: If the body is the API's HTML "Request Rejected" page.
+        ValueError: If the body is empty or not parseable CSV.
+    """
+    text = content.decode("utf-8-sig")
+    if _is_rejection(text):
+        raise PxStatError(f"PxStat rejected the request for matrix {matrix!r} (unknown matrix?): {url}")
+    return pd.read_csv(StringIO(text))
+
+
+def read_dataset(
+    matrix: str, timeout: int = 30, *, force_refresh: bool = False, cache_ttl_hours: int | None = 24
+) -> pd.DataFrame:
     """Fetch a dataset from the NISRA PxStat API as a DataFrame.
+
+    The raw CSV response is cached on disk (namespace ``pxstat``, keyed by the
+    request URL, so by matrix) for ``cache_ttl_hours``. Only responses that
+    parse are written, so a rejected request is never cached, and an unreadable
+    cache file is replaced by a fresh download.
 
     Category labels can change letter case between re-publications of a
     matrix, so key analyses on the code columns, not the label columns.
@@ -88,6 +116,9 @@ def read_dataset(matrix: str, timeout: int = 30) -> pd.DataFrame:
     Args:
         matrix: Dataset matrix code (e.g. ``"WDTHS"`` for weekly deaths).
         timeout: HTTP request timeout in seconds.
+        force_refresh: Bypass the cache, re-download and rewrite the cache entry.
+        cache_ttl_hours: Cache validity in hours. ``0`` or ``None`` disables
+            caching entirely (nothing is read or written).
 
     Returns:
         DataFrame with raw API columns. The ``VALUE`` column contains the
@@ -103,16 +134,24 @@ def read_dataset(matrix: str, timeout: int = 30) -> pd.DataFrame:
         True
     """
     url = f"{_BASE_URL}/{matrix}/CSV/1.0/en"
+    downloader = None
+    if cache_ttl_hours:
+        downloader = CachedDownloader("pxstat", timeout=timeout)
+        cached = None if force_refresh else downloader.get_cached_file(url, cache_ttl_hours)
+        if cached is not None:
+            try:
+                return _parse_csv(matrix, cached.read_bytes(), url)
+            except (PxStatError, ValueError) as exc:
+                logger.warning("Discarding unreadable PxStat cache file %s: %s", cached, exc)
+
     response = session.get(url, headers=_HEADERS, timeout=timeout)
 
     if response.status_code != 200:
         raise PxStatError(f"PxStat API returned {response.status_code} for matrix {matrix!r}: {url}")
 
-    text = response.content.decode("utf-8-sig")
-    if _is_rejection(text):
-        raise PxStatError(f"PxStat rejected the request for matrix {matrix!r} (unknown matrix?): {url}")
-
-    df = pd.read_csv(StringIO(text))
+    df = _parse_csv(matrix, response.content, url)
+    if downloader is not None:
+        _cache_path(downloader, url).write_bytes(response.content)
     logger.debug("PxStat %s: %d rows, columns: %s", matrix, len(df), list(df.columns))
     return df
 
@@ -141,9 +180,7 @@ def _get_json(url: str, what: str, cache_ttl_hours: int | None, timeout: int, fo
         raise PxStatError(f"PxStat rejected the request for {what} (not found?): {url}") from exc
 
     if cache_ttl_hours:
-        (downloader.cache_dir / f"{hash_url(url)}{Path(url).suffix or '.bin'}").write_text(
-            json.dumps(payload), encoding="utf-8"
-        )
+        _cache_path(downloader, url).write_text(json.dumps(payload), encoding="utf-8")
     return payload
 
 

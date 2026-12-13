@@ -147,14 +147,13 @@ def get_ni_prevalence(force_refresh: bool = False) -> pd.DataFrame:
     """Get NI-wide annual disease prevalence (DISPREVNI).
 
     Args:
-        force_refresh: Accepted for API compatibility but ignored; the PxStat
-            API always returns the latest data without caching.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with columns: financial_year, year, disease,
         registered_patients, prevalence_per_1000.
     """
-    raw = read_dataset(_MATRIX_NI)
+    raw = read_dataset(_MATRIX_NI, force_refresh=force_refresh)
     # DISPREVNI has no geographic dimension — pivot directly
     fy_col = _resolve_column(raw, "Financial Year")
     disease_col = _resolve_column(raw, "Disease")
@@ -194,14 +193,13 @@ def get_lgd_prevalence(force_refresh: bool = False) -> pd.DataFrame:
     """Get annual disease prevalence by Local Government District (DISPREVLGD).
 
     Args:
-        force_refresh: Accepted for API compatibility but ignored; the PxStat
-            API always returns the latest data without caching.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with columns: financial_year, year, lgd, disease,
         registered_patients, prevalence_per_1000.
     """
-    raw = read_dataset(_MATRIX_LGD)
+    raw = read_dataset(_MATRIX_LGD, force_refresh=force_refresh)
     return _pivot_prevalence(raw, "Local Government District", "lgd")
 
 
@@ -209,14 +207,13 @@ def get_hsct_prevalence(force_refresh: bool = False) -> pd.DataFrame:
     """Get annual disease prevalence by HSC Trust (DISPREVHSCT).
 
     Args:
-        force_refresh: Accepted for API compatibility but ignored; the PxStat
-            API always returns the latest data without caching.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with columns: financial_year, year, trust, disease,
         registered_patients, prevalence_per_1000.
     """
-    raw = read_dataset(_MATRIX_HSCT)
+    raw = read_dataset(_MATRIX_HSCT, force_refresh=force_refresh)
     return _pivot_prevalence(raw, "Health and Social Care Trust", "trust")
 
 
@@ -232,13 +229,12 @@ def get_latest_disease_prevalence(
     Local Government District (when level='lgd').
 
     Args:
-        force_refresh: Accepted for API compatibility but ignored; the PxStat
-            API always returns the latest data without caching.
         level: Geographic level — 'ni' for NI-wide (default), 'lgd' for
             Local Government District breakdown, 'trust' for HSC Trust, or
             'gp' for GP-practice-level data (sourced from Excel, not PxStat).
         lcg: Optional LGD name filter (used when level='lgd').  If provided,
             only rows for that LGD are returned.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with columns: financial_year, year, disease,
@@ -257,13 +253,13 @@ def get_latest_disease_prevalence(
         True
     """
     if level == "ni":
-        df = get_ni_prevalence()
+        df = get_ni_prevalence(force_refresh=force_refresh)
     elif level == "lgd":
-        df = get_lgd_prevalence()
+        df = get_lgd_prevalence(force_refresh=force_refresh)
         if lcg is not None:
             df = df[df["lgd"] == lcg].reset_index(drop=True)
     elif level == "trust":
-        df = get_hsct_prevalence()
+        df = get_hsct_prevalence(force_refresh=force_refresh)
     elif level == "gp":
         df = get_latest_gp_prevalence(force_refresh=force_refresh)
     else:

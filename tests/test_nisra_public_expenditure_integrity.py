@@ -311,7 +311,7 @@ class TestWorkbookParsing:
         final.loc[:, "financial_year"] = "2025/26"
         final.loc[:, "year_start"] = 2025
         final = final.drop_duplicates(["expenditure_category"])
-        monkeypatch.setattr(pe, "_read_pxstat", lambda: final)
+        monkeypatch.setattr(pe, "_read_pxstat", lambda **_: final)
         result = pe.get_latest_data(include_provisional=True)
         assert not result["provisional"].any()
 
@@ -321,7 +321,7 @@ class TestWorkbookParsing:
             ["DoH", "Brand new area", "Capital DEL", "2025-26", 2.0, 2000],
         ]
         serve(_workbook_bytes({"Table_4": _detail_sheet(rows=rows)}))
-        monkeypatch.setattr(pe, "_read_pxstat", lambda: _good_df())
+        monkeypatch.setattr(pe, "_read_pxstat", lambda **_: _good_df())
         result = pe.get_latest_data(include_provisional=True)
         provisional = result[result["provisional"]].set_index("spending_area")
         assert provisional.loc["Hospital services", "spending_area_code"] == "DoH01"

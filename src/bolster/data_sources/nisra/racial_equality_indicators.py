@@ -284,14 +284,10 @@ def list_indicators() -> pd.DataFrame:
 def get_latest_racial_equality_indicators(indicator: str | None = None, force_refresh: bool = False) -> pd.DataFrame:
     """Get racial equality indicators for Northern Ireland.
 
-    Note:
-        ``force_refresh`` is accepted for API compatibility but is ignored: the
-        PxStat API is called directly with no local cache layer.
-
     Args:
         indicator: Short indicator name (see :func:`list_indicators`). ``None``
             returns every indicator, which makes one PxStat request per cube.
-        force_refresh: Ignored. Retained for API compatibility.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         Tidy DataFrame with the columns in :data:`OUTPUT_COLUMNS`:
@@ -320,7 +316,7 @@ def get_latest_racial_equality_indicators(indicator: str | None = None, force_re
         if name not in INDICATORS:
             raise ValueError(f"indicator must be one of {sorted(INDICATORS)}, got {name!r}")
 
-    frames = [tidy_cube(name, read_dataset(INDICATORS[name].cube)) for name in names]
+    frames = [tidy_cube(name, read_dataset(INDICATORS[name].cube, force_refresh=force_refresh)) for name in names]
     return pd.concat(frames, ignore_index=True)
 
 

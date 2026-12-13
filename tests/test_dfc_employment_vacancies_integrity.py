@@ -527,7 +527,7 @@ class TestGeographyParsing:
                 ("2024/25", "N92000002", "Northern Ireland", 385),
             ],
         )
-        monkeypatch.setattr(ev, "_read_matrix", lambda matrix: df)
+        monkeypatch.setattr(ev, "_read_matrix", lambda matrix, **_: df)
         return df
 
     def test_ni_total_row_is_removed_and_columns_renamed(self, lgd):
@@ -548,14 +548,14 @@ class TestGeographyParsing:
                 ("2024/25", "N92000002", "Northern Ireland", 385),
             ],
         )
-        monkeypatch.setattr(ev, "_read_matrix", lambda matrix: df)
+        monkeypatch.setattr(ev, "_read_matrix", lambda matrix, **_: df)
         out = ev.get_annual_vacancies()
         assert out["financial_year"].tolist() == ["2024/25", "2025/26"]
         assert out["vacancies"].tolist() == [385, 410]
 
     def test_annual_total_without_ni_rows_raises(self, monkeypatch):
         df = _matrix("Health and Social Care Trust", "HSCT", [("2025/26", "BHSCT", "Belfast", 5)])
-        monkeypatch.setattr(ev, "_read_matrix", lambda matrix: df)
+        monkeypatch.setattr(ev, "_read_matrix", lambda matrix, **_: df)
         with pytest.raises(ev.VacanciesDataNotFoundError, match="Northern Ireland total"):
             ev.get_annual_vacancies()
 
@@ -564,7 +564,7 @@ class TestGeographyParsing:
             ev.get_vacancies_by_geography("ward")
 
     def test_pxstat_failure_is_wrapped(self, monkeypatch):
-        def boom(matrix):
+        def boom(matrix, **_):
             raise ev.PxStatError("503")
 
         monkeypatch.setattr(ev, "read_dataset", boom)

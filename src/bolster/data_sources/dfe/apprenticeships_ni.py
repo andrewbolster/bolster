@@ -102,7 +102,7 @@ UNKNOWN_CODE = "Unknown"
 _BASE_COLUMNS = {"TLIST(A1)", "STATISTIC", "VALUE"}
 
 
-def _fetch(matrix: str, required: set[str]) -> pd.DataFrame:
+def _fetch(matrix: str, required: set[str], force_refresh: bool = False) -> pd.DataFrame:
     """Read a matrix, raising a clear error if it is missing, empty or restructured.
 
     Raises:
@@ -110,7 +110,7 @@ def _fetch(matrix: str, required: set[str]) -> pd.DataFrame:
         DfEValidationError: If an expected column is absent or a value is negative.
     """
     try:
-        raw = read_dataset(matrix)
+        raw = read_dataset(matrix, force_refresh=force_refresh)
     except PxStatError as exc:
         raise DfEDataNotFoundError(f"PxStat matrix {matrix} is not available: {exc}") from exc
     if raw.empty:
@@ -136,8 +136,11 @@ def _first_year(period: pd.Series) -> pd.Series:
     return period.astype(str).str.slice(0, 4).astype(int)
 
 
-def get_occupancy_by_lgd() -> pd.DataFrame:
+def get_occupancy_by_lgd(force_refresh: bool = False) -> pd.DataFrame:
     """ApprenticeshipsNI occupancy by Local Government District and level.
+
+    Args:
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with ``year`` (calendar year), ``lgd_code`` (``N09000001``..``N09000011``, plus
@@ -150,7 +153,9 @@ def get_occupancy_by_lgd() -> pd.DataFrame:
         DfEDataNotFoundError: If the matrix is missing or empty.
         DfEValidationError: If the matrix structure is not as expected.
     """
-    raw = _fetch(_LGD_LEVEL_MATRIX, {"LGD2014", "Local Government District", "Level", "Level Label"})
+    raw = _fetch(
+        _LGD_LEVEL_MATRIX, {"LGD2014", "Local Government District", "Level", "Level Label"}, force_refresh=force_refresh
+    )
     df = pd.DataFrame(
         {
             "year": _first_year(raw["TLIST(A1)"]),
@@ -167,8 +172,11 @@ def get_occupancy_by_lgd() -> pd.DataFrame:
     return df
 
 
-def get_occupancy_by_assembly_area() -> pd.DataFrame:
+def get_occupancy_by_assembly_area(force_refresh: bool = False) -> pd.DataFrame:
     """ApprenticeshipsNI occupancy by Assembly Area and level.
+
+    Args:
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with ``year`` (calendar year), ``aa_code`` (``N06000001``..``N06000018``, plus ``N92000002``
@@ -179,7 +187,7 @@ def get_occupancy_by_assembly_area() -> pd.DataFrame:
         DfEDataNotFoundError: If the matrix is missing or empty.
         DfEValidationError: If the matrix structure is not as expected.
     """
-    raw = _fetch(_AA_LEVEL_MATRIX, {"AA", "Assembly Area", "Level", "Level Label"})
+    raw = _fetch(_AA_LEVEL_MATRIX, {"AA", "Assembly Area", "Level", "Level Label"}, force_refresh=force_refresh)
     df = pd.DataFrame(
         {
             "year": _first_year(raw["TLIST(A1)"]),
@@ -194,8 +202,11 @@ def get_occupancy_by_assembly_area() -> pd.DataFrame:
     return df
 
 
-def get_by_lgd_and_type() -> pd.DataFrame:
+def get_by_lgd_and_type(force_refresh: bool = False) -> pd.DataFrame:
     """ApprenticeshipsNI and Higher Level Apprenticeships by district, as starts and occupancy.
+
+    Args:
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with ``academic_year`` (``"2024/25"``), ``year_start`` (``2024``), ``lgd_code``, ``lgd``,
@@ -208,7 +219,11 @@ def get_by_lgd_and_type() -> pd.DataFrame:
         DfEDataNotFoundError: If the matrix is missing or empty.
         DfEValidationError: If the matrix structure is not as expected.
     """
-    raw = _fetch(_LGD_TYPE_MATRIX, {"LGD", "Local Government District", "APPTYPE", "Type of apprenticeship"})
+    raw = _fetch(
+        _LGD_TYPE_MATRIX,
+        {"LGD", "Local Government District", "APPTYPE", "Type of apprenticeship"},
+        force_refresh=force_refresh,
+    )
     df = pd.DataFrame(
         {
             "academic_year": raw["TLIST(A1)"].astype(str),
@@ -225,8 +240,11 @@ def get_by_lgd_and_type() -> pd.DataFrame:
     return df
 
 
-def get_stem_by_sex() -> pd.DataFrame:
+def get_stem_by_sex(force_refresh: bool = False) -> pd.DataFrame:
     """Narrow-STEM apprenticeships by programme and sex, as starts and occupancy.
+
+    Args:
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with ``academic_year``, ``year_start``, ``type_code`` (``APPSNI``, ``HLAFE``, ``HLAHEI``),
@@ -237,7 +255,7 @@ def get_stem_by_sex() -> pd.DataFrame:
         DfEDataNotFoundError: If the matrix is missing or empty.
         DfEValidationError: If the matrix structure is not as expected.
     """
-    raw = _fetch(_STEM_MATRIX, {"APPTYPE", "Type of apprenticeship", "SEX", "Sex Label"})
+    raw = _fetch(_STEM_MATRIX, {"APPTYPE", "Type of apprenticeship", "SEX", "Sex Label"}, force_refresh=force_refresh)
     df = pd.DataFrame(
         {
             "academic_year": raw["TLIST(A1)"].astype(str),

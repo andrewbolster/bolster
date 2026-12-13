@@ -138,13 +138,16 @@ _GBP_M_ROUNDING: Final = 0.05
 _FTE_ROUNDING: Final = 5.0
 
 
-def _read(matrix: str, unit: str, dimension: tuple[str, str] | None = None) -> pd.DataFrame:
+def _read(
+    matrix: str, unit: str, dimension: tuple[str, str] | None = None, force_refresh: bool = False
+) -> pd.DataFrame:
     """Read one matrix into ``year``, ``statistic``, optional ``code`` and ``value`` columns.
 
     Args:
         matrix: PxStat matrix code.
         unit: Expected value of the ``UNIT`` column (compared ignoring letter case).
         dimension: ``(code column, label column)`` of an extra dimension, if the matrix has one.
+        force_refresh: Bypass the cache and re-download the PxStat data.
 
     Returns:
         One row per cell, sorted by year, with ``code`` and ``label`` columns when there is an extra
@@ -154,7 +157,7 @@ def _read(matrix: str, unit: str, dimension: tuple[str, str] | None = None) -> p
         NISRAValidationError: If an expected column is missing, the unit is not ``unit``, a value is
             not numeric, or a cell appears more than once.
     """
-    raw = read_dataset(matrix)
+    raw = read_dataset(matrix, force_refresh=force_refresh)
     needed = {"STATISTIC", _YEAR_COLUMN, "VALUE", "UNIT"} | set(dimension or ())
     missing = sorted(needed - set(raw.columns))
     if missing:
@@ -231,11 +234,12 @@ def _select_year(df: pd.DataFrame, year: int | str | None, matrix: str) -> pd.Da
     return df[df["year"] == wanted].reset_index(drop=True)
 
 
-def get_gerd(year: int | str | None = None) -> pd.DataFrame:
+def get_gerd(year: int | str | None = None, force_refresh: bool = False) -> pd.DataFrame:
     """Gross expenditure on R&D split into business, higher education and government (GERDCASH).
 
     Args:
         year: A year, ``"latest"`` for the newest year, or ``None`` for every year (2011 onwards).
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         One row per year and sector: ``year``, ``sector`` (``BERD``, ``HERD``, ``GovERD`` or
@@ -251,7 +255,7 @@ def get_gerd(year: int | str | None = None) -> pd.DataFrame:
         >>> set(df["sector"]) == {"BERD", "HERD", "GovERD", "GERD"}  # doctest: +SKIP
         True
     """
-    frame = _read(MATRICES["gerd"], _GBP_M_UNIT)
+    frame = _read(MATRICES["gerd"], _GBP_M_UNIT, force_refresh=force_refresh)
     unknown = sorted(set(frame["statistic"]) - set(SECTORS))
     if unknown:
         raise NISRAValidationError(f"GERDCASH has unexpected sectors {unknown}")
@@ -260,11 +264,12 @@ def get_gerd(year: int | str | None = None) -> pd.DataFrame:
     return _select_year(frame, year, MATRICES["gerd"])
 
 
-def get_berd_by_sector(year: int | str | None = None) -> pd.DataFrame:
+def get_berd_by_sector(year: int | str | None = None, force_refresh: bool = False) -> pd.DataFrame:
     """In-house business R&D spend by industry subsection (BERDSECTOR).
 
     Args:
         year: A year, ``"latest"`` for the newest year, or ``None`` for every year (2011 onwards).
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         ``year``, ``sector_code``, ``sector`` (the published subsection name), ``group``
@@ -283,7 +288,9 @@ def get_berd_by_sector(year: int | str | None = None) -> pd.DataFrame:
         >>> sorted(df.loc[df["is_total"], "group"])  # doctest: +SKIP
         ['manufacturing', 'other', 'services']
     """
-    frame = _read(MATRICES["sector"], _GBP_M_UNIT, dimension=("BERDSECTOR", "Industry Subsection"))
+    frame = _read(
+        MATRICES["sector"], _GBP_M_UNIT, dimension=("BERDSECTOR", "Industry Subsection"), force_refresh=force_refresh
+    )
     unknown = sorted(set(frame["code"]) - set(SECTOR_GROUPS))
     if unknown:
         raise NISRAValidationError(f"BERDSECTOR has unexpected subsections {unknown}")
@@ -296,11 +303,12 @@ def get_berd_by_sector(year: int | str | None = None) -> pd.DataFrame:
     return _select_year(frame, year, MATRICES["sector"])
 
 
-def get_berd_by_lgd(year: int | str | None = None) -> pd.DataFrame:
+def get_berd_by_lgd(year: int | str | None = None, force_refresh: bool = False) -> pd.DataFrame:
     """In-house business R&D spend by Local Government District (BERDLGD).
 
     Args:
         year: A year, ``"latest"`` for the newest year, or ``None`` for every year (2022 onwards).
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         ``year``, ``lgd_code`` (``N09000001`` to ``N09000011``, or ``N92000002`` for the whole of
@@ -319,7 +327,9 @@ def get_berd_by_lgd(year: int | str | None = None) -> pd.DataFrame:
         >>> int(df["lgd_code"].nunique())  # doctest: +SKIP
         12
     """
-    frame = _read(MATRICES["lgd"], _GBP_M_UNIT, dimension=("LGD2014", "Local Government Districts"))
+    frame = _read(
+        MATRICES["lgd"], _GBP_M_UNIT, dimension=("LGD2014", "Local Government Districts"), force_refresh=force_refresh
+    )
     allowed = {d.code for d in LGDS} | {NI_CODE}
     unknown = sorted(set(frame["code"]) - allowed)
     if unknown:
@@ -329,7 +339,7 @@ def get_berd_by_lgd(year: int | str | None = None) -> pd.DataFrame:
     return _select_year(frame, year, MATRICES["lgd"])
 
 
-def get_berd_employment(year: int | str | None = None) -> pd.DataFrame:
+def get_berd_employment(year: int | str | None = None, force_refresh: bool = False) -> pd.DataFrame:
     """People employed on in-house business R&D, as full-time equivalents and as headcount.
 
     Reads ``BERDEMPLOYMENTFTE`` and ``BERDEMPLOYMENTHC``. The two are different measures: do not
@@ -337,6 +347,7 @@ def get_berd_employment(year: int | str | None = None) -> pd.DataFrame:
 
     Args:
         year: A year, ``"latest"`` for the newest year, or ``None`` for every year (2022 onwards).
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         ``year``, ``basis`` (``fte`` or ``headcount``), ``category`` (``researchers``,
@@ -355,7 +366,7 @@ def get_berd_employment(year: int | str | None = None) -> pd.DataFrame:
     """
     parts = []
     for basis in ("fte", "headcount"):
-        frame = _read(MATRICES[basis], _COUNT_UNIT)
+        frame = _read(MATRICES[basis], _COUNT_UNIT, force_refresh=force_refresh)
         unknown = sorted(set(frame["statistic"]) - set(EMPLOYMENT_CATEGORIES))
         if unknown:
             raise NISRAValidationError(f"{MATRICES[basis]} has unexpected categories {unknown}")
@@ -366,7 +377,7 @@ def get_berd_employment(year: int | str | None = None) -> pd.DataFrame:
     return _select_year(combined, year, "BERDEMPLOYMENTFTE and BERDEMPLOYMENTHC")
 
 
-def get_gerd_indicator(year: int | str | None = None) -> pd.DataFrame:
+def get_gerd_indicator(year: int | str | None = None, force_refresh: bool = False) -> pd.DataFrame:
     """Total GERD as published for the Programme for Government indicator (INDRESDEVNI).
 
     Only the latest year equals the revised ``GERD`` of :func:`get_gerd`; earlier years are on the
@@ -374,6 +385,7 @@ def get_gerd_indicator(year: int | str | None = None) -> pd.DataFrame:
 
     Args:
         year: A year, ``"latest"`` for the newest year, or ``None`` for every year (2011 onwards).
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         ``year`` and ``value_gbp_m``.
@@ -388,7 +400,7 @@ def get_gerd_indicator(year: int | str | None = None) -> pd.DataFrame:
         >>> list(df.columns)  # doctest: +SKIP
         ['year', 'value_gbp_m']
     """
-    frame = _read(MATRICES["indicator"], _GBP_M_UNIT)
+    frame = _read(MATRICES["indicator"], _GBP_M_UNIT, force_refresh=force_refresh)
     frame = frame.drop(columns="statistic").rename(columns={"value": "value_gbp_m"})
     return _select_year(frame, year, MATRICES["indicator"])
 
@@ -405,13 +417,9 @@ _GETTERS: Final = {
 def get_latest_data(table: str = "gerd", force_refresh: bool = False) -> pd.DataFrame:
     """Return the newest year of one R&D cut.
 
-    Note:
-        ``force_refresh`` is accepted for API compatibility but is ignored: PxStat is called
-        directly with no local cache layer.
-
     Args:
         table: One of ``"gerd"``, ``"sector"``, ``"lgd"``, ``"employment"`` or ``"indicator"``.
-        force_refresh: Ignored.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         The frame of the chosen getter for its newest year; read ``year`` to see which year it is.
@@ -425,7 +433,7 @@ def get_latest_data(table: str = "gerd", force_refresh: bool = False) -> pd.Data
     """
     if table not in _GETTERS:
         raise ValueError(f"table must be one of {list(_GETTERS)}, got {table!r}")
-    return _GETTERS[table](year="latest")
+    return _GETTERS[table](year="latest", force_refresh=force_refresh)
 
 
 _REQUIRED: Final[dict[str, list[str]]] = {

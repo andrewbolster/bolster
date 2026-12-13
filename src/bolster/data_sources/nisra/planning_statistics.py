@@ -92,7 +92,7 @@ def parse_planning_by_lgd(force_refresh: bool = False) -> pd.DataFrame:
     """Parse annual planning applications by Local Government District (PALGD).
 
     Args:
-        force_refresh: Accepted for API compatibility but ignored.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with columns: financial_year, date, year, council,
@@ -100,7 +100,7 @@ def parse_planning_by_lgd(force_refresh: bool = False) -> pd.DataFrame:
         applications_withdrawn, approval_rate.
         The NI-wide aggregate row (council='Northern Ireland') is included.
     """
-    raw = read_dataset(_MATRIX_LGD)
+    raw = read_dataset(_MATRIX_LGD, force_refresh=force_refresh)
 
     lgd_col = "Local Government District"
     fy_col = "Financial year"
@@ -161,7 +161,7 @@ def parse_planning_by_assembly_area(force_refresh: bool = False) -> pd.DataFrame
     """Parse annual planning applications by Assembly Area (PADAA).
 
     Args:
-        force_refresh: Accepted for API compatibility but ignored.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with columns: financial_year, date, year, assembly_area,
@@ -169,7 +169,7 @@ def parse_planning_by_assembly_area(force_refresh: bool = False) -> pd.DataFrame
         applications_withdrawn, approval_rate.
         The NI-wide aggregate row is included.
     """
-    raw = read_dataset(_MATRIX_ASSEMBLY_AREA)
+    raw = read_dataset(_MATRIX_ASSEMBLY_AREA, force_refresh=force_refresh)
 
     aa_col = "Assembly Area"
     fy_col = "Financial year"
@@ -228,8 +228,7 @@ def get_latest_data(force_refresh: bool = False) -> pd.DataFrame:
     """Download and return NI-wide annual planning applications (all LGDs).
 
     Args:
-        force_refresh: Accepted for API compatibility but ignored; the PxStat
-            API always returns the latest data without caching.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame from :func:`parse_planning_by_lgd` with all councils
@@ -240,15 +239,14 @@ def get_latest_data(force_refresh: bool = False) -> pd.DataFrame:
         >>> 'applications_received' in df.columns
         True
     """
-    return parse_planning_by_lgd()
+    return parse_planning_by_lgd(force_refresh=force_refresh)
 
 
 def get_latest_council_data(force_refresh: bool = False) -> pd.DataFrame:
     """Return council-area planning applications (excludes NI aggregate).
 
     Args:
-        force_refresh: Accepted for API compatibility but ignored; the PxStat
-            API always returns the latest data without caching.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with one row per (financial_year, council), excluding the
@@ -259,7 +257,7 @@ def get_latest_council_data(force_refresh: bool = False) -> pd.DataFrame:
         >>> 'council' in df.columns
         True
     """
-    df = parse_planning_by_lgd()
+    df = parse_planning_by_lgd(force_refresh=force_refresh)
     return df[df["council"] != "Northern Ireland"].reset_index(drop=True)
 
 
@@ -278,8 +276,7 @@ def get_latest_planning_statistics(
             If None, all available years are returned.
         summary: If True, return a summary aggregated across all financial
             years for each area.
-        force_refresh: Accepted for API compatibility but ignored; the PxStat
-            API always returns the latest data without caching.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with planning application counts and approval rate.
@@ -288,12 +285,12 @@ def get_latest_planning_statistics(
         ValueError: If an unsupported dimension is given.
     """
     if dimension == "ni":
-        df = parse_planning_by_lgd()
+        df = parse_planning_by_lgd(force_refresh=force_refresh)
         df = df[df["council"] == "Northern Ireland"].reset_index(drop=True)
     elif dimension == "council":
-        df = get_latest_council_data()
+        df = get_latest_council_data(force_refresh=force_refresh)
     elif dimension == "assembly":
-        df = parse_planning_by_assembly_area()
+        df = parse_planning_by_assembly_area(force_refresh=force_refresh)
         df = df[df["assembly_area"] != "Northern Ireland"].reset_index(drop=True)
     else:
         raise ValueError(f"Unsupported dimension: {dimension!r}. Use 'ni', 'council', or 'assembly'.")

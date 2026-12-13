@@ -117,10 +117,10 @@ def _select_year(df: pd.DataFrame, academic_year: str | None, matrix: str) -> pd
     return df[df["academic_year"] == academic_year].reset_index(drop=True)
 
 
-def _fetch_enrolments(sector: str, geography: str) -> pd.DataFrame:
+def _fetch_enrolments(sector: str, geography: str, force_refresh: bool = False) -> pd.DataFrame:
     matrix = _matrix_code(sector, geography)
     code_col, label_col = _GEOGRAPHY_COLUMNS[geography]
-    raw = read_dataset(matrix)
+    raw = read_dataset(matrix, force_refresh=force_refresh)
     return pd.DataFrame(
         {
             "sector": sector,
@@ -136,7 +136,10 @@ def _fetch_enrolments(sector: str, geography: str) -> pd.DataFrame:
 
 
 def get_enrolments(
-    sector: Sector = "primary", geography: Geography = "lgd", academic_year: str | None = None
+    sector: Sector = "primary",
+    geography: Geography = "lgd",
+    academic_year: str | None = None,
+    force_refresh: bool = False,
 ) -> pd.DataFrame:
     """Pupils at grant-aided schools by sector and geography (school census, October).
 
@@ -148,6 +151,7 @@ def get_enrolments(
             Electoral Area) or ``"hsct"`` (Health and Social Care Trust). Location of the school.
         academic_year: Keep one school year such as ``"2024/25"``. A year the matrix does not hold
             (for instance 2023/24) raises rather than returning another year.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         Tidy DataFrame with ``sector``, ``academic_year``, ``year_start``, ``geography_code``,
@@ -170,15 +174,15 @@ def get_enrolments(
         ValueError: sector must be one of ['primary', 'post_primary', 'special', 'all'], got 'tertiary'
     """
     if sector == "all":
-        frames = [_fetch_enrolments(s, geography) for s in _SECTOR_PREFIX]
+        frames = [_fetch_enrolments(s, geography, force_refresh=force_refresh) for s in _SECTOR_PREFIX]
         df = pd.concat(frames, ignore_index=True)
         return _select_year(df, academic_year, f"DESC*{_GEOGRAPHY_SUFFIX[geography]}")
-    df = _fetch_enrolments(sector, geography)
+    df = _fetch_enrolments(sector, geography, force_refresh=force_refresh)
     return _select_year(df, academic_year, _matrix_code(sector, geography))
 
 
 def get_equality_profile(
-    measure: Literal["count", "percent"] = "count", academic_year: str | None = None
+    measure: Literal["count", "percent"] = "count", academic_year: str | None = None, force_refresh: bool = False
 ) -> pd.DataFrame:
     """Northern Ireland pupils by equality group against free school meals and SEN (``DESCEQ``).
 
@@ -193,6 +197,7 @@ def get_equality_profile(
             ``TE`` it is the group's share of all pupils (``100`` for the Northern Ireland row).
         academic_year: Keep one school year such as ``"2024/25"``. Years the matrix does not hold
             raise :class:`NISRADataNotFoundError`.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with ``academic_year``, ``year_start``, ``group_code``, ``group_type`` (``Age``,
@@ -214,7 +219,7 @@ def get_equality_profile(
     statistic = {"count": "NumPl", "percent": "PercPl"}.get(measure)
     if statistic is None:
         raise ValueError(f"measure must be 'count' or 'percent', got {measure!r}")
-    raw = read_dataset(_EQUALITY_MATRIX)
+    raw = read_dataset(_EQUALITY_MATRIX, force_refresh=force_refresh)
     raw = raw[raw["STATISTIC"] == statistic]
     parts = raw["Equality group"].str.split(" - ", n=1, expand=True)
     two_part = parts[1].notna()

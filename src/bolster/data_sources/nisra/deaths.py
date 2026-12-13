@@ -56,14 +56,14 @@ def _parse_week_ending(raw: pd.Series) -> pd.Series:
     return pd.to_datetime(raw, dayfirst=True, errors="coerce")
 
 
-def _get_totals() -> pd.DataFrame:
+def _get_totals(force_refresh: bool = False) -> pd.DataFrame:
     """Fetch weekly totals dimension.
 
     Returns DataFrame with columns:
         week_ending, week_number, observed_deaths, expected_deaths_5yr,
         excess_deaths_5yr, flu_pneumonia_deaths, covid_deaths
     """
-    df = read_dataset("WDTHS")
+    df = read_dataset("WDTHS", force_refresh=force_refresh)
     df["week_ending"] = _parse_week_ending(df["Week ending date"])
 
     pivoted = df.pivot_table(
@@ -91,7 +91,7 @@ def _get_totals() -> pd.DataFrame:
     return result
 
 
-def _get_demographics() -> pd.DataFrame:
+def _get_demographics(force_refresh: bool = False) -> pd.DataFrame:
     """Fetch demographics (sex × age band) dimension.
 
     Returns DataFrame with columns:
@@ -104,7 +104,7 @@ def _get_demographics() -> pd.DataFrame:
     filtered first (filtering only one dimension still overcounts by 2x on
     the other).
     """
-    df = read_dataset("WDTHSSXAG")
+    df = read_dataset("WDTHSSXAG", force_refresh=force_refresh)
     df["week_ending"] = _parse_week_ending(df["Week ending date"])
 
     return (
@@ -115,7 +115,7 @@ def _get_demographics() -> pd.DataFrame:
     )
 
 
-def _get_geography() -> pd.DataFrame:
+def _get_geography(force_refresh: bool = False) -> pd.DataFrame:
     """Fetch geography (LGD) dimension.
 
     Returns DataFrame with columns:
@@ -123,7 +123,7 @@ def _get_geography() -> pd.DataFrame:
 
     Excludes the "Northern Ireland" aggregate row — returns 11 district rows per week.
     """
-    df = read_dataset("WDTHSLGD")
+    df = read_dataset("WDTHSLGD", force_refresh=force_refresh)
     df["week_ending"] = _parse_week_ending(df["Week ending date"])
 
     return (
@@ -136,7 +136,7 @@ def _get_geography() -> pd.DataFrame:
     )
 
 
-def _get_place() -> pd.DataFrame:
+def _get_place(force_refresh: bool = False) -> pd.DataFrame:
     """Fetch place of death dimension.
 
     Returns DataFrame with columns:
@@ -144,7 +144,7 @@ def _get_place() -> pd.DataFrame:
 
     Excludes the "All places" aggregate row — returns specific place categories only.
     """
-    df = read_dataset("WDTHSPOD")
+    df = read_dataset("WDTHSPOD", force_refresh=force_refresh)
     df["week_ending"] = _parse_week_ending(df["Week ending date"])
 
     return (
@@ -172,8 +172,7 @@ def get_latest_deaths(
             - ``'geography'``: By Local Government District
             - ``'place'``: By place of death
             - ``'all'``: All dimensions (returns dict of DataFrames)
-        force_refresh: Ignored — kept for API compatibility. The PxStat API
-            always returns current data.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame for a single dimension, or ``dict[str, DataFrame]`` for ``'all'``.
@@ -187,23 +186,20 @@ def get_latest_deaths(
         >>> sorted(df.columns.tolist())
         ['age_range', 'deaths', 'sex', 'week_ending']
     """
-    if force_refresh:
-        logger.debug("force_refresh is ignored for PxStat-backed modules")
-
     if dimension == "totals":
-        return _get_totals()
+        return _get_totals(force_refresh=force_refresh)
     if dimension == "demographics":
-        return _get_demographics()
+        return _get_demographics(force_refresh=force_refresh)
     if dimension == "geography":
-        return _get_geography()
+        return _get_geography(force_refresh=force_refresh)
     if dimension == "place":
-        return _get_place()
+        return _get_place(force_refresh=force_refresh)
     if dimension == "all":
         return {
-            "totals": _get_totals(),
-            "demographics": _get_demographics(),
-            "geography": _get_geography(),
-            "place": _get_place(),
+            "totals": _get_totals(force_refresh=force_refresh),
+            "demographics": _get_demographics(force_refresh=force_refresh),
+            "geography": _get_geography(force_refresh=force_refresh),
+            "place": _get_place(force_refresh=force_refresh),
         }
     raise ValueError(f"Invalid dimension: {dimension!r}. Must be one of: totals, demographics, geography, place, all")
 
