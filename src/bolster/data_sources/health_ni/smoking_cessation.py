@@ -185,6 +185,15 @@ def _wide(raw: pd.DataFrame, key: str, dims: dict[str, str], stats: dict[str, st
 def get_national_series() -> pd.DataFrame:
     """Northern Ireland quit dates and 4 week outcomes by financial year.
 
+    The ``quit_dates`` totals here are the official statistics and differ from the same year's total in the 52
+    week deprivation tables (:func:`get_52w_by_deprivation`, :func:`get_bulletin_52w_by_deprivation`), for example
+    9,196 here against 9,395 for 2023/24. The PxStat note on the 52 week matrix is: "Please note that these figures
+    are extracted from a live web-based computer system and may include a number of clients that were not included
+    in the official smoking cessation statistics. For this reason, figures presented here may differ from those in
+    earlier tables and those previously published."
+    The workbook's national-series table (Table 3) says nothing about the difference, and no cohort definition
+    beyond that note is published.
+
     Returns:
         DataFrame with ``financial_year`` (``"2024/25"``), ``year_start`` (``2024``), ``quit_dates`` (people
         setting a quit date), ``quit_4w`` (people who quit at 4 weeks), ``pct_quit_4w``,
@@ -498,6 +507,12 @@ def get_52w_by_deprivation() -> pd.DataFrame:
         ``pct_4w_quitters_still_quit_52w``, ``pct_4w_quitters_resumed_52w``, ``pct_4w_quitters_lost_52w`` and
         ``pct_quit_4w`` (``quit_4w / quit_dates``, computed). The ``"ALL"`` row equals the Northern Ireland row of
         :func:`get_by_trust`, not the national series.
+
+    The ``"ALL"`` ``quit_dates`` (9,395 for 2023/24) is not the national series figure (9,196 in
+    :func:`get_national_series`). The matrix's own note says: "Please note that these figures are extracted from a
+    live web-based computer system and may include a number of clients that were not included in the official
+    smoking cessation statistics. For this reason, figures presented here may differ from those in earlier tables
+    and those previously published." It does not say how many clients differ or which they are.
 
     Raises:
         NISRADataNotFoundError: If the matrix is missing or empty.
@@ -846,6 +861,11 @@ def get_bulletin_national_series(force_refresh: bool = False) -> pd.DataFrame:
     This is a separate source from :func:`get_national_series` and is not spliced onto it; see
     :func:`compare_national_series`. The workbook does not label 2025/26 as provisional.
 
+    These ``quit_dates`` are the official statistics. They differ from the same year's ``"ALL"`` total in the 52
+    week deprivation tables (:func:`get_bulletin_52w_by_deprivation`): 9,587 here against 9,946 for 2024/25. The
+    workbook's note on the 52 week tables is quoted there; the national-series table (Table 3) says nothing about
+    the difference.
+
     Args:
         force_refresh: Bypass the page and download caches.
 
@@ -1023,6 +1043,13 @@ def get_bulletin_52w_by_deprivation(force_refresh: bool = False) -> pd.DataFrame
 
     Quintile is that of the client postcode; the all-clients row also counts people with no recorded quintile (56 in
     the published notes). See :func:`get_bulletin_52w_by_trust` for the live-database caveat.
+
+    The ``"ALL"`` ``quit_dates`` (9,946 for 2024/25) is not the national series figure (9,587 in
+    :func:`get_bulletin_national_series`). The workbook's note to Tables 22a to 22c says: "Please note that these
+    figures are extracted from a live web-based computer system and may include a number of clients that were not
+    included in the official smoking cessation statistics. For this reason, figures presented here may differ from
+    those in earlier tables and those previously published." It does not say how many clients differ or which they
+    are.
 
     Args:
         force_refresh: Bypass the page and download caches.

@@ -1072,6 +1072,17 @@ def get_presentations_by_reason(force_refresh: bool = False, allow_fallback: boo
         Intimidation is reported until 2024/25 (a rule removed on 31 March 2025); ``'Hate Crime'`` and
         ``'Violence/Risk of Violence'`` are reported from 2025/26.
 
+        **The reason scheme changes in 2025/26.** The workbook prints a real ``0`` (not a blank or a
+        suppression symbol) for ``'Intimidation'`` and its sub-reasons, and for ``'ANR: Violence'``,
+        from 2025/26, and the frame keeps those zeros as published; blank and ``..``/``*``/``-`` cells
+        (for example ``'Hate Crime'`` and ``'Violence/Risk of Violence'`` before 2025/26) are omitted.
+        Table note 5 says: "As a result of the removal Rule 23 points (intimidation points) with effect
+        from midnight on 31st March 2025, there are no acceptances for intimidation. The two new reasons
+        of "Hate Crime" and "Violence/Risk of Violence" have been introduced in place of "Intimidation"."
+        The workbook gives no crosswalk between the old and new categories and no reason for the zero
+        printed against ``'ANR: Violence'``, so totals by reason label are not comparable across
+        2024/25 and 2025/26.
+
     Raises:
         NISRADataNotFoundError: If the resolved bulletin has no table 2.4.
 
@@ -1141,6 +1152,16 @@ def get_acceptances_by_reason(force_refresh: bool = False, allow_fallback: bool 
         discharged at the end of it). Sub-reasons of Intimidation use the source's own
         breakdown, which differs from table 2.4. The source publishes one negative value
         (2017/18 Jan-Mar, ``'Fire/flood/other emergency'``, -9), kept as published.
+
+        The reason scheme changes in 2025/26 as in table 2.4: the workbook prints a real ``0`` for
+        ``'Intimidation'`` from 2025/26 and for its sub-reasons in 2025/26 (kept as published), blank cells (omitted) for
+        ``'Hate Crime'`` and ``'Violence/Risk of Violence'`` before 2025/26, and, from 2026/27, ``0`` for
+        ``'ANR: Violence'`` and ``'Accommodation not reasonable'`` generic where 2025/26 was blank.
+        Table note 11 says: "As a result of the removal Rule 23 points (intimidation points) with effect
+        from midnight on 31st March 2025, there are no acceptances for intimidation. The two new reasons
+        of "Hate Crime" and "Violence/Risk of Violence" have been introduced in place of "Intimidation"."
+        The workbook gives no crosswalk, so totals by reason label are not comparable across 2024/25 and
+        2025/26.
 
     Raises:
         NISRADataNotFoundError: If the resolved bulletin has no table 2.6.

@@ -23,7 +23,9 @@ Update Frequency: Quarterly
 Geographic Coverage: Northern Ireland, by local government district
 Reference Period: monthly series from the start of the window to the release month. Workbooks
     up to February 2026 start in October 2017 (the NI roll-out); from May 2026 the window is
-    the five years to the release month. Earlier windows are reached with the ``release`` argument.
+    the five years to the release month (the May and August 2026 claimant series start in May and August 2021).
+    Earlier windows are reached with the ``release`` argument. The workbooks do not explain the change of window,
+    so a series pulled from different releases covers different months.
 
 .. note::
     **Table numbers drift between releases** (the district table is "Table 5c" up to the
@@ -42,6 +44,15 @@ Reference Period: monthly series from the start of the window to the release mon
     unemployment measure. The extract-date workbook read by
     :func:`bolster.data_sources.dfc.benefit_statistics_summary.get_claimants_by_extract_date`
     carries the legacy benefits, not Universal Credit.
+
+.. note::
+    **The monthly series do not mark the migration of legacy-benefit claimants.** The workbook says UC "began
+    rolling out on a phased geographical basis in Northern Ireland on 27 September 2017" and that "Roll out for
+    new claims in Northern Ireland completed on 5 December 2018", and that UC "replaces six existing benefits and
+    tax credits; Income-based Jobseekers Allowance, Income-related Employment and Support Allowance, Income
+    Support, Working Tax Credit, Child Tax Credit and Housing Benefit". Its Move to UC tables (see below) start in
+    October 2023; no monthly claimant, household or district series carries a marker for that period, so growth
+    in them is not separated into new claims and migrated claims.
 
 .. note::
     The Move to UC tables are cumulative snapshots at the release month (October 2023 onwards),
@@ -871,6 +882,8 @@ def get_series(series: SeriesName, release: str | None = None, force_refresh: bo
 
     Returns:
         ``release``, ``month`` (first day of the month) and the columns above. Counts are rounded to 10.
+        The window depends on the release: October 2017 to the release month up to February 2026, the five
+        years to the release month from May 2026.
 
     Raises:
         UCDataError: If ``series`` is unknown.
