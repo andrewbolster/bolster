@@ -1,5 +1,34 @@
 # Changelog
 
+## \[0.12.34\] - 2026-12-13
+
+- feat: add lgd_code and year_start columns to frames that lacked them and document the conventions (#2504)
+- feat: add is_total and level columns to frames that mix totals and categories (#2502)
+- feat(pxstat): search by subject, add last-updated and stale hints, opt-in fuzzy (#2500)
+- feat: consistent force_refresh and a disk cache for PxStat reads (#2498)
+- build: default local development to Python 3.12 (#2495)
+- refactor: share the workbook-by-title and count-parsing helpers (#2486)
+- refactor: read legacy .xls workbooks with calamine instead of xlrd (#2483)
+- feat(dfi): add attitudes towards electric vehicles (CHS) module (#2481)
+- feat(traineeships-ni): add Traineeships (Level 2) starts, participants, leavers and performance (#2479)
+- feat(ypbas): add YPBAS 2025 gambling and substance use tables (#2477)
+- feat(school-enrolments): add school census enrolments from PxStat plus provisional headline (#2474)
+- feat(nisra): add suicide statistics tables reader (#2473)
+- feat(legal-aid): add legal aid annual statistics (applications granted, expenditure, utilisation) (#2464)
+- feat(nisra): add annual housing statistics dwelling stock by tenure (Table 1.2a) (#2462)
+- feat(life-expectancy): add NI life expectancy module (PxStat history, workbook 2023-25 and deprivation gap) (#2460)
+- feat(nisra): add gender-based violence PxStat cubes (#2458)
+- feat(research-development): add NISRA R&D survey module (#2457)
+- feat(dfc): add conditionality, additional elements, housing support and LHA tables to Universal Credit (#2455)
+- feat(health_ni): read the 2025/26 smoking cessation bulletin workbook (Tables 3, 8, 22b/22c) (#2453)
+- feat(dfe): read ApprenticeshipsNI bulletin starts and participants tables (#2451)
+- feat(dfe): add further education activity bulletin tables (#2445)
+- fix(companies-house): do not crash on records with a blank postcode (#2447)
+- fix(nisra): serve households homelessness tables from the latest release that has them and add the individuals tables (#2446)
+- fix: stop using deprecated pandas 3.1 APIs (#2443)
+- fix: type-check cleanly under pandas 3.1 (#2441)
+- feat(justice): read more Safe Community Survey tables (#2439)
+
 ## \[0.12.33\] - 2026-12-13
 
 - feat: add is_total and level columns to frames that mix totals and categories (#2502)
