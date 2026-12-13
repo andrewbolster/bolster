@@ -290,6 +290,10 @@ def get_latest_births(
         force_refresh: If True, bypass cache and download fresh data
 
     Returns:
+        **The default (``event_type="both"``) returns a ``dict``, not a DataFrame**, so
+        ``get_latest_births().columns`` raises ``AttributeError``; pass ``"registration"`` or
+        ``"occurrence"`` for a DataFrame.
+
         If event_type is "both": Dict with keys "registration" and "occurrence".
         Otherwise: Single DataFrame with columns:
 

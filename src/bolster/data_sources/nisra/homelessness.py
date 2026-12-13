@@ -641,6 +641,7 @@ _MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct",
 _FOOTNOTE_RE = re.compile(r"^(\d+\.|source|back to)", re.IGNORECASE)
 _SUPPRESSED = "*"
 _NI = "Northern Ireland"
+_TOTAL_LABEL = "Total"
 
 
 def _text(value: object) -> str:
@@ -689,7 +690,8 @@ def _parse_wide(raw: pd.DataFrame, table: str, dim: str, value: str, header: str
     (``Apr-Sep``), then a year ``Total`` row, which is kept only if it has values.
 
     Returns:
-        Long frame with year, period, ``dim`` and ``value`` (nullable integer).
+        Long frame with year, period, ``dim``, ``value`` (nullable integer) and ``is_total`` (``True`` on the
+        sheet's ``Total`` column, which sums the category columns).
 
     Raises:
         NISRAValidationError: If the header, a ``Total`` column or any data row is missing.
@@ -703,9 +705,9 @@ def _parse_wide(raw: pd.DataFrame, table: str, dim: str, value: str, header: str
             break
         cols.append(col)
         labels.append(label)
-        if label == "Total":
+        if label == _TOTAL_LABEL:
             break
-    if not labels or labels[-1] != "Total":
+    if not labels or labels[-1] != _TOTAL_LABEL:
         raise NISRAValidationError(f"Table {table!r}: no 'Total' column in the header row")
 
     records: list[dict[str, object]] = []
@@ -725,7 +727,8 @@ def _parse_wide(raw: pd.DataFrame, table: str, dim: str, value: str, header: str
             continue
         period = label if label == "Total" else _normalise_period(label)
         records.extend(
-            {"year": year, "period": period, dim: lab, value: val} for lab, val in zip(labels, values, strict=True)
+            {"year": year, "period": period, dim: lab, value: val, "is_total": lab == _TOTAL_LABEL}
+            for lab, val in zip(labels, values, strict=True)
         )
     if not records:
         raise NISRAValidationError(f"Table {table!r}: no data rows under the header")
@@ -756,7 +759,8 @@ def _parse_lgd(raw: pd.DataFrame, table: str, value: str) -> pd.DataFrame:
     same period and goes in ``rate_per_1000``; any other column holds ``value``.
 
     Returns:
-        Long frame with year, period, lgd, ``value`` (nullable integer) and, if published, ``rate_per_1000``.
+        Long frame with year, period, lgd, ``value`` (nullable integer), if published ``rate_per_1000``, and
+        ``is_total`` (``True`` on the ``Northern Ireland`` row, which is the sum of the districts).
 
     Raises:
         NISRAValidationError: If a header or column label is missing, or a row is not a known district.
@@ -791,6 +795,7 @@ def _parse_lgd(raw: pd.DataFrame, table: str, value: str) -> pd.DataFrame:
     df[value] = _counts(df[value].tolist())
     if "rate_per_1000" in df.columns:
         df["rate_per_1000"] = df["rate_per_1000"].astype("float64")
+    df["is_total"] = df["lgd"].eq(_NI)
     return df
 
 
@@ -800,7 +805,8 @@ def _parse_snapshot(raw: pd.DataFrame, table: str, value: str) -> pd.DataFrame:
     The snapshot month sits in the first column beside the data rows (``Oct`` then ``2026``).
 
     Returns:
-        Long frame with snapshot (``YYYY-MM``), accommodation_type, length_of_stay and ``value``.
+        Long frame with snapshot (``YYYY-MM``), accommodation_type, length_of_stay, ``value`` and ``is_total``
+        (``True`` on the sheet's ``Total`` row of accommodation types and its ``Total`` length-of-stay column).
 
     Raises:
         NISRAValidationError: If the band header, the snapshot month or any data row is missing.
@@ -829,6 +835,7 @@ def _parse_snapshot(raw: pd.DataFrame, table: str, value: str) -> pd.DataFrame:
                 "accommodation_type": _text(raw.iat[row, 1]),
                 "length_of_stay": band,
                 value: _number(raw.iat[row, col], table),
+                "is_total": _TOTAL_LABEL in (_text(raw.iat[row, 1]), band),
             }
             for row in rows
             for col, band in bands
@@ -968,6 +975,18 @@ def get_individuals_table(table: str, force_refresh: bool = False, allow_fallbac
         ``year, period, accommodation_type, placements``; ``length_of_stay``
         ``snapshot, accommodation_type, length_of_stay, individuals``. ``lgd`` includes ``'Northern Ireland'``;
         join to other sources with :mod:`bolster.utils.geography`.
+
+        Every frame also has ``is_total`` (bool), ``True`` on the published ``Total`` column of the reason and
+        type tables, the ``Northern Ireland`` row of the district tables, and the ``Total`` row and column of
+        ``length_of_stay``. These are sums of the other rows, so a ``groupby().sum()`` over a whole frame counts
+        everything twice: filter ``df[~df.is_total]`` to add the categories, then reconcile to
+        ``df[df.is_total]``. ``period`` can also be ``'Total'`` for a year's total row, so sum one ``period``
+        value, not all of them. A suppressed cell is ``<NA>``, so components can sum to less than their total.
+        For example::
+
+            df = get_individuals_table('presentations_by_reason')
+            by_reason = df[~df.is_total].groupby('period')['individuals'].sum()
+            published = df[df.is_total].set_index('period')['individuals']
 
     Raises:
         ValueError: If ``table`` is unknown.
