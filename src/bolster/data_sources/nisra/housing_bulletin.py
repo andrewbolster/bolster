@@ -578,6 +578,15 @@ def get_dwelling_stock_by_tenure(force_refresh: bool = False, allow_fallback: bo
 def get_waiting_list_trend(force_refresh: bool = False, allow_fallback: bool = False) -> pd.DataFrame:
     """Social housing waiting list and allocations by quarter (table 2.1).
 
+    Units: the sheet is titled "waiting lists and allocations (households)" and its columns are headed
+    "Total household applicants" and "Number of households ...", so the ``total_applicants``,
+    ``applicants_in_housing_stress`` and ``applicants_with_fda_status`` columns count applicant
+    households, not people. The people in those households are the separate
+    :func:`get_waiting_list_individuals` series. The sheet's notes 6 and 7 define the three allocation
+    columns (to applicants and to the two kinds of transfer) as "the number of properties allocated", not
+    households or people. Its note 1 says the waiting list covers "new applicants only i.e. those with no
+    existing NIHE/HA tenancy".
+
     Args:
         force_refresh: If ``True``, bypass the local cache and re-download.
         allow_fallback: If ``True``, serve the pinned Jan-Mar 2026 bulletin when the latest one
