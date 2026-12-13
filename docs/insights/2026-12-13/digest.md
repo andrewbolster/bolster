@@ -29,7 +29,7 @@ print(r.groupby(r.index.year).sum().loc[2013:])
 
 Hypotheses: a smaller or later-childbearing cohort would predict a steady decline like this one; fewer marriages would predict the same sign. Test: the year-on-year change in marriages against the change in births, 2007-2025 excluding 2020-2022, gives a correlation of 0.60 at lag 0, 0.07 at lag 1, -0.44 at lag 2 and -0.04 at lag 3 (n about 16, annual series). Marriages do not lead births here. The contemporaneous link is most likely a shared shock, such as the 2008-09 downturn.
 
-Caveat: these are registrations, not occurrences (the module also has occurrence data), and a registration delay can shift counts between months. The 2026 year-on-year fall is the smallest since 2014 and may be slowing.
+Caveat: these are registrations, not occurrences (the module also has occurrence data), and a registration delay can shift counts between months. The 2026 year-on-year fall (-1.2%) is the smallest since 2016 (-0.2%).
 
 Confidence: High on the level, low on any explanation.
 
@@ -52,7 +52,7 @@ print(m.groupby(m.index.year).sum().loc[2013:])
 
 Hypotheses: more weekday working days in a month would predict more registrations, which accounts for a small part of the +20.8% in November (one weekday in 20 is 5%). A rebound after three years of decline would predict this direction too. Not tested further.
 
-Caveat: the module covers registered marriages (civil and religious) by registration month. The rise sits against falling births (finding 1), and the two series do not need to move together (see the lag test above). Marriage counts are not rates, and no population denominator was applied.
+Caveat: the module covers marriages by registration month. The rise sits against falling births (finding 1), and the two series do not need to move together (see the lag test above). Marriage counts are not rates, and no population denominator was applied.
 
 Confidence: Medium. One year of increase after three of decline.
 
@@ -94,6 +94,6 @@ Confidence: Medium. The numbers are clear, the explanation is open.
 
 | Source | Reason |
 |--------|--------|
-| Stillbirths, civil partnerships | Not examined; no time budget this run |
+| Stillbirths, civil partnerships | Not examined this run |
 | Other fresh releases (YPBAS, HSC workforce, homelessness, school enrolments, traineeships) | Not examined; not paired this run |
 | PSNI sources | Not run; none needed |
