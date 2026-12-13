@@ -32,6 +32,7 @@ from typing import cast
 import pandas as pd
 
 from bolster.utils.excel import read_excel
+from bolster.utils.geography import with_lgd_code
 from bolster.utils.web import session
 
 from ._base import NISRADataError, NISRADataNotFoundError, NISRAValidationError, download_file
@@ -180,7 +181,8 @@ def get_businesses_by_lgd(force_refresh: bool = False) -> pd.DataFrame:
         force_refresh: Force re-download even if cached.
 
     Returns:
-        DataFrame with columns: year, lgd, businesses.
+        DataFrame with columns: year, lgd, businesses, lgd_code (ONS ``N09...`` district code, the join key to
+        other sources; NaN on the ``'Northern Ireland'`` row).
     """
     url, _ = get_idbr_publication_url()
     path = download_file(url, cache_ttl_hours=24 * 30, force_refresh=force_refresh)
@@ -196,7 +198,7 @@ def get_businesses_by_lgd(force_refresh: bool = False) -> pd.DataFrame:
     table = table.rename(columns={"Local Government District": "lgd"})
     table = table.dropna(subset=["lgd"]).reset_index(drop=True)
 
-    return _wide_to_long(table, "lgd", "lgd", "businesses")
+    return with_lgd_code(_wide_to_long(table, "lgd", "lgd", "businesses"))
 
 
 def get_latest_data(force_refresh: bool = False, level: str = "industry") -> pd.DataFrame:

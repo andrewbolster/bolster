@@ -375,6 +375,7 @@ class TestDwellingStock:
             "private_rented",
             "social_rented",
             "rent_free",
+            "lgd_code",
         }
 
     def test_validates(self, stock):
@@ -472,6 +473,7 @@ class TestWaitingListAndAllocations:
             "total_applicants",
             "applicants_in_housing_stress",
             "applicants_with_fda_status",
+            "lgd_code",
         }
 
     def test_district_waiting_list_covers_all_lgds(self, by_district):
@@ -493,6 +495,7 @@ class TestWaitingListAndAllocations:
             "allocations_to_nihe_transfers",
             "allocations_to_housing_association_transfers",
             "total_allocations",
+            "lgd_code",
         }
 
     def test_allocations_validate(self, allocations):
@@ -573,7 +576,7 @@ class TestNewDwellingSales:
         assert annual["2007/08"] > annual["2015/16"]
 
     def test_district_columns(self, by_district):
-        assert set(by_district.columns) == {"lgd", "sector", "quarter", "sales", "average_price"}
+        assert set(by_district.columns) == {"lgd", "sector", "quarter", "sales", "average_price", "lgd_code"}
 
     def test_district_sectors(self, by_district):
         assert set(by_district["sector"]) == {"Private", "Public", "All"}

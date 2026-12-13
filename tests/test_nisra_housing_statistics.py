@@ -91,6 +91,7 @@ class TestParse:
             "social_rented",
             "rent_free",
             "reference_year",
+            "lgd_code",
         ]
         assert len(df) == 12
         assert set(df["lgd"]) == hs._KNOWN_LGDS
@@ -114,7 +115,7 @@ class TestParse:
         assert found is not None
         belfast = hs._parse_table(*found).set_index("lgd").loc["Belfast"]
         assert belfast.total_stock == 162400
-        assert belfast.drop(["total_stock", "reference_year"]).isna().all()
+        assert belfast.drop(["total_stock", "reference_year", "lgd_code"]).isna().all()
 
     def test_title_year_without_footnotes(self):
         df = hs._parse_table(ragged_frame(_rows()), "1.2a Estimated stock of dwellings 2026")

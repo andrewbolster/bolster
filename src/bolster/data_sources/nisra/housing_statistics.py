@@ -46,7 +46,7 @@ from typing import TYPE_CHECKING, cast
 import pandas as pd
 
 from bolster.utils.excel import ExcelFile, find_marker_row, parse_sheet
-from bolster.utils.geography import LGDS
+from bolster.utils.geography import LGDS, with_lgd_code
 from bolster.utils.text import collapse_whitespace
 from bolster.utils.web import fetch_soup, scrape_file_links
 
@@ -157,7 +157,7 @@ def _parse_table(raw: pd.DataFrame, title: str) -> pd.DataFrame:
         records.append(record)
     df = pd.DataFrame(records, columns=["lgd", *_COLUMNS.values()])
     df["reference_year"] = int(match.group(1))
-    return df
+    return with_lgd_code(df)
 
 
 def get_dwelling_stock_by_tenure(
@@ -176,7 +176,9 @@ def get_dwelling_stock_by_tenure(
         **lgd**, **total_stock**, **occupied_stock**, **owner_occupied**,
         **private_rented**, **social_rented**, **rent_free** (float dwellings, rounded to the
         nearest hundred, ``NaN`` where the workbook has no number; the same names and meaning as
-        ``housing_bulletin.get_dwelling_stock_by_tenure``) and **reference_year** (int).
+        ``housing_bulletin.get_dwelling_stock_by_tenure``), **reference_year** (int) and **lgd_code**
+        (ONS ``N09...`` district code, the join key to :mod:`bolster.utils.geography` and other sources;
+        NaN on the ``'Northern Ireland'`` row).
 
     Raises:
         NISRADataNotFoundError: If the newest edition has no such table (``year=None``), or no

@@ -682,11 +682,12 @@ def get_hpi_by_lgd(force_refresh: bool = False) -> pd.DataFrame:
         force_refresh: If True, bypass cache and download fresh data
 
     Returns:
-        DataFrame with multi-index columns:
-            - Period, Year, Quarter: Time dimensions
-            - {LGD_Name}: For each of the 11 LGDs
-                - Index: HPI value
-                - Price: Standardised price
+        Wide DataFrame, one row per quarter, whose columns are the strings ``'Period'``,
+        ``'Year'`` and ``'Quarter'`` plus, for each of the 11 LGDs, two **tuple** columns
+        ``(lgd_name, 'Index')`` (HPI value) and ``(lgd_name, 'Price')`` (standardised price), for
+        example ``df[('Belfast', 'Price')]``. This is not a long frame, so it has no ``lgd``
+        or ``lgd_code`` column; to join on code, map the names in the tuples through
+        :func:`bolster.utils.geography.lgd_code`.
 
         LGDs include: Antrim and Newtownabbey, Ards and North Down,
         Armagh City Banbridge and Craigavon, Belfast, Causeway Coast and Glens,

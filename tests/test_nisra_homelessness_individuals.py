@@ -155,7 +155,7 @@ class TestParseIndividualsTables:
 
     def test_district_table_pairs_count_with_rate(self, individuals_workbook):
         df = h.parse_individuals_table(individuals_workbook, "presentations_by_district")
-        assert list(df.columns) == ["year", "period", "lgd", "individuals", "rate_per_1000", "is_total"]
+        assert list(df.columns) == ["year", "period", "lgd", "individuals", "rate_per_1000", "is_total", "lgd_code"]
         assert len(df) == 12
         assert df["period"].unique().tolist() == ["Apr-Sep"]
         assert df["rate_per_1000"].dtype == "float64"
@@ -163,7 +163,7 @@ class TestParseIndividualsTables:
 
     def test_district_table_whose_header_row_is_the_period_row(self, individuals_workbook):
         df = h.parse_individuals_table(individuals_workbook, "acceptances_by_district")
-        assert list(df.columns) == ["year", "period", "lgd", "accepted", "is_total"]
+        assert list(df.columns) == ["year", "period", "lgd", "accepted", "is_total", "lgd_code"]
         assert df["year"].unique().tolist() == ["2026/27"]
         assert df["accepted"].iloc[-1] == 700
 
@@ -171,7 +171,7 @@ class TestParseIndividualsTables:
         by_type = h.parse_individuals_table(individuals_workbook, "placements_by_type")
         assert by_type["accommodation_type"].tolist() == ["HMO", "Hotel\\B&B", "Total"]
         by_district = h.parse_individuals_table(individuals_workbook, "placements_by_district")
-        assert list(by_district.columns) == ["year", "period", "lgd", "placements", "is_total"]
+        assert list(by_district.columns) == ["year", "period", "lgd", "placements", "is_total", "lgd_code"]
 
     def test_length_of_stay_snapshot(self, individuals_workbook):
         df = h.parse_individuals_table(individuals_workbook, "length_of_stay")
