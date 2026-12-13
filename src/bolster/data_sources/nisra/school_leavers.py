@@ -133,6 +133,16 @@ def get_latest_school_leavers(
 ) -> pd.DataFrame:
     """Download School Leavers Survey attainment or destination data.
 
+    Note:
+        **The free-school-meal-entitled (``fsm_entitlement == "entitled"``) series has a break at 2014/15
+        (``year_ending`` 2015).** The Northern Ireland entitled ``"Total leavers"`` count rises from 4,054
+        in 2013/14 to 5,310 in 2014/15. The publisher's matrix note for the settlement, district, HSC Trust
+        and Assembly Area matrices says: "The increase in the number of FSME pupils from 2014/15 coincides
+        with an extension of the eligibility for free school meals under the Working Tax Credit free school
+        meal criterion which was extended to post-primary pupils from September 2014." Entitled and
+        not-entitled groups are therefore defined differently before and from 2014/15; the frame carries
+        no flag for this.
+
     Args:
         measure: ``"attainment"`` for qualification thresholds, or
             ``"destination"`` for post-school destinations.

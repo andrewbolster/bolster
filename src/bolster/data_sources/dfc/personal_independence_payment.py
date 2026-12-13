@@ -32,6 +32,27 @@ Reference Period: monthly series over a rolling five-year window; snapshots at t
     being skipped.
 
 .. note::
+    **The district table changes shape at the February 2024 release.** Up to the November 2023
+    workbook it is "PIP Claims in Payment by Local Government District and DLA Reassessment
+    Indicator" with ``New Claims``, ``Reassessment Claims`` and ``Total Claims`` columns. From the
+    February 2024 workbook it is "PIP Claims in Payment by Local Government District" with only
+    ``New Claims`` and ``Total Claims``: the table does not publish reassessments, so
+    ``reassessment_claims`` is ``NaN`` (not published), never zero. Note that summing a column of
+    ``NaN`` in pandas gives ``0.0``; use ``sum(min_count=1)`` to keep it missing. The workbooks
+    themselves say of the change: "From the February 2024 release (published May 2024), the PIP
+    Supplementary Tables document has been streamlined to provide clearer and more user-friendly
+    breakdowns of PIP statistics. This includes the removal of some content that was repeated across
+    multiple tables, limiting monthly breakdowns in time series tables to five years, and removal of
+    DLA Reassessment from DLA/New Claim breakdowns." Its glossary defines ``New Claims`` as "Claims to
+    PIP which do not originate from an existing Disability Living Allowance claim" and
+    ``Reassessment`` as "A claim that has been reassessed from Disability Living Allowance for PIP",
+    and note 9 to the February 2024 and later district tables says "New Claims refer to claims that
+    were not a result of the reassessment of working age DLA claimants to PIP. These reassessments
+    were completed in November 2019." The workbooks give no further definition of how ``new_claims``
+    in the two layouts relate, so treat ``new_claims`` (and ``total_claims``) before and from
+    February 2024 as separately published series, and do not compare ``new_claims`` across the break.
+
+.. note::
     Counts are rounded to the nearest 10. Suppressed or unavailable cells carry a
     symbol (``-``, ``*``, ``[x]`` and similar) in place of a number; these are parsed
     to ``NaN`` explicitly. Any other non-numeric cell raises
@@ -410,7 +431,9 @@ def parse_lgd_table(rows: list[list[str]], release: str) -> pd.DataFrame:
     Returns:
         One row per published district row (including ``Not Listed``) with columns ``release``,
         ``as_at``, ``district`` (as published), ``lgd_name`` (NISRA spelling; ``NaN`` for ``Not Listed``),
-        ``new_claims``, ``reassessment_claims`` (``NaN`` in releases that do not split it out) and
+        ``new_claims``, ``reassessment_claims`` (``NaN``, meaning not published, from the February 2024
+        release, whose district table has no Reassessment column; see the module notes for the
+        publisher's wording and for the change in what ``new_claims`` is published alongside) and
         ``total_claims``. The published ``Total`` row is kept in ``df.attrs["published_total"]``.
     """
     as_at = parse_as_at(rows, release)
@@ -645,6 +668,10 @@ def history(
     table in the shared layout, February 2023 for both) to ``until`` (default:
     the latest) and concatenates each release's frame, oldest first. This downloads one workbook per
     release (cached).
+
+    For ``"lgd"`` the series has a break at the February 2024 release: ``reassessment_claims`` is ``NaN``
+    (not published) from then on and ``new_claims`` is published in a table without the reassessment
+    split (see the module notes); the two parts are not one comparable series.
 
     Args:
         table: ``"lgd"`` or ``"age_sex"``.
