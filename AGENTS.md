@@ -303,7 +303,7 @@ and passes it to `read_dataset`; `tests/test_force_refresh_consistency.py` fails
 
 API endpoint: `https://ws-data.nisra.gov.uk/public/api.restful/PxStat.Data.Cube_API.ReadDataset/{MATRIX}/CSV/1.0/en`
 
-Discover available matrices with `search_matrices(pattern, geography=None)` (regex over label and code; catalogue cached 24h) and inspect one with `describe(matrix)` (dimensions, codes, period range, rows, last updated); CLI: `bolster nisra pxstat-search` / `pxstat-describe`. Key analyses on code columns, not labels: label case drifts between re-publications.
+Discover available matrices with `search_matrices(pattern, geography=None)` (regex over label and code; catalogue cached 24h; `details=True` adds `last_updated`, `first_period`, `last_period`, `dimensions`, `stale` (>2y since catalogue update, not proof of discontinuation); `search_dimensions=True` also matches dimension names; opt-in `fuzzy=True` ranks near matches; the catalogue has no subject/keyword field) and inspect one with `describe(matrix)` (dimensions, codes, period range, rows, last updated); CLI: `bolster nisra pxstat-search` / `pxstat-describe`. Key analyses on code columns, not labels: label case drifts between re-publications.
 
 **Prefer PxStat over Excel scraping** for any new NISRA module. Only fall back to Excel scraping when:
 
