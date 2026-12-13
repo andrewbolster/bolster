@@ -264,6 +264,7 @@ class TestSocialHousingSupply:
             "tenure",
             "housing_type",
             "starts",
+            "is_total",
         }
 
     def test_completions_columns(self, completions):
@@ -273,6 +274,7 @@ class TestSocialHousingSupply:
             "tenure",
             "housing_type",
             "completions",
+            "is_total",
         }
 
     def test_validates(self, starts, completions):

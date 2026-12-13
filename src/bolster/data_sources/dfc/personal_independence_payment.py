@@ -433,8 +433,15 @@ def parse_lgd_table(rows: list[list[str]], release: str) -> pd.DataFrame:
         ``as_at``, ``district`` (as published), ``lgd_name`` (NISRA spelling; ``NaN`` for ``Not Listed``),
         ``new_claims``, ``reassessment_claims`` (``NaN``, meaning not published, from the February 2024
         release, whose district table has no Reassessment column; see the module notes for the
-        publisher's wording and for the change in what ``new_claims`` is published alongside) and
-        ``total_claims``. The published ``Total`` row is kept in ``df.attrs["published_total"]``.
+        publisher's wording and for the change in what ``new_claims`` is published alongside),
+        ``total_claims`` and ``is_unallocated`` (``True`` on the ``Not Listed`` row, claims the
+        publisher does not place in a district). The published ``Total`` row is kept in
+        ``df.attrs["published_total"]``.
+
+        ``Not Listed`` has ``lgd_name`` ``NaN``, so it drops out of a join or ``groupby`` on
+        ``lgd_name``; the district rows then sum to less than the published total. Use
+        ``df.is_unallocated`` to select or exclude it explicitly, and ``fillna``/``dropna`` on
+        ``lgd_name`` only deliberately.
     """
     as_at = parse_as_at(rows, release)
     start = _header_index(rows, "Local Government District", release, "claims by district")
@@ -456,7 +463,8 @@ def parse_lgd_table(rows: list[list[str]], release: str) -> pd.DataFrame:
         if label.lower() == "total":
             total = values["total_claims"]
             break
-        district_name = np.nan if label.lower() == _UNALLOCATED_ROW else normalise_lgd(label)
+        is_unallocated = label.lower() == _UNALLOCATED_ROW
+        district_name = np.nan if is_unallocated else normalise_lgd(label)
         records.append(
             {
                 "release": release,
@@ -466,6 +474,7 @@ def parse_lgd_table(rows: list[list[str]], release: str) -> pd.DataFrame:
                 "new_claims": values.get("new_claims", float("nan")),
                 "reassessment_claims": values.get("reassessment_claims", float("nan")),
                 "total_claims": values["total_claims"],
+                "is_unallocated": is_unallocated,
             }
         )
     df = pd.DataFrame.from_records(records)
@@ -554,7 +563,11 @@ def get_claims_by_lgd(release: str | None = None, force_refresh: bool = False) -
         force_refresh: Bypass the cache.
 
     Returns:
-        See :func:`parse_lgd_table`. Counts are rounded to 10; ``Not Listed`` has ``lgd_name`` ``NaN``.
+        See :func:`parse_lgd_table`. Counts are rounded to 10; ``Not Listed`` has ``lgd_name`` ``NaN``
+        and ``is_unallocated`` ``True``. Joining on ``lgd_name`` silently drops that row, so the
+        joined districts sum to ``df.attrs["published_total"]`` minus ``Not Listed``: filter on
+        ``df[~df.is_unallocated]`` for the eleven districts, or keep the whole frame to reconcile to
+        the published total.
 
     Raises:
         PIPTableNotFoundError: If the release has no district table (before February 2023).

@@ -33,6 +33,12 @@ Geographic Coverage: Northern Ireland, GB, Republic of Ireland, EU and
 Reference Period: Academic year (e.g. 2024/25), 2015/16 to present.
 
 Note:
+    **Summing modes double counts.** ``mode`` holds ``full_time``, ``part_time`` and a published
+    ``total`` block (full-time plus part-time), so summing all three triples the count. ``is_total``
+    is ``True`` on the ``total`` block: add the modes with ``df[~df.is_total]`` or take the published
+    figure with ``df[df.is_total]``, never both. The ``*_total`` columns (for example ``first_degree_total``,
+    ``total_total``) are likewise sums of their sibling columns.
+
     Counts are rounded to the nearest 5 (0, 1, 2 round to 0) to prevent
     identification of individuals, so components will not always sum
     exactly to their published totals.
@@ -69,7 +75,8 @@ _CACHE_TTL_HOURS = 24 * 30
 _downloader = CachedDownloader("dfe_higher_education_enrolments", timeout=60)
 download_file = bind_download_file(_downloader, DfEDataNotFoundError, _CACHE_TTL_HOURS)
 
-_MODE_LABELS = {"Full-time", "Part-time", "Total"}
+_TOTAL_MODE_LABEL = "Total"
+_MODE_LABELS = {"Full-time", "Part-time", _TOTAL_MODE_LABEL}
 _YEAR_RE = re.compile(r"^\d{4}/\d{2}$")
 
 
@@ -109,8 +116,9 @@ def _parse_wide_table(path, sheet_name: str) -> pd.DataFrame:
         sheet_name: Sheet to parse.
 
     Returns:
-        DataFrame with columns ``mode``, ``year``, and one numeric column per
-        (level of study x location/domicile) combination.
+        DataFrame with columns ``mode``, ``year``, one numeric column per
+        (level of study x location/domicile) combination, and ``is_total``
+        (``True`` on the published ``Total`` mode block).
 
     Raises:
         DfEDataNotFoundError: If the sheet has no "Mode and Year" header row.
@@ -154,9 +162,11 @@ def _parse_wide_table(path, sheet_name: str) -> pd.DataFrame:
         break  # Footer text ("Source: ...", "Notes", ...) reached.
 
     table = pd.DataFrame(rows, columns=columns)
+    is_total = table["mode"].eq(_TOTAL_MODE_LABEL)
     table["mode"] = table["mode"].str.lower().str.replace("-", "_", regex=False)
     for column in columns[2:]:
         table[column] = pd.to_numeric(table[column], errors="coerce")
+    table["is_total"] = is_total
     return table
 
 
@@ -172,7 +182,9 @@ def get_ni_domiciled_enrolments(force_refresh: bool = False) -> pd.DataFrame:
         (level of study x location) combination -- e.g.
         ``first_degree_ni``, ``postgraduate_total`` -- and
         ``ni_heis_incl_ni_ou``, a convenience total across all levels for
-        students at NI institutions specifically.
+        students at NI institutions specifically, plus ``is_total`` (``True``
+        on the ``total`` mode rows, which are full-time plus part-time: sum
+        ``df[~df.is_total]`` to add the modes, or read ``df[df.is_total]``).
 
     Example:
         >>> df = get_ni_domiciled_enrolments()  # doctest: +SKIP
@@ -191,9 +203,11 @@ def get_ni_hei_enrolments(force_refresh: bool = False) -> pd.DataFrame:
         force_refresh: Bypass the download cache.
 
     Returns:
-        DataFrame with columns ``mode``, ``year``, and one number column per
+        DataFrame with columns ``mode``, ``year``, one number column per
         (level of study x country of domicile) combination -- e.g.
-        ``first_degree_ni``, ``postgraduate_non_eu``.
+        ``first_degree_ni``, ``postgraduate_non_eu`` -- and ``is_total``
+        (``True`` on the ``total`` mode rows, which are full-time plus part-time:
+        sum ``df[~df.is_total]`` to add the modes, or read ``df[df.is_total]``).
 
     Example:
         >>> df = get_ni_hei_enrolments()  # doctest: +SKIP
@@ -228,7 +242,7 @@ def validate_data(df: pd.DataFrame) -> bool:
     if not {"mode", "year"}.issubset(df.columns):
         raise DfEValidationError(f"Missing expected 'mode'/'year' columns in {list(df.columns)}")
 
-    data_columns = [c for c in df.columns if c not in {"mode", "year"}]
+    data_columns = [c for c in df.columns if c not in {"mode", "year", "is_total"}]
     if not data_columns:
         raise DfEValidationError("No data columns found")
 

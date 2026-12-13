@@ -123,6 +123,16 @@ Sources are organised by publisher. Each module follows the same pattern:
 `get_latest_*()` returns a tidy DataFrame; `bolster <command> --help` gives
 CLI access.
 
+Two things to know before summing a frame. First, a few functions do not
+return a DataFrame by default: `births.get_latest_births()` returns a `dict`
+(`{"registration": df, "occurrence": df}`) unless you pass
+`event_type="registration"` or `"occurrence"`. Second, many published tables
+print totals and sub-totals beside their categories, so `groupby().sum()` over
+the whole frame double counts. Where a frame mixes them it carries an
+`is_total` column (or `level`, with `'parent'`, `'child'` and `'total'`, where
+rows nest); filter `df[~df.is_total]` or `df[df.level == "parent"]` to add
+categories, and read `df[df.is_total]` to reconcile to the published total.
+
 ### NISRA — NI Statistics and Research Agency
 
 People and society:

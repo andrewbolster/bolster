@@ -76,6 +76,12 @@ _GEOGRAPHIES: tuple[str, ...] = ("settlement", "lgd", "hsct", "aa", "dea")
 # The category column differs by measure.
 _CATEGORY_COLUMNS = {"attainment": "Attainment", "destination": "Destination Label"}
 
+# The PxStat code of the category that is every school leaver (label "Total leavers"), which is the denominator of
+# the other categories' percentages rather than one more category. Codes are stable where labels drift in case.
+_CATEGORY_CODE_COLUMNS = {"attainment": "ATTAIN", "destination": "DESTINATION"}
+_TOTAL_CATEGORY_CODE = "SchoolLeavers"
+_EQUALITY_TOTAL_CATEGORY_CODE = "All"
+
 _FSME_LABELS = {
     "Free school meal entitled": "entitled",
     "Not free school meal entitled": "not_entitled",
@@ -167,6 +173,20 @@ def get_latest_school_leavers(
             - ``fsm_entitlement``: ``"entitled"``, ``"not_entitled"`` or ``"all"``
             - ``count``: Number of school leavers (NaN where suppressed)
             - ``percentage``: Percentage of school leavers (NaN where suppressed)
+            - ``is_total``: ``True`` on the ``"Total leavers"`` category (every leaver, the denominator
+              of the percentages) and ``False`` on the thresholds or destinations
+
+        Destinations add to ``"Total leavers"``, so summing ``count`` over the whole frame counts every
+        leaver twice. Select the categories with ``df[~df.is_total]`` and the denominator with
+        ``df[df.is_total]``; ``fsm_entitlement`` ``"entitled"`` and ``"not_entitled"`` add to ``"all"``,
+        so filter that column too. Attainment thresholds overlap (a leaver with three A-levels at A*-C
+        is also in "at least 2 A-levels at A*-E"), so they are never additive, whatever ``is_total`` says.
+        For example::
+
+            dest = get_latest_school_leavers("destination", "lgd")
+            dest = dest[dest.fsm_entitlement.eq("all") & dest.academic_year.eq("2024/25")]
+            by_destination = dest[~dest.is_total].groupby("geography")["count"].sum()
+            published = dest[dest.is_total].set_index("geography")["count"]
 
     Raises:
         ValueError: If ``measure`` or ``geography`` is not a supported value.
@@ -202,7 +222,8 @@ def get_latest_school_leavers(
     if measure == "destination":
         df["category"] = df["category"].str.removeprefix(_DESTINATION_PREFIX)
 
-    index_cols = ["Academic year", "geography_code", "geography", "category", "fsm_entitlement"]
+    df["is_total"] = df[_CATEGORY_CODE_COLUMNS[measure]].eq(_TOTAL_CATEGORY_CODE)
+    index_cols = ["Academic year", "geography_code", "geography", "category", "fsm_entitlement", "is_total"]
     result = _pivot_statistics(df, index_cols)
     result = result.rename(columns={"Academic year": "academic_year"})
     result["year_ending"] = _academic_year_ending(result["academic_year"])
@@ -217,6 +238,7 @@ def get_latest_school_leavers(
             "fsm_entitlement",
             "count",
             "percentage",
+            "is_total",
         ]
     ]
     return result.sort_values(["academic_year", "geography", "category", "fsm_entitlement"]).reset_index(drop=True)
@@ -242,6 +264,11 @@ def get_attainment_by_equality_group(force_refresh: bool = False) -> pd.DataFram
             - ``category``: Attainment threshold
             - ``count``: Number of school leavers (NaN where suppressed)
             - ``percentage``: Percentage of school leavers (NaN where suppressed)
+            - ``is_total``: ``True`` on the ``"Total leavers"`` category (the denominator of the
+              percentages), ``False`` on the attainment thresholds, which overlap and are not additive
+
+        ``equality_type`` ``"Total"`` is the Northern Ireland row that the Sex, Religion and Ethnic group
+        rows each add to; filter it out (``df.equality_type.ne("Total")``) before adding groups.
 
     Example:
         >>> df = get_attainment_by_equality_group()
@@ -257,7 +284,8 @@ def get_attainment_by_equality_group(force_refresh: bool = False) -> pd.DataFram
     df["equality_type"] = split[0].where(split[1].notna(), "Total")
     df["equality_group"] = split[1].fillna(split[0])
 
-    index_cols = ["Academic year", "equality_type", "equality_group", "category"]
+    df["is_total"] = df["ATTAIN"].eq(_EQUALITY_TOTAL_CATEGORY_CODE)
+    index_cols = ["Academic year", "equality_type", "equality_group", "category", "is_total"]
     result = _pivot_statistics(df, index_cols)
     result = result.rename(columns={"Academic year": "academic_year"})
     result["year_ending"] = _academic_year_ending(result["academic_year"])
@@ -271,6 +299,7 @@ def get_attainment_by_equality_group(force_refresh: bool = False) -> pd.DataFram
             "category",
             "count",
             "percentage",
+            "is_total",
         ]
     ]
     return result.sort_values(["academic_year", "equality_type", "equality_group", "category"]).reset_index(drop=True)

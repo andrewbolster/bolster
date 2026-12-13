@@ -28,6 +28,14 @@ Births
 Monthly birth registrations from 2006 to present, broken down by sex and by
 registration vs. occurrence date.
 
+.. note::
+
+   ``get_latest_births()`` returns a ``dict`` of two DataFrames (keys
+   ``"registration"`` and ``"occurrence"``) by default, because ``event_type``
+   defaults to ``"both"``. Pass ``event_type="registration"`` or
+   ``"occurrence"`` for a single DataFrame. ``sex`` includes ``"Persons"``, the
+   total of the other two, so filter it out before summing.
+
 .. code-block:: python
 
     from bolster.data_sources.nisra import births

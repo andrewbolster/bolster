@@ -220,6 +220,7 @@ class TestParsing:
             "new_claims",
             "reassessment_claims",
             "total_claims",
+            "is_unallocated",
         ]
         assert set(df["lgd_name"].dropna()) == set(pip.LGD_NAMES)
         assert len(df) == 12 and df["lgd_name"].isna().sum() == 1
