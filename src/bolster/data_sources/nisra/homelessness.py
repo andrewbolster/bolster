@@ -17,7 +17,10 @@ Publisher:
 
 Units:
     The households tables count households. The individuals tables (Apr-Sep 2026 bulletin onwards, see
-    :func:`get_individuals_table`) count individuals, except that sheet 2.2 is titled households (see :func:`get_individuals_table`).
+    :func:`get_individuals_table`) count individuals, except that sheet 2.2 is titled households (see :func:`get_individuals_table`)
+    and the placements tables (3.1, 3.2), which count placements: the workbook says they present "the overall number of
+    placements in a given time period and [do] not represent distinct individuals. One individual may have several
+    placements in a short timeframe." A ratio of ``placements`` to ``individuals`` therefore mixes units.
     All households-table counts are households. ``rate_per_1000`` (presentations only) is households
     presenting per 1,000 population, as published by DfC using the latest NISRA
     mid-year estimates. The acceptances sheet publishes counts only, with no rate.
@@ -1047,14 +1050,23 @@ def get_individuals_acceptances_by_district(force_refresh: bool = False, allow_f
 def get_temporary_accommodation_placements_by_type(
     force_refresh: bool = False, allow_fallback: bool = False
 ) -> pd.DataFrame:
-    """Temporary accommodation placements by type (table 3.1): see :func:`get_individuals_table`."""
+    """Temporary accommodation placements by type (table 3.1): see :func:`get_individuals_table`.
+
+    The ``placements`` column counts placements, not distinct individuals (the workbook's note 1 to table 3.1:
+    "One individual may have several placements in a short timeframe"), although the sheet title ends
+    "- Individuals". Do not divide it by the ``individuals`` column of the presentations tables.
+    """
     return get_individuals_table("placements_by_type", force_refresh, allow_fallback)
 
 
 def get_temporary_accommodation_placements_by_district(
     force_refresh: bool = False, allow_fallback: bool = False
 ) -> pd.DataFrame:
-    """Temporary accommodation placements by LGD (table 3.2): see :func:`get_individuals_table`."""
+    """Temporary accommodation placements by LGD (table 3.2): see :func:`get_individuals_table`.
+
+    The ``placements`` column counts placements, not distinct individuals (see
+    :func:`get_temporary_accommodation_placements_by_type`); the sheet title ends "- Individuals".
+    """
     return get_individuals_table("placements_by_district", force_refresh, allow_fallback)
 
 

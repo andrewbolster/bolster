@@ -151,7 +151,10 @@ def get_latest_school_leavers(
         with an extension of the eligibility for free school meals under the Working Tax Credit free school
         meal criterion which was extended to post-primary pupils from September 2014." Entitled and
         not-entitled groups are therefore defined differently before and from 2014/15; the frame carries
-        no flag for this.
+        no flag for this. Beyond that note, the leavers matrices do not define free school meal entitlement
+        or give an eligibility threshold, and the publisher gives no other history of changes to it. The
+        enrolment matrices define it only as pupils "entitled to free school meals" (see
+        :mod:`bolster.data_sources.nisra.school_enrolments`).
 
     Args:
         measure: ``"attainment"`` for qualification thresholds, or

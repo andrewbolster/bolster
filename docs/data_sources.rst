@@ -9,6 +9,20 @@ government data sources.  Each module follows the same conventions:
 - Caching to ``~/.cache/bolster/<source>/`` to avoid repeated downloads.
 - A matching CLI command (``bolster <command> --help``).
 
+.. note::
+
+   Several series need caveats before they can be read correctly, and the caveats are in the
+   module and function docstrings, not repeated here: the Health Survey interviewing-mode change
+   behind disability-free life expectancy (:mod:`bolster.data_sources.nisra.life_expectancy`);
+   free school meal entitlement and the missing 2023/24 geography matrices
+   (:mod:`bolster.data_sources.nisra.school_leavers`, :mod:`bolster.data_sources.nisra.school_enrolments`);
+   PIP age bands against population bands (:mod:`bolster.data_sources.dfc.personal_independence_payment`);
+   what the LHA median shortfall covers (:mod:`bolster.data_sources.dfc.universal_credit`); the ownership
+   base and ``survey_year`` of the EV survey (:mod:`bolster.data_sources.dfi.ev_attitudes`); counting units
+   (:mod:`bolster.data_sources.nisra.housing_bulletin`, :mod:`bolster.data_sources.nisra.homelessness`);
+   the whole-number renewable share (:mod:`bolster.data_sources.electricity_renewables`); and the harmless
+   openpyxl header/footer warning (:mod:`bolster.data_sources.dva`).
+
 .. contents:: Available Sources
    :local:
    :depth: 1
