@@ -145,17 +145,27 @@ category codes and labels, the period range, row count and last-updated date fro
 metadata endpoint, without downloading the table. Category labels change letter case
 between re-publications, so key analyses on the code columns.
 
+``search_matrices(..., details=True)`` adds the catalogue's own fields (no extra requests):
+``last_updated``, ``first_period``, ``last_period``, ``dimensions`` (dimension names) and
+``stale`` (catalogue update more than ``STALE_AFTER_YEARS`` = 2 years ago; it is not a
+"discontinued" claim, so read ``last_period`` for where the data ends).
+``search_dimensions=True`` also matches the dimension names, and ``fuzzy=True`` ranks near
+matches (with a ``score`` column) when nothing matches. The catalogue has no subject or
+keyword field, so searches such as ``energy`` find nothing unless a label says so.
+
 .. code-block:: python
 
     from bolster.data_sources.nisra import pxstat
 
     pxstat.search_matrices("business inquiry", geography="LGD")
+    pxstat.search_matrices("dwelings", details=True, fuzzy=True)
     info = pxstat.describe("WDTHS")
     info.rows, info.period_first, info.period_last, info.dimensions
 
 .. code-block:: console
 
     $ bolster nisra pxstat-search "business inquiry" --geography LGD
+    $ bolster nisra pxstat-search "dwelings" --fuzzy
     $ bolster nisra pxstat-describe WDTHS
 
 Respect Index

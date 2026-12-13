@@ -185,3 +185,97 @@ def test_live_search_and_describe():
     assert list(found["code"]) == ["WDTHS"]
     info = pxstat.describe("WDTHS")
     assert info.rows > 0 and info.period_first is not None
+
+
+# --- search details, dimension matching, fuzzy fallback, stale hint -------------------------
+
+
+def _rich(code, label, updated, periods, dims=()):
+    dimension = {"STATISTIC": {"label": "Statistic", "category": {}}}
+    dimension["TLIST(A1)"] = {"label": "Year", "category": {"index": periods, "label": {p: p for p in periods}}}
+    dimension.update({d: {"label": d.title(), "category": {}} for d in dims})
+    return {
+        "label": label,
+        "updated": updated,
+        "role": {"time": ["TLIST(A1)"]},
+        "dimension": dimension,
+        "extension": {"matrix": code},
+    }
+
+
+RICH = {
+    "link": {
+        "item": [
+            _rich("OLDLGD", "Old survey", "2019-02-23T9:30:00.000Z", ["2012/13", "2019/20"], ["tenure"]),
+            _rich("NEWNI", "Electricity generated", "2090-01-01T9:30:00.000Z", {"2020": 1, "2019": 0}, ["fuel type"]),
+            _rich("NODATE", "Mystery matrix", None, [], ["dwelling type"]),
+            {"label": "Bare item", "extension": {"matrix": "BARE"}},
+        ]
+    }
+}
+
+
+@pytest.fixture
+def rich_api(monkeypatch, tmp_path):
+    monkeypatch.setattr("bolster.utils.cache.CACHE_BASE", tmp_path)
+    monkeypatch.setattr(pxstat.session, "get", lambda url, **kw: _Response(json.dumps(RICH).encode()))
+
+
+def test_details_columns_and_stale(rich_api):
+    plain = pxstat.search_matrices(".")
+    assert list(plain.columns) == ["code", "label", "geography"]
+    df = pxstat.search_matrices(".", details=True).set_index("code")
+    assert list(df.columns) == [
+        "label",
+        "geography",
+        "last_updated",
+        "first_period",
+        "last_period",
+        "dimensions",
+        "stale",
+    ]
+    assert df.loc["OLDLGD", "last_updated"] == pd.Timestamp("2019-02-23 09:30", tz="UTC")
+    assert (df.loc["OLDLGD", "first_period"], df.loc["OLDLGD", "last_period"]) == ("2012/13", "2019/20")
+    assert (df.loc["NEWNI", "first_period"], df.loc["NEWNI", "last_period"]) == ("2019", "2020")
+    assert df.loc["OLDLGD", "dimensions"] == "Tenure"
+    assert df["stale"].to_dict() == {"BARE": False, "NEWNI": False, "NODATE": False, "OLDLGD": True}
+    assert pd.isna(df.loc["BARE", "first_period"]) and df.loc["BARE", "dimensions"] == ""
+
+
+def test_dimension_matching_is_opt_in_and_additive(rich_api):
+    assert pxstat.search_matrices("dwelling").empty
+    assert list(pxstat.search_matrices("dwelling", search_dimensions=True)["code"]) == ["NODATE"]
+    base = list(pxstat.search_matrices("survey")["code"])
+    assert list(pxstat.search_matrices("survey", search_dimensions=True)["code"]) == base
+
+
+def test_fuzzy_is_opt_in_and_ranked(rich_api):
+    assert pxstat.search_matrices("electricty").empty
+    fuzzy = pxstat.search_matrices("electricty", fuzzy=True, details=True)
+    assert list(fuzzy["code"]) == ["NEWNI"] and fuzzy["score"].iloc[0] > 0.8
+    ranked = pxstat.search_matrices("dwelings", fuzzy=True, search_dimensions=True)
+    assert list(ranked["code"]) == ["NODATE"]
+    assert pxstat.search_matrices("zzzzqqq", fuzzy=True).empty
+    # a real match is returned as-is, with no score column
+    assert "score" not in pxstat.search_matrices("survey", fuzzy=True)
+
+
+def test_collection_structure_errors(monkeypatch, tmp_path):
+    monkeypatch.setattr("bolster.utils.cache.CACHE_BASE", tmp_path)
+    bad = {"link": {"item": [{"label": "x", "extension": {"matrix": "A"}, "dimension": {"D": 1}}]}}
+    monkeypatch.setattr(pxstat.session, "get", lambda url, **kw: _Response(json.dumps(bad).encode()))
+    with pytest.raises(PxStatError, match="Unexpected PxStat collection structure"):
+        pxstat.search_matrices("x")
+    monkeypatch.setattr(pxstat.session, "get", lambda url, **kw: _Response(b'{"link": {"item": []}}'))
+    with pytest.raises(PxStatError, match="no matrices"):
+        pxstat.search_matrices("x", force_refresh=True)
+
+
+def test_cli_search_shows_details_and_fuzzy(rich_api):
+    runner = CliRunner()
+    result = runner.invoke(cli, ["nisra", "pxstat-search", "survey"])
+    assert result.exit_code == 0, result.output
+    assert "last_updated" in result.output and "OLDLGD,Old survey,LGD" in result.output and "True" in result.output
+    result = runner.invoke(cli, ["nisra", "pxstat-search", "electricty", "--fuzzy", "--format", "json"])
+    assert result.exit_code == 0 and "NEWNI" in result.output and "score" in result.output
+    assert "NEWNI" not in runner.invoke(cli, ["nisra", "pxstat-search", "electricty"]).output
