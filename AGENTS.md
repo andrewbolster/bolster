@@ -291,7 +291,15 @@ rows, mangled CSV encodings) and range checks alone did not notice.
 from bolster.data_sources.nisra.pxstat import read_dataset
 
 df = read_dataset("WDTHS")  # Returns tidy DataFrame, UTF-8 BOM handled automatically
+df = read_dataset("WDTHS", force_refresh=True)  # bypass and rewrite the cache
+df = read_dataset("WDTHS", cache_ttl_hours=0)  # no caching at all
 ```
+
+`read_dataset(matrix, timeout=30, *, force_refresh=False, cache_ttl_hours=24)` caches the raw CSV response on disk
+(`~/.cache/bolster/pxstat/`, one file per matrix, same `CachedDownloader` layout as the catalogue). Only a response
+that parses is stored, and an unreadable cache file is replaced by a fresh download. Large matrices (`DWT` is ~86 MB)
+are cached whole: the cache has no size cap. Every public loader that reads PxStat takes `force_refresh: bool = False`
+and passes it to `read_dataset`; `tests/test_force_refresh_consistency.py` fails when a new one does not.
 
 API endpoint: `https://ws-data.nisra.gov.uk/public/api.restful/PxStat.Data.Cube_API.ReadDataset/{MATRIX}/CSV/1.0/en`
 
@@ -388,8 +396,7 @@ from .pxstat import read_dataset, PxStatError  # noqa: F401
 
 
 def get_latest_data(force_refresh: bool = False) -> pd.DataFrame:
-    # force_refresh ignored — PxStat always returns current data
-    df = read_dataset("MATRIX_CODE")
+    df = read_dataset("MATRIX_CODE", force_refresh=force_refresh)
     ...
 
 

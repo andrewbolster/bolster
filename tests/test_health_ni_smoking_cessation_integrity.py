@@ -300,7 +300,7 @@ class TestRemainingMatrices:
     def test_cigarettes_default_is_weekday(self):
         seen = []
 
-        def fake(code):
+        def fake(code, **_):
             seen.append(code)
             return cigarettes_fixture("AVCIGWD", "Average cigarettes smoked per weekday")
 
@@ -461,7 +461,7 @@ class TestValidateData:
             sc.validate_data(pd.DataFrame({"year_start": [2024], "pct_quit_4w": [101.0]}))
 
 
-def _by_matrix(code):
+def _by_matrix(code, **_):
     return {
         "SMKCES03": national_fixture(),
         "SMKCES23B": trust_fixture(),

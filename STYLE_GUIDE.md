@@ -328,6 +328,15 @@ publications, `365 * 24` for annual/static data.
 **Mechanically enforced**: `urllib.request.urlretrieve` is banned
 project-wide by ruff's `TID251` (`lint.flake8-tidy-imports.banned-api`).
 
+### Caching and `force_refresh`
+
+A public loader either caches and says so, or takes no cache argument at all: never accept `force_refresh` and ignore
+it. Every loader that downloads or reads PxStat takes `force_refresh: bool = False` (last parameter, or keyword-only),
+documents it in `Args:` and passes it to whatever it calls (`read_dataset`, `download_file`, another loader), including
+through helpers and dispatch tables; add it without reordering existing positional parameters. `force_refresh=True`
+bypasses the cache and rewrites it; freshness is set by `cache_ttl_hours` (PxStat: 24 hours, `0`/`None` disables).
+`tests/test_force_refresh_consistency.py` checks this for PxStat-backed loaders by signature and AST.
+
 ### Return types and typing
 
 Common return types:

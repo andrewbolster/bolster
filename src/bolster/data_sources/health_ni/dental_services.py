@@ -274,11 +274,12 @@ def get_quarterly_dentists(level: str = "trust", force_refresh: bool = False) ->
     return quarterly_series(get_latest_quarterly_data(force_refresh), title_pattern=_DENTISTS_TITLE, level=level)
 
 
-def get_annual_registrations(level: str = "trust") -> pd.DataFrame:
+def get_annual_registrations(level: str = "trust", force_refresh: bool = False) -> pd.DataFrame:
     """Get annual NHS dental registrations by age band from PxStat.
 
     Args:
         level: ``"trust"``, ``"lgd"``, ``"assembly_area"`` or ``"dea"``.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with ``financial_year``, ``period`` (31 March), ``area_code``, the geography column,
@@ -288,14 +289,15 @@ def get_annual_registrations(level: str = "trust") -> pd.DataFrame:
     Raises:
         ValueError: If ``level`` is not recognised.
     """
-    return read_annual_cube(_ANNUAL_CUBES["registrations"], level)
+    return read_annual_cube(_ANNUAL_CUBES["registrations"], level, force_refresh=force_refresh)
 
 
-def get_annual_treatments(level: str = "trust") -> pd.DataFrame:
+def get_annual_treatments(level: str = "trust", force_refresh: bool = False) -> pd.DataFrame:
     """Get annual fillings, extractions, crowns and X-rays from PxStat.
 
     Args:
         level: ``"trust"``, ``"lgd"``, ``"assembly_area"`` or ``"dea"``.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with ``financial_year``, ``period``, ``area_code``, the geography column, ``measure``
@@ -304,10 +306,10 @@ def get_annual_treatments(level: str = "trust") -> pd.DataFrame:
     Raises:
         ValueError: If ``level`` is not recognised.
     """
-    return read_annual_cube(_ANNUAL_CUBES["treatments"], level)
+    return read_annual_cube(_ANNUAL_CUBES["treatments"], level, force_refresh=force_refresh)
 
 
-def get_annual_dentists_and_surgeries(level: str = "trust") -> pd.DataFrame:
+def get_annual_dentists_and_surgeries(level: str = "trust", force_refresh: bool = False) -> pd.DataFrame:
     """Get annual dentists and dental surgeries from PxStat.
 
     ``Dentists`` are those on the dental list at 31 March, with a dentist who works in several
@@ -316,6 +318,7 @@ def get_annual_dentists_and_surgeries(level: str = "trust") -> pd.DataFrame:
 
     Args:
         level: ``"trust"``, ``"lgd"``, ``"assembly_area"`` or ``"dea"``.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with ``financial_year``, ``period``, ``area_code``, the geography column, ``measure``
@@ -326,15 +329,18 @@ def get_annual_dentists_and_surgeries(level: str = "trust") -> pd.DataFrame:
     Raises:
         ValueError: If ``level`` is not recognised.
     """
-    return read_annual_cube(_ANNUAL_CUBES["dentists_and_surgeries"], level)
+    return read_annual_cube(_ANNUAL_CUBES["dentists_and_surgeries"], level, force_refresh=force_refresh)
 
 
-def get_annual_unallocated(series: str = "treatments", level: str = "trust") -> pd.DataFrame:
+def get_annual_unallocated(
+    series: str = "treatments", level: str = "trust", force_refresh: bool = False
+) -> pd.DataFrame:
     """Get annual activity that is in the Northern Ireland total but in no area.
 
     Args:
         series: ``"treatments"``, ``"registrations"`` or ``"dentists_and_surgeries"``.
         level: ``"trust"``, ``"lgd"``, ``"assembly_area"`` or ``"dea"``.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame per ``financial_year`` and ``measure`` (and ``age_group`` for registrations) with
@@ -345,7 +351,7 @@ def get_annual_unallocated(series: str = "treatments", level: str = "trust") -> 
     """
     if series not in _ANNUAL_CUBES:
         raise ValueError(f"Unknown series {series!r}; choose from {sorted(_ANNUAL_CUBES)}")
-    df = read_annual_cube(_ANNUAL_CUBES[series], level)
+    df = read_annual_cube(_ANNUAL_CUBES[series], level, force_refresh=force_refresh)
     by = ["financial_year", "measure"] + (["age_group"] if "age_group" in df.columns else [])
     return unallocated(df, level=level, by=by)
 

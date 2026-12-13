@@ -97,7 +97,7 @@ _HSCT_NAMES = {
 _LABEL_COLUMN = {"lgd": "lgd", "aa": "assembly_area", "dea": "dea", "hsct": "hsct"}
 
 
-def _fetch(matrix: str, required: set[str]) -> pd.DataFrame:
+def _fetch(matrix: str, required: set[str], force_refresh: bool = False) -> pd.DataFrame:
     """Read a matrix, raising a clear error if it is missing, empty or restructured.
 
     Raises:
@@ -105,7 +105,7 @@ def _fetch(matrix: str, required: set[str]) -> pd.DataFrame:
         DfEValidationError: If an expected column is absent or a value is negative.
     """
     try:
-        raw = read_dataset(matrix)
+        raw = read_dataset(matrix, force_refresh=force_refresh)
     except PxStatError as exc:
         raise DfEDataNotFoundError(f"PxStat matrix {matrix} is not available: {exc}") from exc
     if raw.empty:
@@ -127,10 +127,16 @@ def _geography_label(code: str, source_label: str) -> str:
 
 
 def _coded_frame(
-    matrix: str, value_name: str, code_column: str, label_column: str, prefix: str, label_for: Callable[[str, str], str]
+    matrix: str,
+    value_name: str,
+    code_column: str,
+    label_column: str,
+    prefix: str,
+    label_for: Callable[[str, str], str],
+    force_refresh: bool = False,
 ) -> pd.DataFrame:
     """One matrix as a tidy frame: academic year, geography code, geography label and the measure."""
-    raw = _fetch(matrix, {code_column, label_column})
+    raw = _fetch(matrix, {code_column, label_column}, force_refresh=force_refresh)
     df = pd.DataFrame(
         {
             "academic_year": raw["TLIST(A1)"].astype(str),
@@ -154,24 +160,33 @@ def _hsct_label(code: str, source_label: str) -> str:
     return _HSCT_NAMES.get(code, str(source_label))
 
 
-def _lgd_frame(matrix: str, value_name: str) -> pd.DataFrame:
-    return _coded_frame(matrix, value_name, "LGD2014", "Local Government District", "lgd", _geography_label)
+def _lgd_frame(matrix: str, value_name: str, force_refresh: bool = False) -> pd.DataFrame:
+    return _coded_frame(
+        matrix, value_name, "LGD2014", "Local Government District", "lgd", _geography_label, force_refresh=force_refresh
+    )
 
 
-def _aa_frame(matrix: str, value_name: str) -> pd.DataFrame:
-    return _coded_frame(matrix, value_name, "AA", "Assembly Area", "aa", _published_label)
+def _aa_frame(matrix: str, value_name: str, force_refresh: bool = False) -> pd.DataFrame:
+    return _coded_frame(matrix, value_name, "AA", "Assembly Area", "aa", _published_label, force_refresh=force_refresh)
 
 
-def _dea_frame(matrix: str, value_name: str) -> pd.DataFrame:
-    return _coded_frame(matrix, value_name, "DEA2014", "District Electoral Area", "dea", _published_label)
+def _dea_frame(matrix: str, value_name: str, force_refresh: bool = False) -> pd.DataFrame:
+    return _coded_frame(
+        matrix, value_name, "DEA2014", "District Electoral Area", "dea", _published_label, force_refresh=force_refresh
+    )
 
 
-def _hsct_frame(matrix: str, value_name: str) -> pd.DataFrame:
-    return _coded_frame(matrix, value_name, "HSCT", "Health and Social Care Trust", "hsct", _hsct_label)
+def _hsct_frame(matrix: str, value_name: str, force_refresh: bool = False) -> pd.DataFrame:
+    return _coded_frame(
+        matrix, value_name, "HSCT", "Health and Social Care Trust", "hsct", _hsct_label, force_refresh=force_refresh
+    )
 
 
-def get_enrolments_by_lgd() -> pd.DataFrame:
+def get_enrolments_by_lgd(force_refresh: bool = False) -> pd.DataFrame:
     """Regulated FE enrolments by Local Government District of residence.
+
+    Args:
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with ``academic_year`` (``"2024/25"``), ``year_start`` (``2024``), ``lgd_code``
@@ -182,11 +197,14 @@ def get_enrolments_by_lgd() -> pd.DataFrame:
         DfEDataNotFoundError: If the matrix is missing or empty.
         DfEValidationError: If the matrix structure is not as expected.
     """
-    return _lgd_frame(_ENROL_LGD_MATRIX, "enrolments")
+    return _lgd_frame(_ENROL_LGD_MATRIX, "enrolments", force_refresh=force_refresh)
 
 
-def get_enrolments_by_assembly_area() -> pd.DataFrame:
+def get_enrolments_by_assembly_area(force_refresh: bool = False) -> pd.DataFrame:
     """Regulated FE enrolments by Assembly Area of residence.
+
+    Args:
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with ``academic_year``, ``year_start``, ``aa_code`` (``N06000001``..``N06000018``, plus
@@ -196,11 +214,14 @@ def get_enrolments_by_assembly_area() -> pd.DataFrame:
         DfEDataNotFoundError: If the matrix is missing or empty.
         DfEValidationError: If the matrix structure is not as expected.
     """
-    return _aa_frame(_ENROL_AA_MATRIX, "enrolments")
+    return _aa_frame(_ENROL_AA_MATRIX, "enrolments", force_refresh=force_refresh)
 
 
-def get_achievements_by_lgd() -> pd.DataFrame:
+def get_achievements_by_lgd(force_refresh: bool = False) -> pd.DataFrame:
     """FE achievements by Local Government District of residence.
+
+    Args:
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame shaped like :func:`get_enrolments_by_lgd` with an ``achievements`` column.
@@ -209,11 +230,14 @@ def get_achievements_by_lgd() -> pd.DataFrame:
         DfEDataNotFoundError: If the matrix is missing or empty.
         DfEValidationError: If the matrix structure is not as expected.
     """
-    return _lgd_frame(_ACHIEVE_LGD_MATRIX, "achievements")
+    return _lgd_frame(_ACHIEVE_LGD_MATRIX, "achievements", force_refresh=force_refresh)
 
 
-def get_achievements_by_assembly_area() -> pd.DataFrame:
+def get_achievements_by_assembly_area(force_refresh: bool = False) -> pd.DataFrame:
     """FE achievements by Assembly Area of residence.
+
+    Args:
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame shaped like :func:`get_enrolments_by_assembly_area` with an ``achievements`` column.
@@ -222,11 +246,14 @@ def get_achievements_by_assembly_area() -> pd.DataFrame:
         DfEDataNotFoundError: If the matrix is missing or empty.
         DfEValidationError: If the matrix structure is not as expected.
     """
-    return _aa_frame(_ACHIEVE_AA_MATRIX, "achievements")
+    return _aa_frame(_ACHIEVE_AA_MATRIX, "achievements", force_refresh=force_refresh)
 
 
-def get_enrolments_by_dea() -> pd.DataFrame:
+def get_enrolments_by_dea(force_refresh: bool = False) -> pd.DataFrame:
     """Regulated FE enrolments by District Electoral Area of residence.
+
+    Args:
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with ``academic_year``, ``year_start``, ``dea_code`` (``N10000101``.., plus ``N92000002`` for
@@ -237,11 +264,14 @@ def get_enrolments_by_dea() -> pd.DataFrame:
         DfEDataNotFoundError: If the matrix is missing or empty.
         DfEValidationError: If the matrix structure is not as expected.
     """
-    return _dea_frame(_ENROL_DEA_MATRIX, "enrolments")
+    return _dea_frame(_ENROL_DEA_MATRIX, "enrolments", force_refresh=force_refresh)
 
 
-def get_achievements_by_dea() -> pd.DataFrame:
+def get_achievements_by_dea(force_refresh: bool = False) -> pd.DataFrame:
     """FE achievements by District Electoral Area of residence.
+
+    Args:
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame shaped like :func:`get_enrolments_by_dea` with an ``achievements`` column.
@@ -250,11 +280,14 @@ def get_achievements_by_dea() -> pd.DataFrame:
         DfEDataNotFoundError: If the matrix is missing or empty.
         DfEValidationError: If the matrix structure is not as expected.
     """
-    return _dea_frame(_ACHIEVE_DEA_MATRIX, "achievements")
+    return _dea_frame(_ACHIEVE_DEA_MATRIX, "achievements", force_refresh=force_refresh)
 
 
-def get_enrolments_by_hsct() -> pd.DataFrame:
+def get_enrolments_by_hsct(force_refresh: bool = False) -> pd.DataFrame:
     """Regulated FE enrolments by Health and Social Care Trust area of residence.
+
+    Args:
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with ``academic_year``, ``year_start``, ``hsct_code`` (``BHSCT``, ``NHSCT``, ``SEHSCT``,
@@ -265,11 +298,14 @@ def get_enrolments_by_hsct() -> pd.DataFrame:
         DfEDataNotFoundError: If the matrix is missing or empty.
         DfEValidationError: If the matrix structure is not as expected.
     """
-    return _hsct_frame(_ENROL_HSCT_MATRIX, "enrolments")
+    return _hsct_frame(_ENROL_HSCT_MATRIX, "enrolments", force_refresh=force_refresh)
 
 
-def get_achievements_by_hsct() -> pd.DataFrame:
+def get_achievements_by_hsct(force_refresh: bool = False) -> pd.DataFrame:
     """FE achievements by Health and Social Care Trust area of residence.
+
+    Args:
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame shaped like :func:`get_enrolments_by_hsct` with an ``achievements`` column.
@@ -278,11 +314,14 @@ def get_achievements_by_hsct() -> pd.DataFrame:
         DfEDataNotFoundError: If the matrix is missing or empty.
         DfEValidationError: If the matrix structure is not as expected.
     """
-    return _hsct_frame(_ACHIEVE_HSCT_MATRIX, "achievements")
+    return _hsct_frame(_ACHIEVE_HSCT_MATRIX, "achievements", force_refresh=force_refresh)
 
 
-def get_activity_by_dea() -> pd.DataFrame:
+def get_activity_by_dea(force_refresh: bool = False) -> pd.DataFrame:
     """Enrolments and achievements by District Electoral Area, joined on year and area code.
+
+    Args:
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with ``academic_year``, ``year_start``, ``dea_code``, ``dea``, ``enrolments``,
@@ -292,11 +331,18 @@ def get_activity_by_dea() -> pd.DataFrame:
         DfEDataNotFoundError: If either matrix is missing or empty.
         DfEValidationError: If either matrix structure is not as expected, or their keys differ.
     """
-    return _combine(get_enrolments_by_dea(), get_achievements_by_dea(), ["academic_year", "year_start", "dea_code"])
+    return _combine(
+        get_enrolments_by_dea(force_refresh=force_refresh),
+        get_achievements_by_dea(force_refresh=force_refresh),
+        ["academic_year", "year_start", "dea_code"],
+    )
 
 
-def get_activity_by_hsct() -> pd.DataFrame:
+def get_activity_by_hsct(force_refresh: bool = False) -> pd.DataFrame:
     """Enrolments and achievements by Health and Social Care Trust, joined on year and trust code.
+
+    Args:
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with ``academic_year``, ``year_start``, ``hsct_code``, ``hsct``, ``enrolments``,
@@ -306,11 +352,18 @@ def get_activity_by_hsct() -> pd.DataFrame:
         DfEDataNotFoundError: If either matrix is missing or empty.
         DfEValidationError: If either matrix structure is not as expected, or their keys differ.
     """
-    return _combine(get_enrolments_by_hsct(), get_achievements_by_hsct(), ["academic_year", "year_start", "hsct_code"])
+    return _combine(
+        get_enrolments_by_hsct(force_refresh=force_refresh),
+        get_achievements_by_hsct(force_refresh=force_refresh),
+        ["academic_year", "year_start", "hsct_code"],
+    )
 
 
-def get_activity_by_lgd() -> pd.DataFrame:
+def get_activity_by_lgd(force_refresh: bool = False) -> pd.DataFrame:
     """Enrolments and achievements by district, joined on year and district code.
+
+    Args:
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with ``academic_year``, ``year_start``, ``lgd_code``, ``lgd``, ``enrolments``,
@@ -322,11 +375,18 @@ def get_activity_by_lgd() -> pd.DataFrame:
         DfEValidationError: If either matrix structure is not as expected, or their
             year-district keys differ.
     """
-    return _combine(get_enrolments_by_lgd(), get_achievements_by_lgd(), ["academic_year", "year_start", "lgd_code"])
+    return _combine(
+        get_enrolments_by_lgd(force_refresh=force_refresh),
+        get_achievements_by_lgd(force_refresh=force_refresh),
+        ["academic_year", "year_start", "lgd_code"],
+    )
 
 
-def get_activity_by_assembly_area() -> pd.DataFrame:
+def get_activity_by_assembly_area(force_refresh: bool = False) -> pd.DataFrame:
     """Enrolments and achievements by Assembly Area, joined on year and area code.
+
+    Args:
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with ``academic_year``, ``year_start``, ``aa_code``, ``assembly_area``, ``enrolments``,
@@ -338,8 +398,8 @@ def get_activity_by_assembly_area() -> pd.DataFrame:
             year-area keys differ.
     """
     return _combine(
-        get_enrolments_by_assembly_area(),
-        get_achievements_by_assembly_area(),
+        get_enrolments_by_assembly_area(force_refresh=force_refresh),
+        get_achievements_by_assembly_area(force_refresh=force_refresh),
         ["academic_year", "year_start", "aa_code"],
     )
 

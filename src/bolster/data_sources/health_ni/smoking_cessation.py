@@ -125,7 +125,7 @@ _CONSUMPTION_COLUMNS = {
 _BASE_COLUMNS = {"STATISTIC", "TLIST(A1)", "VALUE"}
 
 
-def _fetch(key: str, required: set[str]) -> pd.DataFrame:
+def _fetch(key: str, required: set[str], force_refresh: bool = False) -> pd.DataFrame:
     """Read a matrix, raising a clear error if it is missing, empty or restructured.
 
     Raises:
@@ -134,7 +134,7 @@ def _fetch(key: str, required: set[str]) -> pd.DataFrame:
     """
     code = _MATRIX_CODES[key]
     try:
-        raw = read_dataset(code)
+        raw = read_dataset(code, force_refresh=force_refresh)
     except PxStatError as exc:
         raise NISRADataNotFoundError(f"PxStat matrix {code} is not available: {exc}") from exc
     if raw.empty:
@@ -182,8 +182,11 @@ def _wide(raw: pd.DataFrame, key: str, dims: dict[str, str], stats: dict[str, st
     return wide.sort_values(index).reset_index(drop=True)
 
 
-def get_national_series() -> pd.DataFrame:
+def get_national_series(force_refresh: bool = False) -> pd.DataFrame:
     """Northern Ireland quit dates and 4 week outcomes by financial year.
+
+    Args:
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with ``financial_year`` (``"2024/25"``), ``year_start`` (``2024``), ``quit_dates`` (people
@@ -195,7 +198,7 @@ def get_national_series() -> pd.DataFrame:
         NISRADataNotFoundError: If the matrix is missing or empty.
         NISRAValidationError: If the matrix structure or values are not as expected.
     """
-    raw = _fetch("national", {"NI"})
+    raw = _fetch("national", {"NI"}, force_refresh=force_refresh)
     df = _wide(
         raw,
         "national",
@@ -212,8 +215,11 @@ def get_national_series() -> pd.DataFrame:
     return df
 
 
-def get_by_trust() -> pd.DataFrame:
+def get_by_trust(force_refresh: bool = False) -> pd.DataFrame:
     """4 week and 52 week outcomes by HSC Trust (2023/24 only).
+
+    Args:
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with ``financial_year``, ``year_start``, ``trust_code`` (``BHSCT``..``WHSCT``, plus
@@ -225,7 +231,7 @@ def get_by_trust() -> pd.DataFrame:
         NISRADataNotFoundError: If the matrix is missing or empty.
         NISRAValidationError: If the matrix structure or values are not as expected.
     """
-    raw = _fetch("trust", {"HSCT", "Health and Social Care Trust"})
+    raw = _fetch("trust", {"HSCT", "Health and Social Care Trust"}, force_refresh=force_refresh)
     df = _wide(
         raw,
         "trust",
@@ -244,8 +250,11 @@ def get_by_trust() -> pd.DataFrame:
     return df
 
 
-def get_by_provider_type() -> pd.DataFrame:
+def get_by_provider_type(force_refresh: bool = False) -> pd.DataFrame:
     """Percentage quitting at 4 weeks by type of service provider (two latest years).
+
+    Args:
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with ``financial_year``, ``year_start``, ``provider_code`` (``"1"``..``"5"`` or ``"TOTAL"``),
@@ -255,7 +264,7 @@ def get_by_provider_type() -> pd.DataFrame:
         NISRADataNotFoundError: If the matrix is missing or empty.
         NISRAValidationError: If the matrix structure or values are not as expected.
     """
-    raw = _fetch("provider", {"PROV_TYPE", "Provider type"})
+    raw = _fetch("provider", {"PROV_TYPE", "Provider type"}, force_refresh=force_refresh)
     df = _wide(
         raw,
         "provider",
@@ -266,8 +275,11 @@ def get_by_provider_type() -> pd.DataFrame:
     return df
 
 
-def get_by_deprivation() -> pd.DataFrame:
+def get_by_deprivation(force_refresh: bool = False) -> pd.DataFrame:
     """Share of quit dates among adults (18+) by deprivation quintile (two latest years).
+
+    Args:
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with ``financial_year``, ``year_start``, ``quintile_code`` (``"1"`` most deprived ..
@@ -279,7 +291,7 @@ def get_by_deprivation() -> pd.DataFrame:
         NISRADataNotFoundError: If the matrix is missing or empty.
         NISRAValidationError: If the matrix structure or values are not as expected.
     """
-    raw = _fetch("quintile", {"DEP_QUINTILE", "Deprivation quintile"})
+    raw = _fetch("quintile", {"DEP_QUINTILE", "Deprivation quintile"}, force_refresh=force_refresh)
     df = _wide(
         raw,
         "quintile",
@@ -290,8 +302,11 @@ def get_by_deprivation() -> pd.DataFrame:
     return df
 
 
-def get_by_age_sex() -> pd.DataFrame:
+def get_by_age_sex(force_refresh: bool = False) -> pd.DataFrame:
     """Quit dates and 4 week outcomes by sex and age band (latest year only).
+
+    Args:
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with ``financial_year``, ``year_start``, ``gender_code`` (``"1"`` females, ``"2"`` males,
@@ -303,7 +318,7 @@ def get_by_age_sex() -> pd.DataFrame:
         NISRADataNotFoundError: If the matrix is missing or empty.
         NISRAValidationError: If the matrix structure or values are not as expected.
     """
-    raw = _fetch("age_sex", {"GENDER", "Gender Label", "AGE", "Age band"})
+    raw = _fetch("age_sex", {"GENDER", "Gender Label", "AGE", "Age band"}, force_refresh=force_refresh)
     df = _wide(
         raw,
         "age_sex",
@@ -323,8 +338,11 @@ def get_by_age_sex() -> pd.DataFrame:
     return df
 
 
-def get_by_trust_and_sex() -> pd.DataFrame:
+def get_by_trust_and_sex(force_refresh: bool = False) -> pd.DataFrame:
     """People setting a quit date by HSC Trust and sex (latest year only).
+
+    Args:
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with ``financial_year``, ``year_start``, ``trust_code``, ``trust``, ``gender_code``
@@ -336,7 +354,9 @@ def get_by_trust_and_sex() -> pd.DataFrame:
         NISRADataNotFoundError: If the matrix is missing or empty.
         NISRAValidationError: If the matrix structure or values are not as expected.
     """
-    raw = _fetch("trust_sex", {"HSCT", "Health and Social Care Trust", "GENDER", "Gender Label"})
+    raw = _fetch(
+        "trust_sex", {"HSCT", "Health and Social Care Trust", "GENDER", "Gender Label"}, force_refresh=force_refresh
+    )
     df = _wide(
         raw,
         "trust_sex",
@@ -352,8 +372,11 @@ def get_by_trust_and_sex() -> pd.DataFrame:
     return df
 
 
-def get_by_trust_and_age() -> pd.DataFrame:
+def get_by_trust_and_age(force_refresh: bool = False) -> pd.DataFrame:
     """People setting a quit date by HSC Trust and age band (latest year only).
+
+    Args:
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with ``financial_year``, ``year_start``, ``trust_code``, ``trust``, ``age_code`` (``"1"``..``"5"``),
@@ -364,7 +387,7 @@ def get_by_trust_and_age() -> pd.DataFrame:
         NISRADataNotFoundError: If the matrix is missing or empty.
         NISRAValidationError: If the matrix structure or values are not as expected.
     """
-    raw = _fetch("trust_age", {"HSCT", "Health and Social Care Trust", "AGE", "Age band"})
+    raw = _fetch("trust_age", {"HSCT", "Health and Social Care Trust", "AGE", "Age band"}, force_refresh=force_refresh)
     df = _wide(
         raw,
         "trust_age",
@@ -375,8 +398,11 @@ def get_by_trust_and_age() -> pd.DataFrame:
     return df
 
 
-def get_by_month() -> pd.DataFrame:
+def get_by_month(force_refresh: bool = False) -> pd.DataFrame:
     """People setting a quit date by month of the financial year, 2017/18 onwards.
+
+    Args:
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with ``financial_year``, ``year_start``, ``month_code`` (``"1"`` April .. ``"12"`` March, or
@@ -387,7 +413,7 @@ def get_by_month() -> pd.DataFrame:
         NISRADataNotFoundError: If the matrix is missing or empty.
         NISRAValidationError: If the matrix structure or values are not as expected.
     """
-    raw = _fetch("month", {"QDMONTH", "Quit date month"})
+    raw = _fetch("month", {"QDMONTH", "Quit date month"}, force_refresh=force_refresh)
     df = _wide(raw, "month", {"QDMONTH": "month_code", "Quit date month": "month_label"}, {"QUITDATE": "quit_dates"})
     order = pd.to_numeric(df["month_code"], errors="coerce").fillna(13)
     df = df.assign(_order=order).sort_values(["year_start", "_order"]).drop(columns="_order").reset_index(drop=True)
@@ -395,8 +421,11 @@ def get_by_month() -> pd.DataFrame:
     return df
 
 
-def get_maternity_by_trust() -> pd.DataFrame:
+def get_maternity_by_trust(force_refresh: bool = False) -> pd.DataFrame:
     """Pregnant women setting a quit date and their 4 week outcome by HSC Trust (latest year only).
+
+    Args:
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with ``financial_year``, ``year_start``, ``trust_code``, ``trust``, ``quit_dates``, ``quit_4w``,
@@ -408,7 +437,7 @@ def get_maternity_by_trust() -> pd.DataFrame:
         NISRADataNotFoundError: If the matrix is missing or empty.
         NISRAValidationError: If the matrix structure or values are not as expected.
     """
-    raw = _fetch("maternity_trust", {"HSCT", "Health and Social Care Trust"})
+    raw = _fetch("maternity_trust", {"HSCT", "Health and Social Care Trust"}, force_refresh=force_refresh)
     df = _wide(
         raw,
         "maternity_trust",
@@ -427,8 +456,11 @@ def get_maternity_by_trust() -> pd.DataFrame:
     return df
 
 
-def get_maternity_by_deprivation() -> pd.DataFrame:
+def get_maternity_by_deprivation(force_refresh: bool = False) -> pd.DataFrame:
     """Share of pregnant women setting a quit date by deprivation quintile (two latest years).
+
+    Args:
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with ``financial_year``, ``year_start``, ``quintile_code`` (``"1"`` most deprived .. ``"5"``
@@ -440,7 +472,7 @@ def get_maternity_by_deprivation() -> pd.DataFrame:
         NISRADataNotFoundError: If the matrix is missing or empty.
         NISRAValidationError: If the matrix structure or values are not as expected.
     """
-    raw = _fetch("maternity_quintile", {"DEP_QUINTILE", "Deprivation quintile"})
+    raw = _fetch("maternity_quintile", {"DEP_QUINTILE", "Deprivation quintile"}, force_refresh=force_refresh)
     df = _wide(
         raw,
         "maternity_quintile",
@@ -451,11 +483,12 @@ def get_maternity_by_deprivation() -> pd.DataFrame:
     return df
 
 
-def get_by_cigarettes_smoked(day_type: str = "weekday") -> pd.DataFrame:
+def get_by_cigarettes_smoked(day_type: str = "weekday", force_refresh: bool = False) -> pd.DataFrame:
     """Quit dates and 4 week outcomes by average cigarettes smoked before the quit date (latest year only).
 
     Args:
         day_type: ``"weekday"`` (average per weekday) or ``"weekend"`` (average per weekend day).
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with ``financial_year``, ``year_start``, ``band_code`` (``"1"`` under 10 .. ``"6"`` 40 or more,
@@ -471,7 +504,7 @@ def get_by_cigarettes_smoked(day_type: str = "weekday") -> pd.DataFrame:
     if day_type not in _CONSUMPTION_COLUMNS:
         raise ValueError(f"day_type must be one of {sorted(_CONSUMPTION_COLUMNS)}, got {day_type!r}")
     code_col, label_col = _CONSUMPTION_COLUMNS[day_type]
-    raw = _fetch(day_type, {code_col, label_col})
+    raw = _fetch(day_type, {code_col, label_col}, force_refresh=force_refresh)
     df = _wide(
         raw,
         day_type,
@@ -488,8 +521,11 @@ def get_by_cigarettes_smoked(day_type: str = "weekday") -> pd.DataFrame:
     return df
 
 
-def get_52w_by_deprivation() -> pd.DataFrame:
+def get_52w_by_deprivation(force_refresh: bool = False) -> pd.DataFrame:
     """4 week and 52 week outcomes by deprivation quintile (2023/24 only).
+
+    Args:
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with ``financial_year``, ``year_start``, ``quintile_code`` (``"1"`` most deprived .. ``"5"`` least
@@ -503,7 +539,7 @@ def get_52w_by_deprivation() -> pd.DataFrame:
         NISRADataNotFoundError: If the matrix is missing or empty.
         NISRAValidationError: If the matrix structure or values are not as expected.
     """
-    raw = _fetch("quintile_52w", {"DEP_QUINTILE", "Deprivation quintile"})
+    raw = _fetch("quintile_52w", {"DEP_QUINTILE", "Deprivation quintile"}, force_refresh=force_refresh)
     df = _wide(
         raw,
         "quintile_52w",
@@ -1043,7 +1079,7 @@ def compare_national_series(force_refresh: bool = False) -> pd.DataFrame:
     """Where the bulletin's national series and the PxStat national series overlap, and whether they agree.
 
     Args:
-        force_refresh: Bypass the page and download caches.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame, one row per financial year in both sources (2025/26 is bulletin-only and absent), with
@@ -1054,7 +1090,7 @@ def compare_national_series(force_refresh: bool = False) -> pd.DataFrame:
         NISRAValidationError: If the two sources share no year.
     """
     bulletin = get_bulletin_national_series(force_refresh=force_refresh)
-    matrix = get_national_series()
+    matrix = get_national_series(force_refresh=force_refresh)
     merged = bulletin[["financial_year", "year_start", "quit_dates", "quit_4w"]].merge(
         matrix[["financial_year", "quit_dates", "quit_4w"]],
         on="financial_year",

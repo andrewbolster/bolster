@@ -133,10 +133,6 @@ def get_latest_school_leavers(
 ) -> pd.DataFrame:
     """Download School Leavers Survey attainment or destination data.
 
-    Note:
-        ``force_refresh`` is accepted for API compatibility but is ignored —
-        the PxStat API is called directly with no local cache layer.
-
     Args:
         measure: ``"attainment"`` for qualification thresholds, or
             ``"destination"`` for post-school destinations.
@@ -148,7 +144,7 @@ def get_latest_school_leavers(
             - ``"aa"``   — 18 Assembly Areas + NI
             - ``"dea"``  — 80 District Electoral Areas + NI
 
-        force_refresh: Ignored.  Retained for API compatibility.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with columns:
@@ -176,7 +172,7 @@ def get_latest_school_leavers(
         raise ValueError(f"geography must be one of {_GEOGRAPHIES}, got {geography!r}")
 
     matrix, geo_code_col, geo_label_col = _MATRICES[(measure, geography)]
-    df = read_dataset(matrix)
+    df = read_dataset(matrix, force_refresh=force_refresh)
 
     df = df.rename(
         columns={
@@ -222,11 +218,8 @@ def get_attainment_by_equality_group(force_refresh: bool = False) -> pd.DataFram
     Covers sex, religion, and ethnic group from 2018/19 onwards.  Unlike the
     geographic tables this breakdown has no free school meal dimension.
 
-    Note:
-        ``force_refresh`` is accepted for API compatibility but is ignored.
-
     Args:
-        force_refresh: Ignored.  Retained for API compatibility.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with columns:
@@ -245,7 +238,7 @@ def get_attainment_by_equality_group(force_refresh: bool = False) -> pd.DataFram
         >>> "Sex" in set(df["equality_type"])
         True
     """
-    df = read_dataset(_MATRIX_EQUALITY)
+    df = read_dataset(_MATRIX_EQUALITY, force_refresh=force_refresh)
     df = df.rename(columns={"Attainment": "category"})
 
     # Labels are "Sex - Female", "Religion - Catholic", etc.  The NI total row
@@ -291,7 +284,7 @@ def get_latest_data(
         geography: Geographic breakdown for the attainment and destination
             views.  Ignored for ``"equality"``.  See
             :func:`get_latest_school_leavers`.
-        force_refresh: Ignored.  Retained for API compatibility.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         A DataFrame for a single dimension, or for ``"all"`` a dict with keys

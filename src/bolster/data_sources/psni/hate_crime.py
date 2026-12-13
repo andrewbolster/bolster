@@ -254,10 +254,6 @@ def get_latest_hate_crime(
 ) -> pd.DataFrame:
     """Get police recorded hate motivated incidents and crimes by area.
 
-    Note:
-        ``force_refresh`` is accepted for API compatibility but is ignored: the
-        PxStat API is called directly with no local cache layer.
-
     Args:
         geography: Short geography name (see :func:`list_geographies`).
         motivation: ``sexual_orientation``, ``racist`` or ``sectarian``;
@@ -267,7 +263,7 @@ def get_latest_hate_crime(
         include_ni_total: Keep the Northern Ireland total row. Off by default so
             that summing the frame cannot double count; with it on, select
             ``is_ni_total`` before aggregating.
-        force_refresh: Ignored. Retained for API compatibility.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         Tidy DataFrame with the columns in :data:`OUTPUT_COLUMNS`:
@@ -293,13 +289,15 @@ def get_latest_hate_crime(
     spec = _check_geography(geography)
     _check_choice(motivation, MOTIVATIONS, "motivation")
     _check_choice(measure, MEASURES, "measure")
-    tidy = tidy_cube(geography, read_dataset(spec.cube))
+    tidy = tidy_cube(geography, read_dataset(spec.cube, force_refresh=force_refresh))
     if not include_ni_total:
         tidy = tidy[~tidy["is_ni_total"]]
     return _select(tidy, motivation, measure)
 
 
-def get_hate_crime_ni_totals(motivation: str | None = None, measure: str | None = None) -> pd.DataFrame:
+def get_hate_crime_ni_totals(
+    motivation: str | None = None, measure: str | None = None, force_refresh: bool = False
+) -> pd.DataFrame:
     """Get the Northern Ireland totals on their own.
 
     Read from the Local Government District cube, which carries all six
@@ -310,6 +308,7 @@ def get_hate_crime_ni_totals(motivation: str | None = None, measure: str | None 
         motivation: ``sexual_orientation``, ``racist`` or ``sectarian``; ``None``
             returns all three.
         measure: ``crimes`` or ``incidents``; ``None`` returns both.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         Tidy DataFrame with the columns in :data:`OUTPUT_COLUMNS`, one row per
@@ -328,13 +327,13 @@ def get_hate_crime_ni_totals(motivation: str | None = None, measure: str | None 
     """
     _check_choice(motivation, MOTIVATIONS, "motivation")
     _check_choice(measure, MEASURES, "measure")
-    tidy = tidy_cube("lgd", read_dataset(GEOGRAPHIES["lgd"].cube))
+    tidy = tidy_cube("lgd", read_dataset(GEOGRAPHIES["lgd"].cube, force_refresh=force_refresh))
     totals = tidy[tidy["is_ni_total"]].copy()
     totals["geography_level"] = _NI_LEVEL
     return _select(totals, motivation, measure)
 
 
-def get_unallocated(geography: str = "assembly_area") -> pd.DataFrame:
+def get_unallocated(geography: str = "assembly_area", force_refresh: bool = False) -> pd.DataFrame:
     """Get the crimes recorded in Northern Ireland but not placed in an area.
 
     For each motivation, measure and year this is the Northern Ireland total
@@ -344,6 +343,7 @@ def get_unallocated(geography: str = "assembly_area") -> pd.DataFrame:
 
     Args:
         geography: Short geography name (see :func:`list_geographies`).
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with columns ``motivation``, ``measure``, ``period``,
@@ -361,7 +361,7 @@ def get_unallocated(geography: str = "assembly_area") -> pd.DataFrame:
         0
     """
     spec = _check_geography(geography)
-    tidy = tidy_cube(geography, read_dataset(spec.cube))
+    tidy = tidy_cube(geography, read_dataset(spec.cube, force_refresh=force_refresh))
     key = ["motivation", "measure", "period", "year"]
     total = tidy[tidy["is_ni_total"]].set_index(key)["value"].rename("ni_total")
     allocated = tidy[~tidy["is_ni_total"]].groupby(key)["value"].sum(min_count=1).rename("allocated")

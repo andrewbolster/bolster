@@ -243,11 +243,12 @@ def get_quarterly_practitioners(force_refresh: bool = False) -> pd.DataFrame:
     return out
 
 
-def get_annual_activity(level: str = "trust") -> pd.DataFrame:
+def get_annual_activity(level: str = "trust", force_refresh: bool = False) -> pd.DataFrame:
     """Get annual sight tests, domiciliary sight tests, vouchers and repairs from PxStat.
 
     Args:
         level: ``"trust"``, ``"lgd"``, ``"assembly_area"`` or ``"dea"``.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with ``financial_year``, ``period`` (31 March), ``area_code``, the geography column,
@@ -257,14 +258,15 @@ def get_annual_activity(level: str = "trust") -> pd.DataFrame:
     Raises:
         ValueError: If ``level`` is not recognised.
     """
-    return read_annual_cube(_ANNUAL_ACTIVITY_CUBE, level)
+    return read_annual_cube(_ANNUAL_ACTIVITY_CUBE, level, force_refresh=force_refresh)
 
 
-def get_annual_practices(level: str = "trust") -> pd.DataFrame:
+def get_annual_practices(level: str = "trust", force_refresh: bool = False) -> pd.DataFrame:
     """Get the annual count of ophthalmic practices from PxStat.
 
     Args:
         level: ``"trust"``, ``"lgd"``, ``"assembly_area"`` or ``"dea"``.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with the same columns as :func:`get_annual_activity`, from 2013/14.
@@ -272,14 +274,15 @@ def get_annual_practices(level: str = "trust") -> pd.DataFrame:
     Raises:
         ValueError: If ``level`` is not recognised.
     """
-    return read_annual_cube(_ANNUAL_PRACTICES_CUBE, level)
+    return read_annual_cube(_ANNUAL_PRACTICES_CUBE, level, force_refresh=force_refresh)
 
 
-def get_annual_unallocated(level: str = "trust") -> pd.DataFrame:
+def get_annual_unallocated(level: str = "trust", force_refresh: bool = False) -> pd.DataFrame:
     """Get annual activity that is in the Northern Ireland total but in no area.
 
     Args:
         level: ``"trust"``, ``"lgd"``, ``"assembly_area"`` or ``"dea"``.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame per ``financial_year`` and ``measure`` with ``total`` (the Northern Ireland row),
@@ -288,7 +291,9 @@ def get_annual_unallocated(level: str = "trust") -> pd.DataFrame:
     Raises:
         ValueError: If ``level`` is not recognised.
     """
-    return unallocated(get_annual_activity(level), level=level, by=["financial_year", "measure"])
+    return unallocated(
+        get_annual_activity(level, force_refresh=force_refresh), level=level, by=["financial_year", "measure"]
+    )
 
 
 def validate_data(df: pd.DataFrame) -> bool:

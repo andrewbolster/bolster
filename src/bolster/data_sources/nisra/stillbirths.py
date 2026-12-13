@@ -46,7 +46,7 @@ class NISRAValidationError(Exception):
     """Raised when stillbirths data fails validation."""
 
 
-def _process_matrix(matrix: str, geo_col: str, geo_name_col: str) -> pd.DataFrame:
+def _process_matrix(matrix: str, geo_col: str, geo_name_col: str, force_refresh: bool = False) -> pd.DataFrame:
     """Fetch and pivot a stillbirths/infant deaths PxStat matrix into wide format.
 
     The API returns SBCOUNT (stillbirths) and IDCOUNT (infant deaths) as
@@ -56,6 +56,7 @@ def _process_matrix(matrix: str, geo_col: str, geo_name_col: str) -> pd.DataFram
         matrix: PxStat matrix code.
         geo_col: Column name for the geography code.
         geo_name_col: Column name for the geography label.
+        force_refresh: Bypass the cache and re-download the PxStat data.
 
     Returns:
         DataFrame with columns:
@@ -65,7 +66,7 @@ def _process_matrix(matrix: str, geo_col: str, geo_name_col: str) -> pd.DataFram
             - ``stillbirths``: Annual stillbirth count (int)
             - ``infant_deaths``: Annual infant death count (int)
     """
-    df = read_dataset(matrix)
+    df = read_dataset(matrix, force_refresh=force_refresh)
     df = df.rename(columns={geo_col: "geography_code", geo_name_col: "geography", "Year": "year", "VALUE": "value"})
 
     sb = df[df["STATISTIC"] == "SBCOUNT"][["year", "geography_code", "geography", "value"]].rename(
@@ -88,17 +89,13 @@ def get_latest_stillbirths(
     breakdown.  Returns the full time series available (HSCT from 1974, LGD
     from 2008).
 
-    Note:
-        ``force_refresh`` is accepted for API compatibility but is ignored —
-        the PxStat API is called directly with no local cache layer.
-
     Args:
         dimension: Geographic breakdown to return.  One of:
 
             - ``"hsct"`` — 5 HSC Trusts + NI total (default, data from 1974)
             - ``"lgd"``  — 11 Local Government Districts + NI total (data from 2008)
 
-        force_refresh: Ignored.  Retained for API compatibility.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with columns:
@@ -124,10 +121,10 @@ def get_latest_stillbirths(
         raise ValueError(f"dimension must be one of {valid}, got {dimension!r}")
 
     if dimension == "hsct":
-        return _process_matrix(_MATRIX_HSCT, "HSCT", "Health and Social Care Trust")
+        return _process_matrix(_MATRIX_HSCT, "HSCT", "Health and Social Care Trust", force_refresh=force_refresh)
 
     # dimension == "lgd"
-    return _process_matrix(_MATRIX_LGD, "LGD2014", "Local Government District")
+    return _process_matrix(_MATRIX_LGD, "LGD2014", "Local Government District", force_refresh=force_refresh)
 
 
 def validate_stillbirths_data(df: pd.DataFrame) -> bool:

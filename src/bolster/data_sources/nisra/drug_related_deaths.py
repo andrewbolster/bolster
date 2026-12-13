@@ -53,13 +53,14 @@ _STATISTIC_LABELS = {
 }
 
 
-def _process_matrix(matrix: str, geo_col: str, geo_name_col: str) -> pd.DataFrame:
+def _process_matrix(matrix: str, geo_col: str, geo_name_col: str, force_refresh: bool = False) -> pd.DataFrame:
     """Fetch and tidy a drug deaths PxStat matrix.
 
     Args:
         matrix: PxStat matrix code.
         geo_col: Column name for the geography code.
         geo_name_col: Column name for the geography label.
+        force_refresh: Bypass the cache and re-download the PxStat data.
 
     Returns:
         DataFrame with columns:
@@ -69,7 +70,7 @@ def _process_matrix(matrix: str, geo_col: str, geo_name_col: str) -> pd.DataFram
             - ``statistic``: ``"drug_related"`` or ``"drug_misuse"``
             - ``value``: Count of deaths (int, NaN where suppressed)
     """
-    df = read_dataset(matrix)
+    df = read_dataset(matrix, force_refresh=force_refresh)
     df = df.rename(
         columns={
             geo_col: "geography_code",
@@ -92,10 +93,6 @@ def get_latest_drug_related_deaths(
     Fetches data from the NISRA PxStat API.  Both available geographic
     breakdowns are returned for ``dimension='all'``.
 
-    Note:
-        ``force_refresh`` is accepted for API compatibility but is ignored —
-        the PxStat API is called directly with no local cache layer.
-
     Args:
         dimension: Geographic breakdown to return.  One of:
 
@@ -103,7 +100,7 @@ def get_latest_drug_related_deaths(
             - ``"lgd"``  — 11 Local Government Districts + NI total
             - ``"all"``  — dict containing both breakdowns (default)
 
-        force_refresh: Ignored.  Retained for API compatibility.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         For ``"hsct"`` or ``"lgd"``: DataFrame with columns:
@@ -132,15 +129,15 @@ def get_latest_drug_related_deaths(
         raise ValueError(f"dimension must be one of {valid}, got {dimension!r}")
 
     if dimension == "hsct":
-        return _process_matrix(_MATRIX_HSCT, "HSCT", "Health and Social Care Trust")
+        return _process_matrix(_MATRIX_HSCT, "HSCT", "Health and Social Care Trust", force_refresh=force_refresh)
 
     if dimension == "lgd":
-        return _process_matrix(_MATRIX_LGD, "LGD2014", "Local Government District")
+        return _process_matrix(_MATRIX_LGD, "LGD2014", "Local Government District", force_refresh=force_refresh)
 
     # dimension == "all"
     return {
-        "hsct": _process_matrix(_MATRIX_HSCT, "HSCT", "Health and Social Care Trust"),
-        "lgd": _process_matrix(_MATRIX_LGD, "LGD2014", "Local Government District"),
+        "hsct": _process_matrix(_MATRIX_HSCT, "HSCT", "Health and Social Care Trust", force_refresh=force_refresh),
+        "lgd": _process_matrix(_MATRIX_LGD, "LGD2014", "Local Government District", force_refresh=force_refresh),
     }
 
 

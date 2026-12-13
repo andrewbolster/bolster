@@ -376,6 +376,7 @@ def _get(
     flow: str | None,
     destination: str | None = None,
     transaction: str | None = None,
+    force_refresh: bool = False,
 ) -> pd.DataFrame:
     """Read, pivot and filter one matrix.
 
@@ -393,7 +394,7 @@ def _get(
             raise ValueError(f"destination {undefined_destination} is defined for {defined_for} only")
 
     matrix = MATRICES[table]
-    df = _tidy(read_dataset(matrix, timeout=_TIMEOUT_SECONDS), table)
+    df = _tidy(read_dataset(matrix, timeout=_TIMEOUT_SECONDS, force_refresh=force_refresh), table)
     df = _select_year(df, year, matrix)
     if flow_code is not None:
         df = df[df["flow"] == flow_code]
@@ -404,12 +405,13 @@ def _get(
     return df.reset_index(drop=True)
 
 
-def get_by_partner(year: int | str | None = None, flow: str | None = None) -> pd.DataFrame:
+def get_by_partner(year: int | str | None = None, flow: str | None = None, force_refresh: bool = False) -> pd.DataFrame:
     """Sales and purchases by country of the trade partner outside the UK (NIETS01).
 
     Args:
         year: A year, ``"latest"`` for the newest year, or ``None`` for every year (2011 onwards).
         flow: ``"sales"``, ``"purchases"`` or ``None`` for both.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         One row per year, flow and country: ``year``, ``flow``, ``flow_label``, ``country_code``
@@ -425,7 +427,7 @@ def get_by_partner(year: int | str | None = None, flow: str | None = None) -> pd
         >>> set(df["flow"])
         {'SALES'}
     """
-    return _get("partner", year, flow)
+    return _get("partner", year, flow, force_refresh=force_refresh)
 
 
 def get_by_industry(
@@ -433,6 +435,7 @@ def get_by_industry(
     flow: str | None = None,
     destination: str | None = None,
     transaction: str | None = None,
+    force_refresh: bool = False,
 ) -> pd.DataFrame:
     """Sales and purchases by destination, goods or services, and industry section (NIETS02).
 
@@ -443,6 +446,7 @@ def get_by_industry(
         flow: ``"sales"``, ``"purchases"`` or ``None`` for both.
         destination: A code from :data:`DESTINATIONS`, or ``None`` for all of them.
         transaction: ``"GOODS"``, ``"SERVICES"``, ``"ALL"`` or ``None`` for all three.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         ``year``, ``flow``, ``flow_label``, ``transaction``, ``transaction_label``, ``destination``,
@@ -458,13 +462,14 @@ def get_by_industry(
         >>> bool(df["value_gbp_m"].notna().any())  # doctest: +SKIP
         True
     """
-    return _get("industry", year, flow, destination, transaction)
+    return _get("industry", year, flow, destination, transaction, force_refresh=force_refresh)
 
 
 def get_by_sic2(
     year: int | str | None = None,
     flow: str | None = None,
     destination: str | None = None,
+    force_refresh: bool = False,
 ) -> pd.DataFrame:
     """Sales and purchases by destination and SIC 2007 two-digit division (NIETS03).
 
@@ -474,6 +479,7 @@ def get_by_sic2(
         year: A year, ``"latest"`` for the newest year, or ``None`` for every year (2011 onwards).
         flow: ``"sales"``, ``"purchases"`` or ``None`` for both.
         destination: A code from :data:`DESTINATIONS`, or ``None`` for all of them.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         ``year``, ``flow``, ``flow_label``, ``destination``, ``destination_label``, ``sic2_code``
@@ -489,7 +495,7 @@ def get_by_sic2(
         >>> "sic2_code" in df.columns  # doctest: +SKIP
         True
     """
-    return _get("sic2", year, flow, destination)
+    return _get("sic2", year, flow, destination, force_refresh=force_refresh)
 
 
 def get_by_size_band(
@@ -497,6 +503,7 @@ def get_by_size_band(
     flow: str | None = None,
     destination: str | None = None,
     transaction: str | None = None,
+    force_refresh: bool = False,
 ) -> pd.DataFrame:
     """Sales and purchases by destination, goods or services, and business employment size band (NIETS04).
 
@@ -505,6 +512,7 @@ def get_by_size_band(
         flow: ``"sales"``, ``"purchases"`` or ``None`` for both.
         destination: A code from :data:`DESTINATIONS`, or ``None`` for all of them.
         transaction: ``"GOODS"``, ``"SERVICES"``, ``"ALL"`` or ``None`` for all three.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         ``year``, ``flow``, ``flow_label``, ``transaction``, ``transaction_label``, ``destination``,
@@ -520,13 +528,14 @@ def get_by_size_band(
         >>> sorted(df["size_band"])  # doctest: +SKIP
         ['0_9', '10_49', '250+', '50_249', 'ALL']
     """
-    return _get("size_band", year, flow, destination, transaction)
+    return _get("size_band", year, flow, destination, transaction, force_refresh=force_refresh)
 
 
 def get_by_lgd(
     year: int | str | None = None,
     flow: str | None = None,
     destination: str | None = None,
+    force_refresh: bool = False,
 ) -> pd.DataFrame:
     """Sales and purchases by destination and Local Government District (NIETS05).
 
@@ -537,6 +546,7 @@ def get_by_lgd(
         year: A year, ``"latest"`` for the newest year, or ``None`` for every year (2011 onwards).
         flow: ``"sales"``, ``"purchases"`` or ``None`` for both.
         destination: A code from :data:`DESTINATIONS`, or ``None`` for all of them.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         ``year``, ``flow``, ``flow_label``, ``destination``, ``destination_label``, ``lgd_code``
@@ -551,19 +561,15 @@ def get_by_lgd(
         >>> int(df["lgd_code"].nunique())  # doctest: +SKIP
         11
     """
-    return _get("lgd", year, flow, destination)
+    return _get("lgd", year, flow, destination, force_refresh=force_refresh)
 
 
 def get_latest_data(table: str = "industry", force_refresh: bool = False) -> pd.DataFrame:
     """Return the newest year of one NIETS cut.
 
-    Note:
-        ``force_refresh`` is accepted for API compatibility but is ignored: PxStat is called
-        directly with no local cache layer.
-
     Args:
         table: One of ``"partner"``, ``"industry"``, ``"sic2"``, ``"size_band"`` or ``"lgd"``.
-        force_refresh: Ignored.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         The frame of the chosen getter for its newest year; read ``year`` to see which year it is.
@@ -584,7 +590,7 @@ def get_latest_data(table: str = "industry", force_refresh: bool = False) -> pd.
     }
     if table not in getters:
         raise ValueError(f"table must be one of {list(getters)}, got {table!r}")
-    return getters[table](year="latest")
+    return getters[table](year="latest", force_refresh=force_refresh)
 
 
 def validate_data(df: pd.DataFrame, table: str) -> bool:
