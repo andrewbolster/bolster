@@ -90,20 +90,21 @@ def _parse_tlist_month(tlist: str) -> pd.Timestamp:
     return as_timestamp(pd.Timestamp(year=int(year), month=int(month), day=1))
 
 
-def _pivot_hsct(matrix: str, stat_within: str, stat_over: str) -> pd.DataFrame:
+def _pivot_hsct(matrix: str, stat_within: str, stat_over: str, force_refresh: bool = False) -> pd.DataFrame:
     """Fetch an HSCT wait-time matrix and pivot STATISTIC rows to columns.
 
     Args:
         matrix: PxStat matrix code.
         stat_within: STATISTIC value for the within-target count.
         stat_over: STATISTIC value for the over-target count.
+        force_refresh: Bypass the cache and re-download the PxStat data.
 
     Returns:
         DataFrame with columns: date, year, month, trust, within_target,
         over_target, total, performance_rate.  Northern Ireland aggregate
         rows are excluded.
     """
-    raw = read_dataset(matrix)
+    raw = read_dataset(matrix, force_refresh=force_refresh)
 
     # Exclude NI-wide aggregate; keep individual trusts only
     raw = raw[raw["HSCT"] != _NI_CODE].copy()
@@ -144,20 +145,21 @@ def _pivot_hsct(matrix: str, stat_within: str, stat_over: str) -> pd.DataFrame:
     )
 
 
-def _pivot_tumour(matrix: str, stat_within: str, stat_over: str) -> pd.DataFrame:
+def _pivot_tumour(matrix: str, stat_within: str, stat_over: str, force_refresh: bool = False) -> pd.DataFrame:
     """Fetch a tumour-site wait-time matrix and pivot STATISTIC rows to columns.
 
     Args:
         matrix: PxStat matrix code.
         stat_within: STATISTIC value for the within-target count.
         stat_over: STATISTIC value for the over-target count.
+        force_refresh: Bypass the cache and re-download the PxStat data.
 
     Returns:
         DataFrame with columns: date, year, month, tumour_site, within_target,
         over_target, total, performance_rate.  'All tumour sites' aggregate rows
         are excluded.
     """
-    raw = read_dataset(matrix)
+    raw = read_dataset(matrix, force_refresh=force_refresh)
 
     site_col = "Site of Tumour"
     month_col = "TLIST(M1)"
@@ -207,36 +209,33 @@ def get_latest_31_day_by_trust(force_refresh: bool = False) -> pd.DataFrame:
     """Get 31-day waiting times by HSC Trust.
 
     Args:
-        force_refresh: Accepted for API compatibility but ignored; the PxStat
-            API always returns the latest data without caching.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with columns: date, year, month, trust, within_target,
         over_target, total, performance_rate.
     """
-    return _pivot_hsct(_MATRIX_31_TRUST, _STAT_WITHIN_31, _STAT_OVER_31)
+    return _pivot_hsct(_MATRIX_31_TRUST, _STAT_WITHIN_31, _STAT_OVER_31, force_refresh=force_refresh)
 
 
 def get_latest_31_day_by_tumour(force_refresh: bool = False) -> pd.DataFrame:
     """Get 31-day waiting times by Tumour Site.
 
     Args:
-        force_refresh: Accepted for API compatibility but ignored; the PxStat
-            API always returns the latest data without caching.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with columns: date, year, month, tumour_site, within_target,
         over_target, total, performance_rate.
     """
-    return _pivot_tumour(_MATRIX_31_TUMOUR, _STAT_WITHIN_31, _STAT_OVER_31)
+    return _pivot_tumour(_MATRIX_31_TUMOUR, _STAT_WITHIN_31, _STAT_OVER_31, force_refresh=force_refresh)
 
 
 def get_latest_62_day_by_trust(force_refresh: bool = False) -> pd.DataFrame:
     """Get 62-day waiting times by HSC Trust.
 
     Args:
-        force_refresh: Accepted for API compatibility but ignored; the PxStat
-            API always returns the latest data without caching.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with columns: date, year, month, trust, within_target,
@@ -246,49 +245,46 @@ def get_latest_62_day_by_trust(force_refresh: bool = False) -> pd.DataFrame:
         62-day data may contain fractional patient counts due to shared care
         arrangements between trusts.
     """
-    return _pivot_hsct(_MATRIX_62_TRUST, _STAT_WITHIN_62, _STAT_OVER_62)
+    return _pivot_hsct(_MATRIX_62_TRUST, _STAT_WITHIN_62, _STAT_OVER_62, force_refresh=force_refresh)
 
 
 def get_latest_62_day_by_tumour(force_refresh: bool = False) -> pd.DataFrame:
     """Get 62-day waiting times by Tumour Site.
 
     Args:
-        force_refresh: Accepted for API compatibility but ignored; the PxStat
-            API always returns the latest data without caching.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with columns: date, year, month, tumour_site, within_target,
         over_target, total, performance_rate.
     """
-    return _pivot_tumour(_MATRIX_62_TUMOUR, _STAT_WITHIN_62, _STAT_OVER_62)
+    return _pivot_tumour(_MATRIX_62_TUMOUR, _STAT_WITHIN_62, _STAT_OVER_62, force_refresh=force_refresh)
 
 
 def get_latest_14_day_breast(force_refresh: bool = False) -> pd.DataFrame:
     """Get 14-day breast cancer waiting times by HSC Trust.
 
     Args:
-        force_refresh: Accepted for API compatibility but ignored; the PxStat
-            API always returns the latest data without caching.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with columns: date, year, month, trust, within_target,
         over_target, total, performance_rate.
     """
-    return _pivot_hsct(_MATRIX_14_BREAST, _STAT_WITHIN_14, _STAT_OVER_14)
+    return _pivot_hsct(_MATRIX_14_BREAST, _STAT_WITHIN_14, _STAT_OVER_14, force_refresh=force_refresh)
 
 
 def get_latest_breast_referrals(force_refresh: bool = False) -> pd.DataFrame:
     """Get breast cancer referrals by HSC Trust.
 
     Args:
-        force_refresh: Accepted for API compatibility but ignored; the PxStat
-            API always returns the latest data without caching.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with columns: date, year, month, trust, total_referrals,
         urgent_referrals, urgent_rate.
     """
-    raw = read_dataset(_MATRIX_BREAST_REF)
+    raw = read_dataset(_MATRIX_BREAST_REF, force_refresh=force_refresh)
 
     # Exclude NI-wide aggregate
     raw = raw[raw["HSCT"] != _NI_CODE].copy()
@@ -348,8 +344,7 @@ def get_latest_cancer_waiting_times(
         year: Optional year filter.  If None all years are returned.
         summary: If True return an annual performance summary aggregated
             across all groups instead of the full monthly series.
-        force_refresh: Accepted for API compatibility but ignored; the PxStat
-            API always returns the latest data without caching.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with wait-time performance data.
@@ -358,15 +353,15 @@ def get_latest_cancer_waiting_times(
         ValueError: If an unsupported target / dimension combination is given.
     """
     if target == "31-day" and dimension == "trust":
-        df = get_latest_31_day_by_trust()
+        df = get_latest_31_day_by_trust(force_refresh=force_refresh)
     elif target == "31-day" and dimension == "tumour":
-        df = get_latest_31_day_by_tumour()
+        df = get_latest_31_day_by_tumour(force_refresh=force_refresh)
     elif target == "62-day" and dimension == "trust":
-        df = get_latest_62_day_by_trust()
+        df = get_latest_62_day_by_trust(force_refresh=force_refresh)
     elif target == "62-day" and dimension == "tumour":
-        df = get_latest_62_day_by_tumour()
+        df = get_latest_62_day_by_tumour(force_refresh=force_refresh)
     elif target == "14-day" and dimension == "trust":
-        df = get_latest_14_day_breast()
+        df = get_latest_14_day_breast(force_refresh=force_refresh)
     else:
         raise ValueError(f"Unsupported combination: target={target!r}, dimension={dimension!r}")
 

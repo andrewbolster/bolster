@@ -109,9 +109,6 @@ def get_latest_claimant_count(
         PxStat API does not distinguish seasonally adjusted from unadjusted
         counts at geographic level.
 
-        ``force_refresh`` is accepted for API compatibility but is ignored —
-        the PxStat API is called directly with no local cache layer.
-
     Args:
         breakdown: Geographic breakdown to return.  One of:
 
@@ -120,7 +117,7 @@ def get_latest_claimant_count(
             - ``"soa"`` — Super Output Areas (~92 k rows, large)
 
         adjusted: Ignored.  Retained for API compatibility.
-        force_refresh: Ignored.  Retained for API compatibility.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         For ``"lgd"`` and ``"aa"``: DataFrame with columns:
@@ -154,15 +151,15 @@ def get_latest_claimant_count(
         raise ValueError(f"breakdown must be one of {valid}, got {breakdown!r}")
 
     if breakdown == "lgd":
-        raw = read_dataset(_MATRIX_LGD)
+        raw = read_dataset(_MATRIX_LGD, force_refresh=force_refresh)
         return _pivot_geo(raw, "LGD2014", "Local Government District")
 
     if breakdown == "aa":
-        raw = read_dataset(_MATRIX_AA)
+        raw = read_dataset(_MATRIX_AA, force_refresh=force_refresh)
         return _pivot_geo(raw, "AA", "Assembly Area")
 
     # breakdown == "soa"
-    raw = read_dataset(_MATRIX_SOA)
+    raw = read_dataset(_MATRIX_SOA, force_refresh=force_refresh)
     raw = raw.copy()
     raw["date"] = raw["Month"].apply(_parse_month)
     # SOA matrix columns: STATISTIC, Statistic Label, TLIST(M1), Month, SOA, <SOA name col>, UNIT, VALUE

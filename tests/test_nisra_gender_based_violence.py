@@ -49,7 +49,7 @@ def fake_pxstat(monkeypatch):
     requested = []
     by_cube = {spec.cube: name for name, spec in gbv.SERIES.items()}
 
-    def read(cube):
+    def read(cube, **_):
         requested.append(cube)
         return raw_cube(by_cube[cube])
 

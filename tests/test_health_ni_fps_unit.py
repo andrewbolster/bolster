@@ -308,12 +308,12 @@ class TestValidateSeries:
 
 class TestAnnualCube:
     def test_unknown_level_raises_before_any_request(self, monkeypatch):
-        monkeypatch.setattr(_fps, "read_dataset", lambda code: pytest.fail("must not fetch"))
+        monkeypatch.setattr(_fps, "read_dataset", lambda code, **_: pytest.fail("must not fetch"))
         with pytest.raises(ValueError, match="Unknown geography level"):
             _fps.read_annual_cube("FPSGOSOT", "region")
 
     def test_unexpected_columns_raise(self, monkeypatch):
-        monkeypatch.setattr(_fps, "read_dataset", lambda code: pd.DataFrame({"VALUE": [1]}))
+        monkeypatch.setattr(_fps, "read_dataset", lambda code, **_: pd.DataFrame({"VALUE": [1]}))
         with pytest.raises(NISRAValidationError, match="expected columns"):
             _fps.read_annual_cube("FPSGOSOT", "trust")
 
@@ -331,7 +331,7 @@ class TestAnnualCube:
             }
         )
         seen = {}
-        monkeypatch.setattr(_fps, "read_dataset", lambda code: seen.setdefault("code", code) and raw)
+        monkeypatch.setattr(_fps, "read_dataset", lambda code, **_: seen.setdefault("code", code) and raw)
         out = _fps.read_annual_cube("FPSGOSOT", "trust")
         assert seen["code"] == "FPSGOSOTHSCT"
         assert out.period.tolist() == [pd.Timestamp("2026-03-31")] * 2

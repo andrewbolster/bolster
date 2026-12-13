@@ -165,11 +165,11 @@ def _sort_key(code_order: dict[str, int], out_code: str) -> Callable[[pd.Series]
     return key
 
 
-def _fetch(level: str) -> pd.DataFrame:
+def _fetch(level: str, force_refresh: bool = False) -> pd.DataFrame:
     """Download and tidy the ABI matrix for one level."""
     matrix, code_column, out_code, out_label = _level_spec(level)
     logger.info("Fetching Annual Business Inquiry %s data from PxStat matrix %s", level, matrix)
-    return _tidy(read_dataset(matrix), code_column, out_code, out_label)
+    return _tidy(read_dataset(matrix, force_refresh=force_refresh), code_column, out_code, out_label)
 
 
 def _select(df: pd.DataFrame, year: int | None, measure: str | None) -> pd.DataFrame:
@@ -189,12 +189,13 @@ def _select(df: pd.DataFrame, year: int | None, measure: str | None) -> pd.DataF
     return df.reset_index(drop=True)
 
 
-def get_by_sector(year: int | None = None, measure: str | None = None) -> pd.DataFrame:
+def get_by_sector(year: int | None = None, measure: str | None = None, force_refresh: bool = False) -> pd.DataFrame:
     """Return ABI turnover, purchases and aGVA by industry section (PxStat ``ABI01``).
 
     Args:
         year: Reference year to return. ``None`` returns every year.
         measure: ``"turnover"``, ``"purchases"`` or ``"gva"``. ``None`` returns all three.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with ``year``, ``measure``, ``sector_code``, ``sector``, ``value``,
@@ -210,10 +211,10 @@ def get_by_sector(year: int | None = None, measure: str | None = None) -> pd.Dat
         >>> df[df["sector_code"] == "ALL"]["value"].iloc[0] > 0  # doctest: +SKIP
         True
     """
-    return _select(_fetch("sector"), year, measure)
+    return _select(_fetch("sector", force_refresh=force_refresh), year, measure)
 
 
-def get_by_sic2(year: int | None = None, measure: str | None = None) -> pd.DataFrame:
+def get_by_sic2(year: int | None = None, measure: str | None = None, force_refresh: bool = False) -> pd.DataFrame:
     """Return ABI turnover, purchases and aGVA by SIC 2007 division (PxStat ``ABI02``).
 
     Suppressed cells are NaN; see the module docstring.
@@ -221,6 +222,7 @@ def get_by_sic2(year: int | None = None, measure: str | None = None) -> pd.DataF
     Args:
         year: Reference year to return. ``None`` returns every year.
         measure: ``"turnover"``, ``"purchases"`` or ``"gva"``. ``None`` returns all three.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with ``year``, ``measure``, ``sic2_code``, ``industry``, ``value``,
@@ -231,14 +233,15 @@ def get_by_sic2(year: int | None = None, measure: str | None = None) -> pd.DataF
         NISRADataNotFoundError: If ``year`` is not in the data.
         ValueError: If ``measure`` is not one of the three measures.
     """
-    return _select(_fetch("sic2"), year, measure)
+    return _select(_fetch("sic2", force_refresh=force_refresh), year, measure)
 
 
-def get_latest_year(level: str = "sector") -> int:
+def get_latest_year(level: str = "sector", force_refresh: bool = False) -> int:
     """Return the most recent reference year present in the ABI matrix for a level.
 
     Args:
         level: ``"sector"`` (``ABI01``) or ``"sic2"`` (``ABI02``).
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         The latest reference year.
@@ -246,10 +249,10 @@ def get_latest_year(level: str = "sector") -> int:
     Raises:
         ValueError: If ``level`` is not ``"sector"`` or ``"sic2"``.
     """
-    return int(_fetch(level)["year"].max())
+    return int(_fetch(level, force_refresh=force_refresh)["year"].max())
 
 
-def get_latest_data(level: str = "sector") -> pd.DataFrame:
+def get_latest_data(level: str = "sector", force_refresh: bool = False) -> pd.DataFrame:
     """Return every measure for the latest reference year.
 
     The ``year`` column of the result states the year served. Nothing is substituted from
@@ -257,6 +260,7 @@ def get_latest_data(level: str = "sector") -> pd.DataFrame:
 
     Args:
         level: ``"sector"`` (``ABI01``) or ``"sic2"`` (``ABI02``).
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame in the shape of :func:`get_by_sector` or :func:`get_by_sic2`, for one year.
@@ -264,7 +268,7 @@ def get_latest_data(level: str = "sector") -> pd.DataFrame:
     Raises:
         ValueError: If ``level`` is not ``"sector"`` or ``"sic2"``.
     """
-    df = _fetch(level)
+    df = _fetch(level, force_refresh=force_refresh)
     latest = int(df["year"].max())
     logger.info("Annual Business Inquiry %s data: serving reference year %d", level, latest)
     return df[df["year"] == latest].reset_index(drop=True)

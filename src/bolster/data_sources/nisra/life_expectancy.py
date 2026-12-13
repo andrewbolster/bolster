@@ -200,7 +200,9 @@ def _select_period(df: pd.DataFrame, period: str | None, matrix: str) -> pd.Data
     return subset.reset_index(drop=True)
 
 
-def get_life_expectancy(measure: str = "birth", level: str = "lgd", period: str | None = None) -> pd.DataFrame:
+def get_life_expectancy(
+    measure: str = "birth", level: str = "lgd", period: str | None = None, force_refresh: bool = False
+) -> pd.DataFrame:
     """Period life expectancy by geography and sex from the PxStat cubes.
 
     The newest window in the workbook (see :func:`get_latest_workbook_summary`) may be
@@ -211,6 +213,7 @@ def get_life_expectancy(measure: str = "birth", level: str = "lgd", period: str 
         measure: ``"birth"`` or ``"age65"``.
         level: ``"aa"`` (Assembly Area), ``"lgd"``, ``"hsct"`` or ``"dea"``.
         period: Optional window such as ``"2022-24"``; ``None`` returns every window.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         Frame with columns ``period``, ``period_start``, ``period_end``, ``measure``,
@@ -234,7 +237,7 @@ def get_life_expectancy(measure: str = "birth", level: str = "lgd", period: str 
         raise ValueError(f"level must be one of {LEVELS}, got {level!r}")
     matrix, code_col, label_col, sex_col = _CUBES[(measure, level)]
 
-    raw = read_dataset(matrix)
+    raw = read_dataset(matrix, force_refresh=force_refresh)
     missing = {"TLIST(A1)", code_col, label_col, sex_col, "VALUE"} - set(raw.columns)
     if missing:
         raise NISRAValidationError(f"PxStat matrix {matrix} is missing expected columns {sorted(missing)}")
@@ -256,7 +259,7 @@ def get_life_expectancy(measure: str = "birth", level: str = "lgd", period: str 
     return _ordered(df, ["period", "period_start", "period_end", "measure", "level", "geography_code", "geography"])
 
 
-def get_dfle_by_deprivation_quintile(period: str | None = None) -> pd.DataFrame:
+def get_dfle_by_deprivation_quintile(period: str | None = None, force_refresh: bool = False) -> pd.DataFrame:
     """Disability-free life expectancy at birth by deprivation quintile (PxStat ``DFLEDEPQUIN``).
 
     Quintiles are as published in the cube (quintile 1 is the most deprived); the
@@ -266,6 +269,7 @@ def get_dfle_by_deprivation_quintile(period: str | None = None) -> pd.DataFrame:
 
     Args:
         period: Optional window such as ``"2022-24"``; ``None`` returns every window.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         Frame with ``period``, ``period_start``, ``period_end``, ``measure``,
@@ -282,7 +286,7 @@ def get_dfle_by_deprivation_quintile(period: str | None = None) -> pd.DataFrame:
         12
     """
     matrix = "DFLEDEPQUIN"
-    raw = read_dataset(matrix)
+    raw = read_dataset(matrix, force_refresh=force_refresh)
     missing = {"TLIST(A1)", "MDM_Quintile", "Deprivation quintile", "SEX", "VALUE"} - set(raw.columns)
     if missing:
         raise NISRAValidationError(f"PxStat matrix {matrix} is missing expected columns {sorted(missing)}")

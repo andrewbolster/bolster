@@ -486,15 +486,18 @@ def get_monthly_vacancies(release: str | None = None, force_refresh: bool = Fals
     return pd.DataFrame(records)
 
 
-def _read_matrix(matrix: str) -> pd.DataFrame:
+def _read_matrix(matrix: str, force_refresh: bool = False) -> pd.DataFrame:
     try:
-        return read_dataset(matrix)
+        return read_dataset(matrix, force_refresh=force_refresh)
     except PxStatError as e:
         raise VacanciesDataNotFoundError(f"PxStat matrix {matrix} unavailable: {e}") from e
 
 
-def get_annual_vacancies() -> pd.DataFrame:
+def get_annual_vacancies(force_refresh: bool = False) -> pd.DataFrame:
     """The NI total of vacancies notified to DfC for each financial year, from PxStat.
+
+    Args:
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         Columns ``financial_year`` (``"2014/15"``) and ``vacancies``, oldest first.
@@ -503,7 +506,7 @@ def get_annual_vacancies() -> pd.DataFrame:
         VacanciesDataNotFoundError: If the PxStat matrix is unavailable or has no NI rows.
     """
     matrix, label_column = _GEOGRAPHIES["hsct"]
-    df = _read_matrix(matrix)
+    df = _read_matrix(matrix, force_refresh=force_refresh)
     code_column = df.columns[cast("int", df.columns.get_loc(label_column)) - 1]
     ni = df[df[code_column] == _NI_CODE]
     if ni.empty:
@@ -512,13 +515,14 @@ def get_annual_vacancies() -> pd.DataFrame:
     return out.sort_values("financial_year").reset_index(drop=True)
 
 
-def get_vacancies_by_geography(geography: str = "lgd") -> pd.DataFrame:
+def get_vacancies_by_geography(geography: str = "lgd", force_refresh: bool = False) -> pd.DataFrame:
     """Annual vacancies notified to DfC by area, from PxStat.
 
     Args:
         geography: One of :func:`list_geographies`: ``lgd`` (Local Government District),
             ``assembly_area``, ``hsct`` (Health and Social Care Trust) or ``dea``
             (District Electoral Area, 2018/19 onwards).
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         Columns ``financial_year``, ``geography_code``, ``geography`` and ``vacancies``. The NI total
@@ -532,7 +536,7 @@ def get_vacancies_by_geography(geography: str = "lgd") -> pd.DataFrame:
     if geography not in _GEOGRAPHIES:
         raise VacanciesDataError(f"Unknown geography {geography!r}; choose from {', '.join(_GEOGRAPHIES)}")
     matrix, label_column = _GEOGRAPHIES[geography]
-    df = _read_matrix(matrix)
+    df = _read_matrix(matrix, force_refresh=force_refresh)
     code_column = df.columns[cast("int", df.columns.get_loc(label_column)) - 1]
     areas = df[df[code_column] != _NI_CODE]
     out = areas.rename(

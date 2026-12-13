@@ -78,7 +78,7 @@ def patch_read(monkeypatch):
     calls: list[tuple[str, int]] = []
 
     def install(frame_for):
-        def fake(matrix, timeout=30):
+        def fake(matrix, timeout=30, **_):
             calls.append((matrix, timeout))
             return frame_for(matrix)
 

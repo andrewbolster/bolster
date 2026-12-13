@@ -75,7 +75,7 @@ class TestGetEnrolments:
         raw = _px(_lgd_rows() + _lgd_rows("2022/23"))
         with patch.object(se, "read_dataset", return_value=raw) as read:
             df = se.get_enrolments("primary", "lgd")
-        read.assert_called_once_with("DESCPLGD")
+        read.assert_called_once_with("DESCPLGD", force_refresh=False)
         assert list(df.columns) == [
             "sector",
             "academic_year",
@@ -103,11 +103,11 @@ class TestGetEnrolments:
         raw = _px(_lgd_rows(), geo_cols=(code_col, label_col))
         with patch.object(se, "read_dataset", return_value=raw) as read:
             df = se.get_enrolments(sector, geography)
-        read.assert_called_once_with(matrix)
+        read.assert_called_once_with(matrix, force_refresh=False)
         assert set(df["geography_code"]) == {code for code, _ in LGDS}
 
     def test_all_sectors_stack(self):
-        with patch.object(se, "read_dataset", side_effect=lambda m: _px(_lgd_rows())):
+        with patch.object(se, "read_dataset", side_effect=lambda m, **_: _px(_lgd_rows())):
             df = se.get_enrolments("all", "lgd")
         assert set(df["sector"]) == {"primary", "post_primary", "special"}
         assert se.validate_data(df) is True

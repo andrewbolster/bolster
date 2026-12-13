@@ -124,13 +124,13 @@ def tidy_cube(raw: pd.DataFrame, matrix: str, level: str, category_col: str, by_
     return out.reset_index(drop=True)
 
 
-def _fetch(stem: str, level: str, category_col: str, by_age_sex: bool) -> pd.DataFrame:
+def _fetch(stem: str, level: str, category_col: str, by_age_sex: bool, force_refresh: bool = False) -> pd.DataFrame:
     key = _check_level(level, by_age_sex)
     matrix = f"{stem}{LEVELS[key][1]}"
-    return tidy_cube(read_dataset(matrix), matrix, key, category_col, by_age_sex)
+    return tidy_cube(read_dataset(matrix, force_refresh=force_refresh), matrix, key, category_col, by_age_sex)
 
 
-def get_disability(level: str = "lgd", by_age_sex: bool = False) -> pd.DataFrame:
+def get_disability(level: str = "lgd", by_age_sex: bool = False, force_refresh: bool = False) -> pd.DataFrame:
     """Long-term health problem or disability (C21008, or C21010 by age and sex).
 
     Category codes: 1 limited a lot, 2 limited a little, 3 not limited.
@@ -139,29 +139,31 @@ def get_disability(level: str = "lgd", by_age_sex: bool = False) -> pd.DataFrame
         level: ``"ni"``, ``"hsct"``, ``"lgd"`` or ``"dea"`` (``"dea"`` only
             without ``by_age_sex``).
         by_age_sex: Use the age-by-sex cube (8 age bands).
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Raises:
         ValueError: Unknown level, or ``by_age_sex`` at a level with no cube.
         PxStatError: The matrix is missing, empty or has unexpected columns.
     """
     stem = _DISABILITY_BY_AGE_STEM if by_age_sex else _DISABILITY_STEM
-    return _fetch(stem, level, "DISABILITY", by_age_sex)
+    return _fetch(stem, level, "DISABILITY", by_age_sex, force_refresh=force_refresh)
 
 
-def get_general_health(level: str = "lgd", by_age_sex: bool = False) -> pd.DataFrame:
+def get_general_health(level: str = "lgd", by_age_sex: bool = False, force_refresh: bool = False) -> pd.DataFrame:
     """General health, five categories from very good to very bad (C21007, or C21009 by age and sex).
 
     Args:
         level: ``"ni"``, ``"hsct"``, ``"lgd"`` or ``"dea"`` (``"dea"`` only
             without ``by_age_sex``).
         by_age_sex: Use the age-by-sex cube (8 age bands).
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Raises:
         ValueError: Unknown level, or ``by_age_sex`` at a level with no cube.
         PxStatError: The matrix is missing, empty or has unexpected columns.
     """
     stem = _HEALTH_BY_AGE_STEM if by_age_sex else _HEALTH_STEM
-    return _fetch(stem, level, "GENERAL_HEALTH", by_age_sex)
+    return _fetch(stem, level, "GENERAL_HEALTH", by_age_sex, force_refresh=force_refresh)
 
 
 def compute_share_limited(df: pd.DataFrame, age_min: int | None = None) -> pd.DataFrame:
@@ -200,7 +202,7 @@ def compute_share_limited(df: pd.DataFrame, age_min: int | None = None) -> pd.Da
     return wide.sort_values("pct_limited_a_lot", ascending=False).reset_index(drop=True)
 
 
-def share_limited(level: str = "lgd", age_min: int | None = None) -> pd.DataFrame:
+def share_limited(level: str = "lgd", age_min: int | None = None, force_refresh: bool = False) -> pd.DataFrame:
     """Share of residents whose day-to-day activities are limited, per area.
 
     Args:
@@ -209,9 +211,10 @@ def share_limited(level: str = "lgd", age_min: int | None = None) -> pd.DataFram
         age_min: ``None`` for all ages (C21008); otherwise restrict to age
             bands starting at or above this age, e.g. ``16`` for adults
             (C21010).
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         See :func:`compute_share_limited`.
     """
-    df = get_disability(level, by_age_sex=age_min is not None)
+    df = get_disability(level, by_age_sex=age_min is not None, force_refresh=force_refresh)
     return compute_share_limited(df, age_min)

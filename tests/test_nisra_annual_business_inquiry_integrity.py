@@ -216,7 +216,7 @@ def _raw(years=(2023, 2024), codes=CODES, label_column="Industry sector", suppre
 @pytest.fixture
 def fake_matrix(monkeypatch):
     def install(raw):
-        monkeypatch.setattr(abi, "read_dataset", lambda matrix: raw)
+        monkeypatch.setattr(abi, "read_dataset", lambda matrix, **_: raw)
 
     return install
 

@@ -139,9 +139,9 @@ def _normalise_year(value: object) -> tuple[str, int]:
         raise NISRAValidationError(str(e)) from e
 
 
-def _read_pxstat() -> pd.DataFrame:
+def _read_pxstat(force_refresh: bool = False) -> pd.DataFrame:
     """Read the final-outturn series from PxStat, dropping cells with no published value."""
-    raw = read_dataset(PXSTAT_MATRIX)
+    raw = read_dataset(PXSTAT_MATRIX, force_refresh=force_refresh)
     missing = _PXSTAT_REQUIRED - set(raw.columns)
     if missing:
         raise NISRAValidationError(f"PxStat matrix {PXSTAT_MATRIX} is missing columns: {sorted(missing)}")
@@ -272,7 +272,7 @@ def get_latest_data(include_provisional: bool = False, force_refresh: bool = Fal
             the NI Executive spending dashboard before PxStat holds it. Its rows have
             ``provisional=True`` and ``spending_area_code`` null for areas PxStat has never
             carried. When the dashboard has no such year (PxStat already holds it) nothing is added.
-        force_refresh: Bypass the page cache for the dashboard. PxStat is always current.
+        force_refresh: Bypass the on-disk PxStat cache and, with ``include_provisional``, the dashboard page cache.
 
     Returns:
         DataFrame with columns ``financial_year`` (``"2024/25"``), ``year_start`` (``2024``),
@@ -290,7 +290,7 @@ def get_latest_data(include_provisional: bool = False, force_refresh: bool = Fal
         >>> bool((~df["provisional"]).all())
         True
     """
-    frame = _read_pxstat()
+    frame = _read_pxstat(force_refresh=force_refresh)
     if include_provisional:
         extra = _provisional_rows(frame, force_refresh=force_refresh)
         if not extra.empty:
@@ -328,7 +328,7 @@ def get_department_totals(include_provisional: bool = False, force_refresh: bool
 
     Args:
         include_provisional: As for :func:`get_latest_data`.
-        force_refresh: As for :func:`get_latest_data`.
+        force_refresh: Bypass the on-disk PxStat cache and, with ``include_provisional``, the dashboard page cache.
 
     Returns:
         DataFrame with columns ``financial_year``, ``year_start``, ``department``,

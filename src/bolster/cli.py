@@ -5,6 +5,7 @@ import sys
 import time
 from datetime import UTC, date
 from pathlib import Path
+from typing import Any
 
 import click
 import pandas as pd
@@ -2428,7 +2429,7 @@ def nisra_economic_trade_statistics_cmd(table, year, flow, destination, transact
         except ValueError as e:
             raise click.BadParameter("must be a year, 'latest' or 'all'", param_hint="--year") from e
 
-    kwargs: dict[str, str | int | None] = {"year": year_arg, "flow": flow}
+    kwargs: dict[str, Any] = {"year": year_arg, "flow": flow}
     if destination is not None:
         if key == "partner":
             raise click.UsageError("--destination is not available for --table partner (it has no destination code)")
@@ -6077,7 +6078,7 @@ def nisra_cancer_cmd(target, dimension, year, output_format, force_refresh, save
     help="Output format (default: csv)",
 )
 @click.option("--save", help="Save output to file (specify filename)")
-@click.option("--force-refresh", is_flag=True, help="Accepted for API compatibility; ignored")
+@click.option("--force-refresh", is_flag=True, help="Bypass the on-disk PxStat cache and re-download")
 def nisra_diagnostic_waiting_times_cmd(trust, year, output_format, save, force_refresh):  # pragma: no cover
     """NISRA Diagnostic Waiting Times Statistics.
 
@@ -8124,7 +8125,7 @@ def psni_motoring_offences_cmd(table, list_tables, year, output_format, save, fo
     help="Output format (default: table)",
 )
 @click.option("--save", help="Save data to file (specify filename)")
-@click.option("--force-refresh", is_flag=True, help="Accepted for consistency; PxStat is always read live")
+@click.option("--force-refresh", is_flag=True, help="Bypass the on-disk PxStat cache and re-download")
 def psni_hate_crime_cmd(
     geography,
     motivation,
@@ -8154,7 +8155,7 @@ def psni_hate_crime_cmd(
         list_geographies: List the area breakdowns and exit
         output_format: Output format (table, csv, or json)
         save: Save data to file (specify filename)
-        force_refresh: Ignored (PxStat is always read live)
+        force_refresh: Bypass the on-disk PxStat cache and re-download
 
     Examples:
         Racist crimes by district for the latest year::
@@ -8195,15 +8196,19 @@ def psni_hate_crime_cmd(
         console.print("\n[bold blue]🚔 PSNI hate motivated incidents and crimes[/bold blue]\n")
 
         if unallocated:
-            df = hate_crime.get_unallocated(geography)
+            df = hate_crime.get_unallocated(geography, force_refresh=force_refresh)
             if motivation:
                 df = df[df["motivation"] == motivation]
             if measure:
                 df = df[df["measure"] == measure]
         elif ni_totals:
-            df = hate_crime.get_hate_crime_ni_totals(motivation=motivation, measure=measure)
+            df = hate_crime.get_hate_crime_ni_totals(
+                motivation=motivation, measure=measure, force_refresh=force_refresh
+            )
         else:
-            df = hate_crime.get_latest_hate_crime(geography, motivation=motivation, measure=measure)
+            df = hate_crime.get_latest_hate_crime(
+                geography, motivation=motivation, measure=measure, force_refresh=force_refresh
+            )
 
         if year is None and output_format == "table" and not df.empty:
             year = int(df["year"].max())
@@ -9477,7 +9482,7 @@ def nisra_workless_households_cmd(table, list_tables, year, output_format, force
     default="csv",
     help="Output format (default: csv)",
 )
-@click.option("--force-refresh", is_flag=True, help="Accepted for consistency; PxStat is always read live")
+@click.option("--force-refresh", is_flag=True, help="Bypass the on-disk PxStat cache and re-download")
 @click.option("--save", help="Save data to file (specify filename)")
 def nisra_racial_equality_cmd(indicator, list_indicators, year, output_format, force_refresh, save):
     r"""Racial Equality Indicators for Northern Ireland.

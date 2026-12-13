@@ -66,8 +66,7 @@ def get_latest_projections(
         age_groups: Age breakdown format:
             - ``'5yr'``: 5-year age bands (default) — smaller result set
             - ``'single'``: Single year of age (0-90+) — larger result set
-        force_refresh: Ignored — kept for API compatibility. The PxStat API
-            always returns current data.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with columns:
@@ -82,13 +81,10 @@ def get_latest_projections(
         >>> 'population' in df.columns
         True
     """
-    if force_refresh:
-        logger.debug("force_refresh is ignored for PxStat-backed modules")
-
     matrix = _MATRIX_SYA if age_groups == "single" else _MATRIX_5YR
     age_col = "Single year of age" if age_groups == "single" else "Five year age bands"
 
-    df = read_dataset(matrix)
+    df = read_dataset(matrix, force_refresh=force_refresh)
 
     result = df[["Year", age_col, "Sex Label", "VALUE"]].rename(
         columns={"Year": "year", age_col: "age_group", "Sex Label": "sex", "VALUE": "population"}
@@ -122,16 +118,13 @@ def get_variant_projections(
             If None, all variants are returned.
         start_year: First projection year to include.
         end_year: Last projection year to include.
-        force_refresh: Ignored — kept for API compatibility.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with columns:
             ``year``, ``age_group``, ``sex``, ``variant``, ``population``
     """
-    if force_refresh:
-        logger.debug("force_refresh is ignored for PxStat-backed modules")
-
-    df = read_dataset(_MATRIX_VARIANTS)
+    df = read_dataset(_MATRIX_VARIANTS, force_refresh=force_refresh)
 
     result = df[["Year", "Single year of age", "Sex Label", "Variant Label", "VALUE"]].rename(
         columns={

@@ -100,8 +100,7 @@ def get_latest_diagnostic_waiting_times(
         trust: Optional HSC Trust name to filter (e.g. ``"Belfast"``).  If
             ``None`` all trusts are returned (NI-wide aggregate excluded).
         year: Optional calendar year filter.  If ``None`` all years returned.
-        force_refresh: Accepted for API compatibility but ignored; the PxStat
-            API always returns the latest data without caching.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with columns:
@@ -124,7 +123,7 @@ def get_latest_diagnostic_waiting_times(
         >>> "total_waiting" in df.columns
         True
     """
-    raw = read_dataset(_MATRIX)
+    raw = read_dataset(_MATRIX, force_refresh=force_refresh)
 
     # Convert STATISTIC to str for consistent comparison (mixed int/str in source)
     raw["STATISTIC"] = raw["STATISTIC"].astype(str)

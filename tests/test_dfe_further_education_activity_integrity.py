@@ -59,7 +59,7 @@ def aa_fixture(statistic="FEENROLn", scale=1.0):
 
 def by_matrix(**frames):
     """A ``read_dataset`` stand-in that serves a fixture per matrix code."""
-    return lambda matrix: frames[matrix].copy()
+    return lambda matrix, **_: frames[matrix].copy()
 
 
 class TestAccessors:

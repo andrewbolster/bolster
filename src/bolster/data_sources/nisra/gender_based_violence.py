@@ -348,7 +348,7 @@ def tidy_cube(name: str, df: pd.DataFrame) -> pd.DataFrame:
     return tidy[output_columns(spec.theme)].reset_index(drop=True)
 
 
-def _get_theme(theme: str, series: str | None) -> pd.DataFrame:
+def _get_theme(theme: str, series: str | None, force_refresh: bool = False) -> pd.DataFrame:
     """Read and tidy the cubes of one theme, optionally restricted to one series."""
     names = [name for name, spec in SERIES.items() if spec.theme == theme]
     if series is not None:
@@ -359,13 +359,13 @@ def _get_theme(theme: str, series: str | None) -> pd.DataFrame:
     frames = []
     for name in names:
         cube = SERIES[name].cube
-        frame = tidy_cube(name, read_dataset(cube))
+        frame = tidy_cube(name, read_dataset(cube, force_refresh=force_refresh))
         logger.info("Read cube %s: %d rows", cube, len(frame))
         frames.append(frame)
     return pd.concat(frames, ignore_index=True)
 
 
-def get_police_recorded_victims(series: str | None = None) -> pd.DataFrame:
+def get_police_recorded_victims(series: str | None = None, force_refresh: bool = False) -> pd.DataFrame:
     """Get police recorded victims of crime and of homicide, Northern Ireland.
 
     Source: Police Recorded Crime Statistics, PSNI, financial years from 2007/08.
@@ -381,6 +381,7 @@ def get_police_recorded_victims(series: str | None = None) -> pd.DataFrame:
     Args:
         series: ``"victims_of_crime"``, ``"victims_of_homicide"`` or ``None``
             for both (two PxStat requests).
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         Tidy DataFrame with the columns of
@@ -396,10 +397,10 @@ def get_police_recorded_victims(series: str | None = None) -> pd.DataFrame:
         >>> df["cube"].unique().tolist()  # doctest: +SKIP
         ['PRCHOM']
     """
-    return _get_theme("police_recorded_victims", series)
+    return _get_theme("police_recorded_victims", series, force_refresh=force_refresh)
 
 
-def get_domestic_abuse_recorded(series: str | None = None) -> pd.DataFrame:
+def get_domestic_abuse_recorded(series: str | None = None, force_refresh: bool = False) -> pd.DataFrame:
     """Get police recorded domestic abuse figures, Northern Ireland.
 
     Source: Domestic Abuse Statistics, PSNI, financial years. Domestic abuse is
@@ -413,6 +414,7 @@ def get_domestic_abuse_recorded(series: str | None = None) -> pd.DataFrame:
 
     Args:
         series: One of the four series above, or ``None`` for all (four requests).
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         Tidy DataFrame with the columns of
@@ -428,10 +430,10 @@ def get_domestic_abuse_recorded(series: str | None = None) -> pd.DataFrame:
         >>> df["period_basis"].unique().tolist()  # doctest: +SKIP
         ['financial']
     """
-    return _get_theme("domestic_abuse_recorded", series)
+    return _get_theme("domestic_abuse_recorded", series, force_refresh=force_refresh)
 
 
-def get_survey_experience(series: str | None = None) -> pd.DataFrame:
+def get_survey_experience(series: str | None = None, force_refresh: bool = False) -> pd.DataFrame:
     """Get survey figures on experiences of gender-based violence, Northern Ireland.
 
     Percentages of respondents who say they experienced it, whether or not it
@@ -449,6 +451,7 @@ def get_survey_experience(series: str | None = None) -> pd.DataFrame:
 
     Args:
         series: One of the three series above, or ``None`` for all (three requests).
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         Tidy DataFrame with the columns of
@@ -464,10 +467,10 @@ def get_survey_experience(series: str | None = None) -> pd.DataFrame:
         >>> df["period_basis"].unique().tolist()  # doctest: +SKIP
         ['calendar']
     """
-    return _get_theme("survey_experience", series)
+    return _get_theme("survey_experience", series, force_refresh=force_refresh)
 
 
-def get_domestic_abuse_survey(series: str | None = None) -> pd.DataFrame:
+def get_domestic_abuse_survey(series: str | None = None, force_refresh: bool = False) -> pd.DataFrame:
     """Get the 2018/19 Safe Community Survey domestic abuse module, Northern Ireland.
 
     Northern Ireland Safe Community Survey (Department of Justice), adults
@@ -483,6 +486,7 @@ def get_domestic_abuse_survey(series: str | None = None) -> pd.DataFrame:
 
     Args:
         series: One of the three series above, or ``None`` for all (three requests).
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         Tidy DataFrame with the columns of
@@ -498,10 +502,10 @@ def get_domestic_abuse_survey(series: str | None = None) -> pd.DataFrame:
         >>> df["period"].unique().tolist()  # doctest: +SKIP
         ['2018/19']
     """
-    return _get_theme("domestic_abuse_survey", series)
+    return _get_theme("domestic_abuse_survey", series, force_refresh=force_refresh)
 
 
-def get_case_processing_times(series: str | None = None) -> pd.DataFrame:
+def get_case_processing_times(series: str | None = None, force_refresh: bool = False) -> pd.DataFrame:
     """Get court case processing times for sexual offence and domestic abuse cases.
 
     Source: Prosecution and Conviction Statistics, Department of Justice,
@@ -518,6 +522,7 @@ def get_case_processing_times(series: str | None = None) -> pd.DataFrame:
     Args:
         series: ``"sexual_offence_cases"``, ``"domestic_abuse_cases"`` or ``None``
             for both (two requests).
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         Tidy DataFrame with the columns of
@@ -533,15 +538,18 @@ def get_case_processing_times(series: str | None = None) -> pd.DataFrame:
         >>> sorted(df["case_type_code"].unique())  # doctest: +SKIP
         ['ALLCRMC', 'ALLDAC']
     """
-    return _get_theme("case_processing_times", series)
+    return _get_theme("case_processing_times", series, force_refresh=force_refresh)
 
 
-def get_all() -> pd.DataFrame:
+def get_all(force_refresh: bool = False) -> pd.DataFrame:
     """Get every series as one long frame (fourteen PxStat requests).
 
     The themes have different breakdown columns, so the result carries all of
     them; fields a series does not have are ``NaN``. Prefer the theme
     accessors, and do not compare ``value`` across ``unit`` or ``period_basis``.
+
+    Args:
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with the columns of every theme, ``theme`` and ``series`` first.
@@ -551,7 +559,7 @@ def get_all() -> pd.DataFrame:
         >>> sorted(df["theme"].unique())[:2]  # doctest: +SKIP
         ['case_processing_times', 'domestic_abuse_recorded']
     """
-    frames = [_get_theme(theme, None) for theme in THEME_FIELDS]
+    frames = [_get_theme(theme, None, force_refresh=force_refresh) for theme in THEME_FIELDS]
     return pd.concat(frames, ignore_index=True)
 
 

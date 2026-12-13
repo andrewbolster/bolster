@@ -273,12 +273,13 @@ def _sex_from_table_title(title: str) -> str:
     return _SEX_NAMES[match.group(1).lower()] if match else text
 
 
-def read_annual_cube(code_prefix: str, level: str) -> pd.DataFrame:
+def read_annual_cube(code_prefix: str, level: str, force_refresh: bool = False) -> pd.DataFrame:
     """Read one annual PxStat cube (one cube per geography) as a tidy frame.
 
     Args:
         code_prefix: The cube code without its geography suffix, e.g. ``"FPSGOSOT"``.
         level: ``"trust"``, ``"lgd"``, ``"assembly_area"`` or ``"dea"``.
+        force_refresh: Bypass the on-disk PxStat cache and re-download.
 
     Returns:
         DataFrame with ``financial_year``, ``period`` (31 March ending the year), ``area_code``,
@@ -292,7 +293,7 @@ def read_annual_cube(code_prefix: str, level: str) -> pd.DataFrame:
     if level not in ANNUAL_GEOGRAPHY_SUFFIX:
         raise ValueError(f"Unknown geography level {level!r}; choose from {sorted(ANNUAL_GEOGRAPHY_SUFFIX)}")
     code = f"{code_prefix}{ANNUAL_GEOGRAPHY_SUFFIX[level]}"
-    raw = read_dataset(code)
+    raw = read_dataset(code, force_refresh=force_refresh)
 
     code_column = _ANNUAL_GEOGRAPHY_COLUMN[level]
     year_columns = [c for c in raw.columns if c.lower() == "financial year"]
