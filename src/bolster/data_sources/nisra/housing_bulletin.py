@@ -282,12 +282,18 @@ def _revision_status(label: object) -> str:
     return "final"
 
 
+_SUB_TOTAL_ROW = "sub-total"
+_TOTALS_ROW = "totals"
+_SUPPLY_TOTAL_ROWS = frozenset({_SUB_TOTAL_ROW, _TOTALS_ROW})
+
+
 def _parse_supply_sheet(raw: pd.DataFrame, value_name: str) -> pd.DataFrame:
     """Parse a social housing supply sheet (tables 1.1 and 1.2) into long format.
 
     These sheets carry completed financial years across one header row and the
     in-progress year's quarters across a second, with rows grouped into
-    ``Shared`` and ``Self-Contained`` tenure blocks each closed by a sub-total.
+    ``Shared`` and ``Self-Contained`` tenure blocks each closed by a sub-total, and a final ``Totals`` row.
+    ``is_total`` marks the rows the sheet itself prints as ``Sub-total`` or ``Totals``.
     """
     year_row, quarter_row = raw.iloc[2], raw.iloc[3]
 
@@ -315,6 +321,7 @@ def _parse_supply_sheet(raw: pd.DataFrame, value_name: str) -> pd.DataFrame:
     def _flush(rows: list[int], label: str | None) -> None:
         for row_idx in rows:
             housing_type = str(raw.iat[row_idx, 1]).strip()
+            is_total = housing_type.lower() in _SUPPLY_TOTAL_ROWS
             tenure = "All" if housing_type.lower() == "totals" else (label or "Unknown")
             for col, year in annual_cols.items():
                 records.append(
@@ -324,6 +331,7 @@ def _parse_supply_sheet(raw: pd.DataFrame, value_name: str) -> pd.DataFrame:
                         "tenure": tenure,
                         "housing_type": housing_type,
                         value_name: _clean_number(raw.iat[row_idx, col]),
+                        "is_total": is_total,
                     }
                 )
             for col, quarter in quarter_cols.items():
@@ -334,6 +342,7 @@ def _parse_supply_sheet(raw: pd.DataFrame, value_name: str) -> pd.DataFrame:
                         "tenure": tenure,
                         "housing_type": housing_type,
                         value_name: _clean_number(raw.iat[row_idx, col]),
+                        "is_total": is_total,
                     }
                 )
 
@@ -346,10 +355,10 @@ def _parse_supply_sheet(raw: pd.DataFrame, value_name: str) -> pd.DataFrame:
             block_label = str(label_cell).strip()
         block.append(row_idx)
         name = str(housing_type).strip().lower()
-        if name == "sub-total":
+        if name == _SUB_TOTAL_ROW:
             _flush(block, block_label)
             block, block_label = [], None
-        elif name == "totals":
+        elif name == _TOTALS_ROW:
             _flush(block, None)
             block, block_label = [], None
             break
@@ -445,6 +454,17 @@ def get_social_housing_starts(force_refresh: bool = False, allow_fallback: bool 
         - **tenure** (str): ``'Shared'``, ``'Self-Contained'`` or ``'All'``.
         - **housing_type** (str): e.g. ``'New Build'``, ``'Sub-total'``, ``'Totals'``.
         - **starts** (float): Dwelling starts, or ``NaN`` where not applicable.
+        - **is_total** (bool): ``True`` on the ``'Sub-total'`` rows (one per tenure) and the
+          ``'Totals'`` row (tenure ``'All'``), which are sums of the other rows.
+
+        Summing ``starts`` over the whole frame counts each dwelling up to three times. Add the
+        dwelling types with ``df[~df.is_total]``, or take a published figure from
+        ``df[df.is_total]``: ``housing_type == 'Sub-total'`` for one tenure, ``'Totals'`` for all.
+        For example::
+
+            df = get_social_housing_starts()
+            parts = df[~df.is_total].groupby(["financial_year", "period"])["starts"].sum()
+            published = df[df.housing_type == "Totals"].set_index(["financial_year", "period"])["starts"]
 
     Example:
         >>> df = get_social_housing_starts()
@@ -468,7 +488,8 @@ def get_social_housing_completions(force_refresh: bool = False, allow_fallback: 
 
     Returns:
         Long-format DataFrame shaped as :func:`get_social_housing_starts`, with
-        a **completions** column instead of ``starts``.
+        a **completions** column instead of ``starts``, and the same **is_total** column
+        (see there for how to sum without double counting).
 
     Example:
         >>> df = get_social_housing_completions()
@@ -816,6 +837,9 @@ def _clean_label(label: object) -> str:
     return re.sub(r"\s*-\s*generic", " - generic", text, flags=re.IGNORECASE)
 
 
+_TOTAL_CATEGORY = "Total"
+
+
 class _Column(NamedTuple):
     """How one header of a by-reason or by-household-type table is read."""
 
@@ -957,7 +981,7 @@ def _parse_period_table(
                 "households": value,
                 "status": status,
             }
-            if column.category == "Total":
+            if column.category == _TOTAL_CATEGORY:
                 total_record = record
             records.append(record)
         if total_record is not None:
@@ -967,6 +991,25 @@ def _parse_period_table(
         raise NISRAValidationError(f"The {header_label!r} table has no data rows")
     order = ["financial_year", "period", category_name, parent_name, "households", *extras, "status"]
     return pd.DataFrame(records, columns=order)
+
+
+def _parse_levelled_period_table(
+    raw: pd.DataFrame,
+    header_label: str,
+    classify: Callable[[str], _Column],
+    category_name: str,
+    parent_name: str,
+) -> pd.DataFrame:
+    """:func:`_parse_period_table` plus a ``level`` column read from how the classifier placed each column.
+
+    ``'total'`` is the classifier's ``Total`` column, ``'child'`` a column it attached to a parent
+    (``parent_name`` is set), and ``'parent'`` every other, top-level, column.
+    """
+    table = _parse_period_table(raw, header_label, classify, category_name, parent_name)
+    is_total = table[category_name].eq(_TOTAL_CATEGORY)
+    is_child = table[parent_name].notna()
+    table["level"] = pd.Series("parent", index=table.index).mask(is_child, "child").mask(is_total, "total")
+    return table
 
 
 def get_waiting_list_individuals(force_refresh: bool = False, allow_fallback: bool = False) -> pd.DataFrame:
@@ -1068,6 +1111,20 @@ def get_presentations_by_reason(force_refresh: bool = False, allow_fallback: boo
           available), ``*`` (suppressed) or ``-`` are omitted.
         - **status** (str): ``'final'``, ``'provisional'`` or ``'revised'``, from any
           ``(P)``/``(R)`` marker on the period label. NIHE can revise every quarter.
+        - **level** (str): ``'total'`` for the ``'Total'`` row, ``'child'`` for a sub-reason
+          (``parent_reason`` is set) and ``'parent'`` for every other, top-level, reason (including
+          those with no sub-reasons). Equivalent to ``parent_reason.notna()`` plus the total, in one column.
+
+        The table nests ``reason`` three ways, so summing the whole frame counts households two or
+        three times: sub-reasons add to their parent and the parents add to ``'Total'``. Sum
+        ``df[df.level == 'parent']`` for a total by reason, ``df[df.level == 'child']`` within one parent, and
+        reconcile either to ``df[df.level == 'total']``. Quarters and the ``'Total'`` ``period`` row also
+        overlap, so sum one ``period`` value. For example::
+
+            df = get_presentations_by_reason()
+            year = df[(df.financial_year == "2024/25") & (df.period == "Total")]
+            parents = year[year.level == "parent"]["households"].sum()
+            published = year[year.level == "total"]["households"].iloc[0]
 
         Intimidation is reported until 2024/25 (a rule removed on 31 March 2025); ``'Hate Crime'`` and
         ``'Violence/Risk of Violence'`` are reported from 2025/26.
@@ -1093,7 +1150,7 @@ def get_presentations_by_reason(force_refresh: bool = False, allow_fallback: boo
     """
     source = _download(force_refresh, allow_fallback)
     raw = _load_titled_sheet(source, _SHEET_PRESENTING_REASON, _TITLE_PRESENTING_REASON)
-    table = _parse_period_table(raw, "reason", _classify_reason, "reason", "parent_reason")
+    table = _parse_levelled_period_table(raw, "reason", _classify_reason, "reason", "parent_reason")
     return _finish(table, source)
 
 
@@ -1115,7 +1172,10 @@ def get_presentations_by_household_type(force_refresh: bool = False, allow_fallb
         16-25 and 26-59 age bands, otherwise ``None``), **households** (float),
         **individuals** (float; people in the presenting households, published for the
         ``'Total'`` row from 2026/27 only) and **status** (as in
-        :func:`get_presentations_by_reason`).
+        :func:`get_presentations_by_reason`) and **level** (``'total'`` for ``'Total'``, ``'child'`` for
+        the age bands, ``'parent'`` for every other household type). As for reasons, the age bands add to
+        ``'Single males'``/``'Single females'`` and the ``'parent'`` rows add to ``'Total'``: sum
+        ``df[df.level == 'parent']`` (one ``period``) and reconcile to ``df[df.level == 'total']``.
 
     Raises:
         NISRADataNotFoundError: If the resolved bulletin has no table 2.5.
@@ -1127,7 +1187,9 @@ def get_presentations_by_household_type(force_refresh: bool = False, allow_fallb
     """
     source = _download(force_refresh, allow_fallback)
     raw = _load_titled_sheet(source, _SHEET_PRESENTING_TYPE, _TITLE_PRESENTING_TYPE)
-    table = _parse_period_table(raw, "household type", _classify_household_type, "household_type", "parent_type")
+    table = _parse_levelled_period_table(
+        raw, "household type", _classify_household_type, "household_type", "parent_type"
+    )
     return _finish(table, source)
 
 
@@ -1173,7 +1235,7 @@ def get_acceptances_by_reason(force_refresh: bool = False, allow_fallback: bool 
     """
     source = _download(force_refresh, allow_fallback)
     raw = _load_titled_sheet(source, _SHEET_ACCEPTED_REASON, _TITLE_ACCEPTED_REASON)
-    table = _parse_period_table(raw, "reason", _classify_reason, "reason", "parent_reason")
+    table = _parse_levelled_period_table(raw, "reason", _classify_reason, "reason", "parent_reason")
     return _finish(table, source)
 
 
@@ -1200,7 +1262,9 @@ def get_acceptances_by_household_type(force_refresh: bool = False, allow_fallbac
     """
     source = _download(force_refresh, allow_fallback)
     raw = _load_titled_sheet(source, _SHEET_ACCEPTED_TYPE, _TITLE_ACCEPTED_TYPE)
-    table = _parse_period_table(raw, "household type", _classify_household_type, "household_type", "parent_type")
+    table = _parse_levelled_period_table(
+        raw, "household type", _classify_household_type, "household_type", "parent_type"
+    )
     return _finish(table, source)
 
 

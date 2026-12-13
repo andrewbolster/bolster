@@ -34,6 +34,7 @@ class TestAttainmentIntegrity:
             "fsm_entitlement",
             "count",
             "percentage",
+            "is_total",
         }
         assert expected == set(data.columns)
 
@@ -119,6 +120,7 @@ class TestEqualityGroups:
             "category",
             "count",
             "percentage",
+            "is_total",
         }
         assert expected == set(data.columns)
 
