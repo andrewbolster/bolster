@@ -270,7 +270,7 @@ css = [
 
 [[package]]
 name = "bolster"
-version = "0.12.31"
+version = "0.12.32"
 source = { editable = "." }
 dependencies = [
     { name = "boto3" },
