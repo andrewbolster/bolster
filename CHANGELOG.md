@@ -1,5 +1,9 @@
 # Changelog
 
+## \[0.13.1\] - 2026-12-14
+
+Manual release triggered
+
 ## \[0.13.0\] - 2026-12-08
 
 - fix(nisra): correct the mislabelled rate_per_1000 column in homelessness (#2437)
