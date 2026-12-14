@@ -58,9 +58,12 @@ class TestTransformedData:
         with warnings.catch_warnings(record=True) as w:
             warnings.simplefilter("always")
             hpi.build()
-            assert len(w) == 1
-            assert issubclass(w[0].category, DeprecationWarning)
-            assert "get_all_tables" in str(w[0].message)
+        # Select the deprecation notice itself: other warnings (a dependency, a network or resource
+        # warning in a cold CI environment) are not what this test is about and must not break it.
+        deprecations = [
+            x for x in w if issubclass(x.category, DeprecationWarning) and "get_all_tables" in str(x.message)
+        ]
+        assert len(deprecations) == 1
 
 
 class TestHPITrends:
