@@ -1,5 +1,11 @@
 # Changelog
 
+## \[0.13.0\] - 2026-12-08
+
+- fix(nisra): correct the mislabelled rate_per_1000 column in homelessness (#2437)
+
+Note: 0.13.0 was published on 2026-12-08 but the version on `main` was not advanced to it, so releases 0.12.31 to 0.12.34 (below) were numbered lower than 0.13.0 although they contain later changes. PyPI's latest version therefore resolved to 0.13.0 until the next release, which supersedes both.
+
 ## \[0.12.34\] - 2026-12-13
 
 - feat: add lgd_code and year_start columns to frames that lacked them and document the conventions (#2504)
