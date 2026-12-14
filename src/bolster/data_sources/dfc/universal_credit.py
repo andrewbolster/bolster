@@ -814,7 +814,9 @@ def parse_lha_by_brma(rows: list[list[str]], release: str) -> pd.DataFrame:
         One row per Broad Rental Market Area (BRMA) with ``release``, ``month`` (the snapshot month from
         the table title), ``brma`` (the published name without the ``(NI)`` suffix some releases add),
         ``households_receiving_lha``, ``households_with_shortfall`` (households whose contractual rent
-        exceeds their LHA rate) and ``median_monthly_shortfall`` (pounds a month). Counts are rounded to 10;
+        exceeds their LHA rate) and ``median_monthly_shortfall`` (pounds a month; the workbook does not
+        say whether the median is over shortfall households only or all households receiving LHA).
+        Counts are rounded to 10;
         suppressed cells are ``NaN``. The published Northern Ireland total row is kept in
         ``df.attrs["published_total"]`` (a dict of the three columns) and not repeated as a row. A BRMA is a
         rental market area, not a local government district, so the frame has no ``lgd_code``.
@@ -1179,6 +1181,13 @@ def get_lha_by_brma(release: str | None = None, force_refresh: bool = False) -> 
     """Households receiving Local Housing Allowance (LHA) by Broad Rental Market Area, at the release month.
 
     LHA is the housing support rate for private renters. A shortfall is a contractual rent above the LHA rate.
+
+    Only releases from August 2025 carry the table, and each release holds one snapshot (the month in the
+    table title, e.g. "at August 2026"), not a series: build a time series by reading one release per
+    snapshot. The table's columns are headed "Number of households receiving LHA", "Number of households
+    with shortfall between contractual rent and LHA" and "Median Monthly Shortfall". The workbook does not
+    say whether the median is taken over the households with a shortfall only or over all households
+    receiving LHA, and it has no note on the table that defines it, so this module does not assume either.
 
     Args:
         release: ``"YYYY-MM"`` release; the latest if omitted.

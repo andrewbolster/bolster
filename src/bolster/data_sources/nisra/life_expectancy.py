@@ -39,6 +39,23 @@ Cubes are updated independently and end at different windows; use
 The publisher gives no confidence intervals in any of these sources, so none are returned.
 Values are in years. Suppressed or unavailable cells are returned as NaN, never zero.
 
+Disability-free and healthy life expectancy come from a survey, and its interviewing mode changed.
+Both are calculated from the Health Survey Northern Ireland (HSNI) with the Sullivan method. The release
+workbook's ``Information Sources & Guidance`` sheet (cell ``C18`` in the 2023-25 workbook) and the
+``DFLEDEPQUIN`` matrix note both say: "due to the coronavirus (COVID-19) pandemic, data collection between
+2020/21 and 2022/23 for the HSNI moved from face-to-face interviewing to telephone mode. This may have
+influenced the responses given by respondents. In addition, the sample size was lower as a result and
+children were not included. To ensure the figures remained as representative as possible of the entire
+population, data relating to children in 2019 was held constant from 2020 to 2022." The Department's
+2022/23 survey release (https://www.health-ni.gov.uk/news/health-survey-ni-first-results-202223) repeats
+that the change "may have altered how people responded to the survey", and its 2023/24 release
+(https://www.health-ni.gov.uk/news/health-survey-ni-first-results-202324) says face-to-face interviewing
+was reinstated alongside telephone in June 2023 (a mixed mode). The publisher does not say which windows
+draw on which survey years, nor how large any effect is, so no frame here flags a window. For orientation
+only: the windows whose calendar years include 2020, 2021 or 2022 (``2018-20`` to ``2022-24``) overlap the
+telephone survey years. The workbook says the Health Survey is the source only for healthy and
+disability-free life expectancy; the other analyses use deaths and population data.
+
 Every frame has a trailing ``is_total`` (bool), ``True`` on the Northern Ireland row (``geography_code``
 ``N92000002``, ``deprivation_quintile_code`` ``N92000002`` or ``group`` ``northern_ireland``), the same
 convention as ``is_total`` in the homelessness and school leavers modules. The published labels
@@ -276,6 +293,13 @@ def get_dfle_by_deprivation_quintile(period: str | None = None, force_refresh: b
     returned by ``nisra.deprivation``. The row with ``deprivation_quintile_code`` equal to
     ``N92000002`` is the Northern Ireland figure.
 
+    The values are survey-based and the Health Survey moved from face-to-face to telephone interviewing
+    between 2020/21 and 2022/23, which the publisher says "may have influenced the responses given by
+    respondents" and lowered the sample size (quoted in full, with URLs, in the module notes). The publisher
+    does not say which windows are affected or by how much. The matrix note also says deprivation quintiles
+    from 2018/19 use NIMDM 2017 and earlier data use NIMDM 2010, so "data may not be directly comparable
+    across these periods".
+
     Args:
         period: Optional window such as ``"2022-24"``; ``None`` returns every window.
         force_refresh: Bypass the on-disk PxStat cache and re-download.
@@ -446,6 +470,9 @@ def parse_workbook_summary(path: Path | str, source: str = "workbook") -> pd.Dat
     Northern Ireland, the most and least deprived areas, and the inequality gap between
     them. All figures, including the gap rows, are the publisher's cached values; nothing
     is recomputed. The windows overlap and the publisher gives no confidence intervals.
+    ``healthy_life_expectancy`` and ``disability_free_life_expectancy`` are survey-based; the
+    workbook notes that the Health Survey moved from face-to-face to telephone interviewing
+    between 2020/21 and 2022/23 (see the module notes for the wording and the publisher's pages).
 
     Args:
         path: Local workbook path.

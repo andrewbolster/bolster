@@ -54,8 +54,21 @@ Notes:
     - Year rows marked ``*`` (2020/21) carry ``caution`` True: that year's interviews were by telephone
       because of COVID-19 and the publisher advises caution comparing it with other years. The
       2025/26 interviews were face to face with telephone as an option.
-    - ``survey_year`` is the edition's survey year for non-year breakdowns and the row's year for the
-      ``year`` breakdown. Table titles say "Local Goverment District" (sic); the label is normalised.
+    - ``survey_year`` is the edition's survey year (e.g. ``"2025/26"``) for every non-year
+      breakdown, so on those rows it is the workbook's edition and not a per-row survey date; only for
+      the ``year`` breakdown (worksheets 1.2 and 2.1) is it the row's own year. Do not join or sort
+      other breakdowns on it as if it varied by row.
+    - The workbook's cover sheet says "Respondents that answered 'Don't know' or refused to answer the
+      question have not been included in the base number." Which respondents are in each question's base
+      is otherwise stated only in worksheet notes: worksheet 1.2 says "The 'Never owned' and 'Don't
+      currently own' categories also include those respondents who stated that they did not own a driving
+      license", worksheet 2.1 says "This question was not asked of those who indicated they do not have a
+      driving licence", and worksheet 2.2 says it was asked only of those who would definitely or strongly
+      consider an electric vehicle. The workbook does not say whether respondents without access to a car
+      or van, who hold a licence, are in the ownership base. As an observation only, in the 2025/26
+      workbook the ``all`` base is 1,994 for car access and 1,995 for EV ownership, although the
+      car-access answers show about one in five respondents with no car or van to drive.
+    - Table titles say "Local Goverment District" (sic); the label is normalised.
     - The title of Table 2.2b says "by Age" while its header cell says "Sex" (and 1.2h/2.1h headers
       name the year column "Disability"); the title decides the breakdown here.
 
@@ -338,7 +351,10 @@ def get_ev_ownership(
 ) -> pd.DataFrame:
     """Currently, previously or never owned an electric vehicle (Tables 1.2a-h, incl. year comparison).
 
-    Same arguments, columns and errors as :func:`get_car_access`.
+    Same arguments, columns and errors as :func:`get_car_access`. ``pct`` is a share of the published base
+    (all respondents in the ``all`` breakdown), which includes respondents without a driving licence; see
+    the module notes for what the workbook does and does not say about the base. ``survey_year`` is the
+    edition's survey year on every row except the ``year`` breakdown, where it is the row's year.
     """
     return _get("ev_ownership", survey_year, publication_url, force_refresh)
 

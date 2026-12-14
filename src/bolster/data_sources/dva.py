@@ -16,6 +16,14 @@ statistics through their publications portal at https://www.infrastructure-ni.go
 The DVA publishes monthly test statistics covering vehicle tests, driver tests, and theory tests
 conducted across Northern Ireland, providing comprehensive data on driving and vehicle testing performance.
 
+openpyxl warning:
+    Loading the DVA workbook emits ``UserWarning: Cannot parse header or footer so it will be ignored``
+    from openpyxl on every parse. It concerns only the sheets' print header and footer settings, which
+    this module does not read. Every cell value openpyxl returns for the workbook equals the value
+    ``python-calamine`` (a different reader) returns for the same cell, and the parsed frame is identical
+    whether the warning is shown or filtered, so the warning is harmless to the data. It is left visible
+    and is not suppressed here.
+
 Update Frequency: Monthly publications are released covering the previous month's test statistics.
 DVA data is published by the Department for Infrastructure Analytics Branch approximately 4-6 weeks
 after the reference month ends, providing consistent monthly updates on driving test performance

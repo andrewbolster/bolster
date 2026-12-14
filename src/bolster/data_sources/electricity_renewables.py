@@ -23,6 +23,17 @@ Data Source:
     * **generation_monthly**: Monthly renewable and non-renewable
       generation (GWh) going back to January 2018.
 
+Precision of the published percentage:
+    ``renewable_pct_rolling_12m`` and ``renewable_pct_monthly`` are published as whole numbers: every
+    value in the frame is integral, and so are the GWh columns of ``consumption``. The report defines
+    the measure as renewable generation (numerator) over Gross Final Electricity Consumption
+    (denominator), and quotes the result as a whole-number percentage. The ratio of
+    ``renewable_generation_gwh`` to ``total_consumption_gwh`` can be computed to one decimal place or
+    more, which the published percentage does not show; this module does not compute it and returns only
+    the published figure. That ratio differs from ``renewable_pct_rolling_12m`` by about 0.5 percentage
+    points at most, so a share computed from the GWh columns will not reproduce the published percentage
+    exactly. The report states no rounding rule.
+
 Update Frequency:
     Quarterly (March, June, September, December).
 

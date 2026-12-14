@@ -25,9 +25,25 @@ What is counted:
     Enrolment is the number of pupils (a headcount, not full-time equivalents) recorded on the
     school census taken in October. Only grant-aided primary, post-primary (secondary non-grammar
     and grammar) and special schools are in the PxStat matrices; nursery schools, voluntary and
-    private pre-school centres and independent schools are not. Geographies are the location of
-    the school, not the pupil's home address. The matrices do not break pupils down by school
-    management type; that split exists only for the number of schools, in the bulletin.
+    private pre-school centres and independent schools are not. The matrix notes say of the geography:
+    "The data refers to the residence of the pupils" (Local Government District 2014 for the LGD
+    matrices), and "Pupils with unknown/ missing/ invalid addresses are only included at NI level". So
+    the geographies are where pupils live, not where the school is. The matrices do not break pupils
+    down by school management type; that split exists only for the number of schools, in the bulletin.
+
+Free school meal entitlement (``FSME``):
+    The ``DESCEQ`` matrix note defines it only as "Pupils in primary, post primary and special schools
+    entitled to free school meals"; none of the enrolment matrix notes gives the eligibility rule, an
+    income threshold or a history of changes to it. For pupils in nursery schools, units and pre-schools
+    the notes say the figure "include[s] parents who are entitled to receive Income Support, or
+    Income-Based Jobseeker's Allowance, or Employment Support Allowance where an award of income-based
+    job-seekers allowance has been converted; or Universal Credit", because "school meals are not
+    universally available to children in pre-school education". The only change of eligibility the
+    publisher mentions is in the school leavers matrices (see
+    :func:`bolster.data_sources.nisra.school_leavers.get_latest_school_leavers`): an extension of the
+    Working Tax Credit free school meal criterion "to post-primary pupils from September 2014". The
+    enrolment matrices carry no such note, so whether and how their ``FSME`` series changes there is
+    not stated by the publisher.
 
 Gaps and suppression:
     Academic years are strings such as ``"2024/25"``. The geography matrices have **no 2023/24
@@ -143,12 +159,21 @@ def get_enrolments(
 ) -> pd.DataFrame:
     """Pupils at grant-aided schools by sector and geography (school census, October).
 
+    **There is no 2023/24 in these matrices, for any sector or geography.** The publisher's matrix note
+    says the 2023/24 census was affected by industrial action (Action Short of Strike), so the
+    Department was "unable to obtain all the information usually received via electronic census returns,
+    for example pupil address. Therefore, this data is not available for 2023/24." Consecutive rows
+    across that gap are two years apart (2022/23 then 2024/25), not one, so do not read the difference
+    as a one-year change. Geography follows the pupil's residence (see the module notes), and
+    ``FSME`` is the publisher's free school meal entitlement count (see "Free school meal entitlement"
+    in the module notes for what the notes do and do not define).
+
     Args:
         sector: ``"primary"``, ``"post_primary"``, ``"special"``, or ``"all"`` to stack the three.
             Primary rows include the preparatory departments of grammar schools; nursery, pre-school
             and independent schools are not in these matrices.
         geography: ``"lgd"`` (Local Government District), ``"assembly_area"``, ``"dea"`` (District
-            Electoral Area) or ``"hsct"`` (Health and Social Care Trust). Location of the school.
+            Electoral Area) or ``"hsct"`` (Health and Social Care Trust). Residence of the pupil.
         academic_year: Keep one school year such as ``"2024/25"``. A year the matrix does not hold
             (for instance 2023/24) raises rather than returning another year.
         force_refresh: Bypass the on-disk PxStat cache and re-download.

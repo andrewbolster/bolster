@@ -586,6 +586,19 @@ def get_claims_by_lgd(release: str | None = None, force_refresh: bool = False) -
 def get_claims_by_age_sex(release: str | None = None, force_refresh: bool = False) -> pd.DataFrame:
     """PIP claims in payment by age band and sex at a release's snapshot date.
 
+    The age bands are the publisher's, ``16-24``, ``25-34``, ``35-44``, ``45-54``, ``55-65`` and ``66+``,
+    and they do not match the five-year bands (``00-04`` ... ``90+``, column ``age_5``) of
+    :mod:`bolster.data_sources.nisra.population`. ``25-34``, ``35-44`` and ``45-54`` are each two
+    five-year bands; ``16-24`` starts at age 16, ``55-65`` ends at 65 and ``66+`` starts at 66, none
+    of which falls on a five-year boundary, so a rate per head for those three bands needs the
+    population to be apportioned by the caller. The publisher's note 11 to the table says: "Following
+    the increase in State Pension Age to 66 in October 2020 for both men and women, Working Age
+    claimants are now defined as aged between 16 and 65. From the November 2020 publication onwards,
+    age bands in this publication have been updated where appropriate to reflect this."
+
+    The age table is Northern Ireland only. The district table (:func:`get_claims_by_lgd`) has no age
+    or sex split, so claims by age within a district are not published in these workbooks.
+
     Args:
         release: ``"YYYY-MM"`` release; the latest if omitted.
         force_refresh: Bypass the cache.
