@@ -577,7 +577,9 @@ def get_latest_data(
 
         stacked = pd.concat([pres, acc], ignore_index=True)
         # lgd_code stays the last column, after ``section``
-        df = stacked[[c for c in stacked.columns if c != "lgd_code"] + [c for c in stacked.columns if c == "lgd_code"]]
+        df = stacked[
+            [c for c in stacked.columns if c != "lgd_code"] + ["lgd_code"]
+        ]  # KeyError if a parser stops emitting it
 
     if resolved.fallback_reason is None:
         return _mark_release(df, cast("Release", release))
