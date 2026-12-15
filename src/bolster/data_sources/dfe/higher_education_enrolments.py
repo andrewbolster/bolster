@@ -38,7 +38,11 @@ Column names:
     NI"). The ``_1`` suffix is that footnote marker ``(1)`` left in the cleaned name, so ``first_degree_ou_1``
     is first-degree students at the Open University. ``ni_heis_incl_ni_ou`` is the workbook's ``NI HEIs (incl.
     NI OU)`` column: students at NI higher education institutions including the Open University in NI.
-    The names are kept as published; a rename is a breaking change.
+    The names are kept as published; a rename is a breaking change. The clearer names
+    ``first_degree_open_university``, ``other_undergraduate_open_university``,
+    ``postgraduate_open_university``, ``total_open_university`` and ``ni_heis_incl_ni_open_university`` are
+    added as trailing copies on the NI-domiciled frame (same values); the ``ou`` names are deprecated, to be
+    removed in a future release, not before 0.14.0 (see ``docs/deprecations.rst``).
 
     ``year`` is the academic year as published (``"2024/25"``); ``year_start`` is its first calendar year (an
     int, ``2024``), the same convention as ``year_start`` in the enrolments and apprenticeships modules and
@@ -121,6 +125,16 @@ def get_workbook_url(force_refresh: bool = False) -> str:
         raise DfEDataNotFoundError(f"Could not find the Enrolments workbook: {e}") from e
 
 
+#: Deprecated ``ou`` column -> its clearer replacement (the copy is added last, the old column stays).
+_OPEN_UNIVERSITY_COLUMNS = {
+    "first_degree_ou_1": "first_degree_open_university",
+    "other_undergraduate_ou_1": "other_undergraduate_open_university",
+    "postgraduate_ou_1": "postgraduate_open_university",
+    "total_ou_1": "total_open_university",
+    "ni_heis_incl_ni_ou": "ni_heis_incl_ni_open_university",
+}
+
+
 def _parse_wide_table(path, sheet_name: str) -> pd.DataFrame:
     """Parse a "Mode and Year" cross-tabulation sheet (Table 1 / Table 8 shape).
 
@@ -182,6 +196,9 @@ def _parse_wide_table(path, sheet_name: str) -> pd.DataFrame:
         table[column] = pd.to_numeric(table[column], errors="coerce")
     table["is_total"] = is_total
     table["year_start"] = [parse_financial_year(label)[1] for label in table["year"]]
+    for old, new in _OPEN_UNIVERSITY_COLUMNS.items():
+        if old in table.columns:
+            table[new] = table[old]
     return table
 
 
@@ -200,7 +217,12 @@ def get_ni_domiciled_enrolments(force_refresh: bool = False) -> pd.DataFrame:
         students at NI institutions specifically, plus ``is_total`` (``True``
         on the ``total`` mode rows, which are full-time plus part-time: sum
         ``df[~df.is_total]`` to add the modes, or read ``df[df.is_total]``) and ``year_start`` (int,
-        ``2015`` for ``"2015/16"``).
+        ``2015`` for ``"2015/16"``), then the trailing copies ``first_degree_open_university``,
+        ``other_undergraduate_open_university``, ``postgraduate_open_university``,
+        ``total_open_university`` and ``ni_heis_incl_ni_open_university`` of the Open University columns
+        ``first_degree_ou_1``, ``other_undergraduate_ou_1``, ``postgraduate_ou_1``, ``total_ou_1`` and
+        ``ni_heis_incl_ni_ou``. The ``ou`` names are deprecated, to be removed in a future release, not
+        before 0.14.0.
 
     Example:
         >>> df = get_ni_domiciled_enrolments()  # doctest: +SKIP

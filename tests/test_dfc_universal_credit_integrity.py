@@ -332,6 +332,19 @@ class TestPublicApi:
         assert df[column].iloc[-1] == expected
         assert set(df["release"]) == {"2026-08"}
 
+    def test_family_types_adds_the_trailing_couple_with_children_copy(self, offline, monkeypatch):
+        published = pd.DataFrame(
+            {"release": "2026-08", "couple_with_child_ren": [1, 2], "lone_parents": [3, 4], "total_households": [4, 6]}
+        )
+        monkeypatch.setattr(uc, "parse_monthly", lambda rows, release, what: published.copy())
+        df = uc.get_series("family_types")
+        assert list(df.columns) == [*published.columns, "couple_with_children"]
+        assert df["couple_with_child_ren"].equals(df["couple_with_children"])
+        assert "couple_with_children" not in uc.get_series("average_payment").columns
+
+    def test_family_types_without_the_published_column_is_unchanged(self, offline):
+        assert "couple_with_children" not in uc.get_series("family_types").columns
+
     def test_unknown_series(self, offline):
         with pytest.raises(uc.UCDataError, match="Unknown series 'rent'"):
             uc.get_series("rent")  # type: ignore[arg-type]
