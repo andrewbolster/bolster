@@ -178,7 +178,7 @@ class TestQuarterlySeries:
 class TestCrossDataset:
     def test_new_baby_cohort_tracks_registered_births(self) -> None:
         """The new baby cohort is children reaching the review age in the financial year, so it is near, not equal to, births."""
-        registered = births.get_latest_births()["registration"]
+        registered = births.get_latest_births(event_type="both")["registration"]
         registered = registered[registered["sex"] == "Persons"].copy()
         registered["month"] = pd.to_datetime(registered["month"])
         registered["year"] = registered["month"].apply(lambda d: d.year if d.month >= 4 else d.year - 1)
