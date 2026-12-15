@@ -1,5 +1,9 @@
 # Changelog
 
+## \[0.13.2\] - 2026-12-15
+
+- feat(pxstat): search_matrices details on by default; homelessness fails loudly without lgd_code (#2516)
+
 ## \[0.13.1\] - 2026-12-14
 
 Manual release triggered
