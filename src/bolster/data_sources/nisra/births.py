@@ -49,6 +49,7 @@ Example:
 """
 
 import logging
+import warnings
 from datetime import datetime
 from pathlib import Path
 from typing import Literal
@@ -273,8 +274,29 @@ def _parse_births_table(
     return pd.DataFrame(data_rows)
 
 
+class _Unset:
+    """Sentinel type: ``event_type`` was not passed to :func:`get_latest_births`."""
+
+    def __repr__(self) -> str:
+        return "<default 'both'>"
+
+
+_UNSET = _Unset()
+
+
+def _download_latest(force_refresh: bool) -> Path:
+    """Download (or reuse the cached copy of) the latest monthly births workbook."""
+    excel_url = get_latest_births_publication_url()
+
+    logger.info(f"Downloading latest births data from: {excel_url}")
+
+    # Cache for 30 days (monthly data)
+    cache_ttl_hours = 30 * 24
+    return download_file(excel_url, cache_ttl_hours=cache_ttl_hours, force_refresh=force_refresh)
+
+
 def get_latest_births(
-    event_type: Literal["registration", "occurrence", "both"] = "both",
+    event_type: Literal["registration", "occurrence", "both"] | _Unset = _UNSET,
     force_refresh: bool = False,
 ) -> pd.DataFrame | dict[str, pd.DataFrame]:
     """Get the latest monthly births data.
@@ -287,12 +309,14 @@ def get_latest_births(
             - "registration": Births by month registered
             - "occurrence": Births by month of birth (occurrence)
             - "both": Return dict with both types
+            Omitting it behaves as ``"both"`` and emits a ``FutureWarning`` (see below).
         force_refresh: If True, bypass cache and download fresh data
 
     Returns:
         **The default (``event_type="both"``) returns a ``dict``, not a DataFrame**, so
         ``get_latest_births().columns`` raises ``AttributeError``; pass ``"registration"`` or
-        ``"occurrence"`` for a DataFrame.
+        ``"occurrence"`` for a DataFrame, or use :func:`get_latest_births_frame` for both
+        event types in one DataFrame.
 
         If event_type is "both": Dict with keys "registration" and "occurrence".
         Otherwise: Single DataFrame with columns:
@@ -306,6 +330,11 @@ def get_latest_births(
         NISRADataNotFoundError: If latest publication cannot be found
         NISRAValidationError: If file structure is unexpected
 
+    Warns:
+        FutureWarning: If ``event_type`` is not passed. The default return type will change in a
+            future release, not before 0.14.0. Pass ``event_type="both"`` to keep the dict, or call
+            :func:`get_latest_births_frame`. An explicit ``event_type`` never warns.
+
     Example:
         >>> # Get births by registration date
         >>> df = get_latest_births(event_type='registration')
@@ -317,17 +346,59 @@ def get_latest_births(
         >>> sorted(data.keys())
         ['occurrence', 'registration']
     """
-    # Discover latest publication
-    excel_url = get_latest_births_publication_url()
+    if isinstance(event_type, _Unset):
+        warnings.warn(
+            "get_latest_births() called without event_type currently returns a dict of two DataFrames "
+            "(event_type='both'); the default return type will change in a future release, not before "
+            "0.14.0. Pass event_type='both' to keep the dict, or use get_latest_births_frame() for one "
+            "DataFrame with an event_type column.",
+            FutureWarning,
+            stacklevel=2,
+        )
+        event_type = "both"
 
-    logger.info(f"Downloading latest births data from: {excel_url}")
+    return parse_births_file(_download_latest(force_refresh), event_type=event_type)
 
-    # Cache for 30 days (monthly data)
-    cache_ttl_hours = 30 * 24
-    file_path = download_file(excel_url, cache_ttl_hours=cache_ttl_hours, force_refresh=force_refresh)
 
-    # Parse the file
-    return parse_births_file(file_path, event_type=event_type)
+def _stack_event_types(data: dict[str, pd.DataFrame]) -> pd.DataFrame:
+    """Stack the ``registration`` and ``occurrence`` frames into one with a trailing ``event_type`` column."""
+    return pd.concat(
+        [frame.assign(event_type=name) for name, frame in data.items()],
+        ignore_index=True,
+    )
+
+
+def get_latest_births_frame(
+    event_type: Literal["registration", "occurrence", "both"] = "both",
+    force_refresh: bool = False,
+) -> pd.DataFrame:
+    """Get the latest monthly births data as ONE DataFrame, whatever the event type.
+
+    The replacement for the dict that :func:`get_latest_births` returns by default. The underlying
+    data is identical: ``df[df.event_type == "registration"]`` equals ``get_latest_births(event_type=
+    "registration")`` apart from the added column.
+
+    Args:
+        event_type: ``"both"`` (default) stacks both event types; ``"registration"`` or ``"occurrence"``
+            returns just that one.
+        force_refresh: If True, bypass cache and download fresh data
+
+    Returns:
+        DataFrame with columns ``month``, ``sex``, ``births`` (as in :func:`get_latest_births`) and a
+        trailing ``event_type`` (``"registration"`` or ``"occurrence"``). With ``"both"`` the
+        ``registration`` rows come first. Sum ``births`` over ``sex == "Persons"`` within one
+        ``event_type`` only: the two event types count the same births on different dates, so adding
+        across them double-counts.
+
+    Example:
+        >>> df = get_latest_births_frame()  # doctest: +SKIP
+        >>> sorted(df["event_type"].unique())  # doctest: +SKIP
+        ['occurrence', 'registration']
+    """
+    data = parse_births_file(_download_latest(force_refresh), event_type=event_type)
+    if isinstance(data, dict):
+        return _stack_event_types(data)
+    return data.assign(event_type=event_type)
 
 
 def validate_births_totals(df: pd.DataFrame) -> bool:
