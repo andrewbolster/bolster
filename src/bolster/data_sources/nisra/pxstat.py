@@ -279,7 +279,7 @@ def list_matrices(
 def search_matrices(
     pattern: str,
     geography: str | None = None,
-    details: bool = False,
+    details: bool = True,
     search_dimensions: bool = False,
     fuzzy: bool = False,
     **kwargs,
@@ -296,11 +296,12 @@ def search_matrices(
         pattern: Regular expression.
         geography: Optional filter on the geography suffix: ``LGD``, ``DEA``,
             ``SOA``, ``HSCT``, ``NI`` or ``other`` (case-insensitive).
-        details: Add the catalogue columns ``last_updated`` (UTC timestamp of
+        details: Add (default) the catalogue columns ``last_updated`` (UTC timestamp of
             the last publication), ``first_period`` / ``last_period`` (from the
             time dimension, no extra requests), ``dimensions`` (``"; "``-joined
             dimension names) and ``stale`` (``True`` when ``last_updated`` is
-            more than :data:`STALE_AFTER_YEARS` years old). ``stale`` reflects
+            more than :data:`STALE_AFTER_YEARS` years old); pass ``details=False`` for the
+            bare ``code``/``label``/``geography`` columns. ``stale`` reflects
             the catalogue update date only; check ``last_period`` for the data's
             own end.
         search_dimensions: Also match ``pattern`` against the dimension names.
