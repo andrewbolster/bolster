@@ -255,10 +255,14 @@ class TestHomelessness:
     def fakes(self, monkeypatch, downloads):
         monkeypatch.setattr(homelessness, "download_file", downloads)
         monkeypatch.setattr(
-            homelessness, "parse_presentations", lambda path: BASE.rename(columns={"value": "presentations"})
+            homelessness,
+            "parse_presentations",
+            lambda path: BASE.assign(lgd_code="N09000003").rename(columns={"value": "presentations"}),
         )
         monkeypatch.setattr(
-            homelessness, "parse_acceptances", lambda path: BASE.rename(columns={"value": "acceptances"})
+            homelessness,
+            "parse_acceptances",
+            lambda path: BASE.assign(lgd_code="N09000003").rename(columns={"value": "acceptances"}),
         )
 
     def test_default_raises_and_never_downloads(self, monkeypatch, downloads):
@@ -293,7 +297,7 @@ class TestHomelessness:
             with warnings.catch_warnings():
                 warnings.simplefilter("error")
                 df = homelessness.get_latest_data(allow_fallback=flag)
-            assert list(df.columns) == ["year", "presentations"]
+            assert list(df.columns) == ["year", "presentations", "lgd_code"]
             assert "fallback" not in df.attrs
             assert df.attrs["release"]["is_newest_publication"] is True
         assert downloads.urls == [DISCOVERED, DISCOVERED]
