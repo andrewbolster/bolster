@@ -88,7 +88,8 @@ def fake_api(monkeypatch, tmp_path):
 def test_search_matches_label_and_code_case_insensitively(fake_api):
     by_label = pxstat.search_matrices("business inquiry")
     assert list(by_label["code"]) == ["ABILGD", "ABINI"]
-    assert list(by_label.columns) == ["code", "label", "geography"]
+    # the original three columns stay first (details columns follow by default)
+    assert list(by_label.columns)[:3] == ["code", "label", "geography"]
     assert list(pxstat.search_matrices("^wdths$")["code"]) == ["WDTHS"]
 
 
@@ -222,8 +223,12 @@ def rich_api(monkeypatch, tmp_path):
 
 
 def test_details_columns_and_stale(rich_api):
-    plain = pxstat.search_matrices(".")
+    plain = pxstat.search_matrices(".", details=False)
     assert list(plain.columns) == ["code", "label", "geography"]
+    assert list(pxstat.search_matrices(".").columns)[:3] == ["code", "label", "geography"]
+    assert {"last_updated", "first_period", "last_period", "dimensions", "stale"} <= set(
+        pxstat.search_matrices(".").columns
+    )
     df = pxstat.search_matrices(".", details=True).set_index("code")
     assert list(df.columns) == [
         "label",
