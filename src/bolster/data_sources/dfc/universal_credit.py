@@ -876,7 +876,8 @@ def get_series(series: SeriesName, release: str | None = None, force_refresh: bo
             * ``"family_types"``: households in payment by ``couple_without_children``,
               ``couple_with_child_ren``, ``single_without_children``, ``lone_parents`` and ``total_households``.
               ``couple_with_child_ren`` is the workbook's "Couple with child(ren)" with its parentheses cleaned to
-              underscores; the name is kept as published and a rename would be a breaking change.
+              underscores. It is deprecated, to be removed in a future release, not before 0.14.0; the trailing
+              column ``couple_with_children`` is an identical copy to use instead.
             * ``"average_payment"``: mean monthly payment in pounds for the same family types.
             * ``"advances"``: ``households_availing_of_an_advance`` and ``average_advance`` (pounds) for new
               claim advances.
@@ -903,7 +904,10 @@ def get_series(series: SeriesName, release: str | None = None, force_refresh: bo
         raise UCDataError(f"Unknown series {series!r}; expected one of {sorted(_TABLE_TITLES)}")
     release_id, sheets = _open_release(release, force_refresh)
     title = _TABLE_TITLES[series]
-    return parse_monthly(find_table(sheets, title, release_id), release_id, title[1])
+    frame = parse_monthly(find_table(sheets, title, release_id), release_id, title[1])
+    if series == "family_types" and "couple_with_child_ren" in frame.columns:
+        frame["couple_with_children"] = frame["couple_with_child_ren"]
+    return frame
 
 
 def get_claimants_by_lgd(release: str | None = None, force_refresh: bool = False) -> pd.DataFrame:
