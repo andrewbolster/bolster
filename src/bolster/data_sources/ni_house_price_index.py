@@ -41,10 +41,12 @@ from typing import Any, cast
 from urllib.parse import urlparse
 
 import bs4
+import numpy as np
 import pandas as pd
 
 from bolster.utils.cache import hash_url
 from bolster.utils.excel import read_excel
+from bolster.utils.geography import with_lgd_code
 from bolster.utils.web import session
 
 logger = logging.getLogger(__name__)
@@ -676,6 +678,11 @@ def get_average_prices(force_refresh: bool = False) -> pd.DataFrame:
 def get_hpi_by_lgd(force_refresh: bool = False) -> pd.DataFrame:
     """Get HPI and prices for each Local Government District (Table 5).
 
+    .. deprecated:: next release
+        The wide frame with tuple column names is to be replaced by the tidy frame from
+        :func:`get_hpi_by_lgd_long` in a future release, not before 0.14.0. Calling this emits a
+        ``FutureWarning``; the output is unchanged until then.
+
     Returns standardised house prices and HPI for all 11 NI LGDs.
 
     Args:
@@ -686,21 +693,79 @@ def get_hpi_by_lgd(force_refresh: bool = False) -> pd.DataFrame:
         ``'Year'`` and ``'Quarter'`` plus, for each of the 11 LGDs, two **tuple** columns
         ``(lgd_name, 'Index')`` (HPI value) and ``(lgd_name, 'Price')`` (standardised price), for
         example ``df[('Belfast', 'Price')]``. This is not a long frame, so it has no ``lgd``
-        or ``lgd_code`` column; to join on code, map the names in the tuples through
-        :func:`bolster.utils.geography.lgd_code`.
+        or ``lgd_code`` column; :func:`get_hpi_by_lgd_long` is the long frame with ``lgd_code``.
 
         LGDs include: Antrim and Newtownabbey, Ards and North Down,
         Armagh City Banbridge and Craigavon, Belfast, Causeway Coast and Glens,
         Derry City and Strabane, Fermanagh and Omagh, Lisburn and Castlereagh,
         Mid and East Antrim, Mid Ulster, Newry Mourne and Down
 
+    Warns:
+        FutureWarning: Always; use :func:`get_hpi_by_lgd_long`.
+
     Example:
-        >>> lgd = get_hpi_by_lgd()
-        >>> 'Period' in lgd.columns
+        >>> lgd = get_hpi_by_lgd()  # doctest: +SKIP
+        >>> 'Period' in lgd.columns  # doctest: +SKIP
         True
     """
+    warnings.warn(
+        "get_hpi_by_lgd() returns a wide frame with tuple column names; it will be replaced by the tidy "
+        "frame from get_hpi_by_lgd_long() in a future release, not before 0.14.0.",
+        FutureWarning,
+        stacklevel=2,
+    )
+    return _hpi_by_lgd_wide(force_refresh)
+
+
+def _hpi_by_lgd_wide(force_refresh: bool) -> pd.DataFrame:
+    """Table 5 as published (wide, tuple columns), without the deprecation warning."""
     tables = get_all_tables(force_refresh=force_refresh)
     return _require_table(tables, "Table 5")
+
+
+def get_hpi_by_lgd_long(force_refresh: bool = False) -> pd.DataFrame:
+    """Get HPI and prices for each Local Government District as a tidy long frame (Table 5).
+
+    The replacement for :func:`get_hpi_by_lgd`: the same cells, one row per quarter, district and
+    measure, so ``lgd_code`` can join it to other LGD-keyed datasets.
+
+    Args:
+        force_refresh: If True, bypass cache and download fresh data
+
+    Returns:
+        DataFrame with columns:
+            - period: Quarterly period (as the wide frame's ``Period``)
+            - lgd: District name as published (for example ``"Armagh City, Banbridge and Craigavon"``)
+            - lgd_code: ONS district code (``N09...``), via :func:`bolster.utils.geography.with_lgd_code`
+            - measure: ``"Index"`` (HPI, Q1 2023 = 100) or ``"Price"`` (standardised price, GBP), as the
+              published sub-headings
+            - value: float
+
+        Rows are ordered by quarter, then district (published order), then measure, which is the wide
+        frame's cell order. There are no missing cells: rows = quarters x 11 districts x 2 measures.
+
+    Example:
+        >>> long = get_hpi_by_lgd_long()  # doctest: +SKIP
+        >>> sorted(long["measure"].unique())  # doctest: +SKIP
+        ['Index', 'Price']
+    """
+    wide = _hpi_by_lgd_wide(force_refresh)
+    return _melt_hpi_by_lgd(wide)
+
+
+def _melt_hpi_by_lgd(wide: pd.DataFrame) -> pd.DataFrame:
+    """Reshape the wide Table 5 frame (``(lgd, measure)`` tuple columns) to long, with ``lgd_code``."""
+    cells = [column for column in wide.columns if isinstance(column, tuple)]
+    quarters, width = len(wide), len(cells)
+    long = pd.DataFrame(
+        {
+            "period": wide["Period"].take(np.repeat(np.arange(quarters), width)).reset_index(drop=True),
+            "lgd": [lgd for lgd, _ in cells] * quarters,
+            "measure": [measure for _, measure in cells] * quarters,
+            "value": wide.loc[:, cells].to_numpy(dtype=float).ravel(),
+        }
+    )
+    return with_lgd_code(long)[["period", "lgd", "lgd_code", "measure", "value"]]
 
 
 def get_hpi_by_property_type(force_refresh: bool = False) -> pd.DataFrame:
