@@ -11500,8 +11500,9 @@ def nisra_life_expectancy_cmd(source, measure, level, period, force_refresh, out
     help="Output format (default: csv)",
 )
 @click.option("--fuzzy", is_flag=True, help="If nothing matches, rank near matches by word similarity")
+@click.option("--no-synonyms", is_flag=True, help="Do not retry an empty search with the curated synonym map")
 @click.option("--force-refresh", is_flag=True, help="Re-download the matrix catalogue instead of using the cache")
-def nisra_pxstat_search_cmd(pattern, geography, output_format, fuzzy, force_refresh):
+def nisra_pxstat_search_cmd(pattern, geography, output_format, fuzzy, no_synonyms, force_refresh):
     r"""Search the NISRA PxStat catalogue for matrices.
 
     \b
@@ -11510,7 +11511,10 @@ def nisra_pxstat_search_cmd(pattern, geography, output_format, fuzzy, force_refr
     label, geography suffix (LGD, DEA, SOA, HSCT, NI or other), last_updated,
     first_period, last_period, dimensions and stale (catalogue update more than
     two years old; check last_period for the data's own end). With --fuzzy and
-    no match, near matches are listed best first with a score column.
+    no match, near matches are listed best first with a score column. A word with
+    no direct match that is in the curated synonym map (e.g. energy, dwelling) is
+    retried with its mapped terms and the output gains a matched_via column
+    (synonym:<term>); --no-synonyms turns this off.
 
     Examples:
         Find business inquiry matrices::
@@ -11535,6 +11539,7 @@ def nisra_pxstat_search_cmd(pattern, geography, output_format, fuzzy, force_refr
             details=True,
             search_dimensions=True,
             fuzzy=fuzzy,
+            synonyms=not no_synonyms,
             force_refresh=force_refresh,
         )
     except (ValueError, nisra_pxstat.PxStatError) as e:
