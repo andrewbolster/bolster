@@ -173,7 +173,15 @@ between re-publications, so key analyses on the code columns.
 "discontinued" claim, so read ``last_period`` for where the data ends).
 ``search_dimensions=True`` also matches the dimension names, and ``fuzzy=True`` ranks near
 matches (with a ``score`` column) when nothing matches. The catalogue has no subject or
-keyword field, so searches such as ``energy`` find nothing unless a label says so.
+keyword field, so a small curated map (``SYNONYMS`` in ``nisra/pxstat_synonyms.py``) turns
+everyday words into terms that occur in labels and dimension names: ``energy`` falls back to
+``electricity``, ``renewable``, ``gas``..., ``dwelling`` to ``house``, ``housing``, ``tenure``....
+It is a fallback only: a search that already finds rows is unchanged; when it finds none
+and the word is in the map, the rows come back with a trailing ``matched_via`` column such
+as ``synonym:electricity``. ``synonyms=False`` turns it off. The order is direct search,
+then synonyms, then ``fuzzy``. To extend the map, add the word and its terms to ``SYNONYMS``
+and a row to ``tests/test_nisra_pxstat_synonyms.py``; the ``network`` test there checks that
+every term matches the live catalogue.
 
 .. code-block:: python
 

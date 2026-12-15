@@ -55,6 +55,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from bolster.data_sources.nisra.pxstat_synonyms import SYNONYMS
 from bolster.utils.cache import CachedDownloader, hash_url
 from bolster.utils.fuzzy import fuzzy_match
 from bolster.utils.web import session
@@ -282,6 +283,7 @@ def search_matrices(
     details: bool = True,
     search_dimensions: bool = False,
     fuzzy: bool = False,
+    synonyms: bool = True,
     **kwargs,
 ) -> pd.DataFrame:
     """Search the PxStat catalogue by regex over matrix label and code.
@@ -306,6 +308,15 @@ def search_matrices(
             own end.
         search_dimensions: Also match ``pattern`` against the dimension names.
             Only ever adds rows relative to the default.
+        synonyms: When the direct search finds nothing and ``pattern`` is a word in
+            the curated map :data:`~bolster.data_sources.nisra.pxstat_synonyms.SYNONYMS`
+            (e.g. ``energy``, ``dwelling``), retry with the mapped terms and add a
+            trailing ``matched_via`` column (``synonym:<term>``). A search that
+            already finds rows is never changed. Order of fallbacks: direct, then
+            synonyms, then ``fuzzy``. To extend the map add the word and terms to
+            ``SYNONYMS`` and a row to ``tests/test_nisra_pxstat_synonyms.py``; the
+            ``network`` test there checks every term matches the live catalogue.
+            ``synonyms=False`` disables it.
         fuzzy: When nothing matches, rank near matches instead (word-level
             similarity via :func:`bolster.utils.fuzzy.fuzzy_match` over label
             and dimension words). Fuzzy results carry an extra ``score`` column
@@ -351,15 +362,48 @@ def search_matrices(
     if details:
         columns += ["last_updated", "first_period", "last_period", "dimensions", "stale"]
 
+    found = _match(catalogue, regex, search_dimensions)
+    if found.empty and synonyms:
+        via = _synonym_search(pattern, catalogue, search_dimensions)
+        if not via.empty:
+            return via[columns + ["matched_via"]]
+    if found.empty and fuzzy:
+        return _fuzzy_search(pattern, catalogue)[columns + ["score"]]
+    return found[columns].sort_values("code").reset_index(drop=True)
+
+
+def _match(catalogue: pd.DataFrame, regex: re.Pattern[str], search_dimensions: bool) -> pd.DataFrame:
+    """Rows whose label or code (and optionally dimension names) match ``regex``."""
     mask = catalogue["label"].map(lambda x: bool(regex.search(x))) | catalogue["code"].map(
         lambda x: bool(regex.search(x))
     )
     if search_dimensions:
         mask |= catalogue["dimensions"].map(lambda x: bool(regex.search(x)))
-    found = catalogue[mask]
-    if found.empty and fuzzy:
-        return _fuzzy_search(pattern, catalogue)[columns + ["score"]]
-    return found[columns].sort_values("code").reset_index(drop=True)
+    return catalogue[mask]
+
+
+def _term_regex(term: str) -> re.Pattern[str]:
+    """Whole-word, case-insensitive pattern for a mapped term, allowing a plural ``s``/``es``."""
+    return re.compile(rf"(?<![\w-]){re.escape(term)}(?:e?s)?\b", re.IGNORECASE)
+
+
+def _synonym_search(query: str, catalogue: pd.DataFrame, search_dimensions: bool) -> pd.DataFrame:
+    """Rows matching any mapped term of ``query``, sorted by code, with a ``matched_via`` column.
+
+    Empty (without the column) when ``query`` is not in the map or no term matches.
+
+    Mapped terms are matched against label and code (and dimension names when
+    ``search_dimensions``, as for the direct search), as whole words with an optional
+    plural. A row found by several terms reports the first in map order.
+    """
+    terms = SYNONYMS.get(query.strip().lower(), ())
+    if not terms:
+        return catalogue.iloc[0:0]
+    parts = [
+        _match(catalogue, _term_regex(term), search_dimensions).assign(matched_via=f"synonym:{term}") for term in terms
+    ]
+    merged = pd.concat(parts).drop_duplicates("code", keep="first")
+    return merged.sort_values("code").reset_index(drop=True)
 
 
 def _fuzzy_search(query: str, catalogue: pd.DataFrame) -> pd.DataFrame:
