@@ -1,5 +1,9 @@
 # Changelog
 
+## \[0.13.3\] - 2026-12-15
+
+- feat(pxstat): fall back to a curated synonym map when a search finds nothing (#2520)
+
 ## \[0.13.2\] - 2026-12-15
 
 - feat(pxstat): search_matrices details on by default; homelessness fails loudly without lgd_code (#2516)
