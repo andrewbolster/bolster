@@ -1,5 +1,9 @@
 # Changelog
 
+## \[0.13.6\] - 2026-12-16
+
+- feat(psni): add police use of force statistics (#2529)
+
 ## \[0.13.5\] - 2026-12-16
 
 - fix(dfc): read the September 2026 ods release of child maintenance statistics (#2527)
