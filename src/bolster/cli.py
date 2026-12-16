@@ -7934,6 +7934,105 @@ def psni_security_situation_cmd(topic, output_format, save, force_refresh):
         raise click.Abort() from e
 
 
+@psni.command(name="use-of-force")
+@click.option(
+    "--table",
+    type=click.Choice(
+        ["summary", "district", "location", "incident-type", "duty-type", "gender-age", "gender", "age", "ethnicity"],
+        case_sensitive=False,
+    ),
+    default="summary",
+    show_default=True,
+    help="Which table to retrieve",
+)
+@click.option("--period", help="End date of the edition, e.g. 2025-03-31 (default: latest)")
+@click.option("--list-editions", is_flag=True, help="List the published editions and exit")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["table", "csv", "json"], case_sensitive=False),
+    default="table",
+    help="Output format (default: table)",
+)
+@click.option("--save", help="Save data to file (specify filename)")
+@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
+def psni_use_of_force_cmd(table, period, list_editions, output_format, save, force_refresh):
+    r"""PSNI police recorded use of force statistics.
+
+    Uses of force recorded by officers (not people or incidents), from the workbooks
+    accompanying the PSNI reports. The newest edition is a rolling 1 October to
+    30 September year; earlier editions are April to March years, and the two are never
+    combined (see the ``period_type`` column). Gender, age and ethnicity are as perceived
+    by the reporting officer.
+
+    \b
+    Tables: summary, district, location, incident-type, duty-type, gender-age,
+    gender, age, ethnicity
+
+    Examples:
+    \b
+        bolster psni use-of-force --list-editions
+        bolster psni use-of-force --table district
+        bolster psni use-of-force --table age --period 2025-03-31 --format csv
+
+    Source:
+        https://www.psni.police.uk/about-us/our-publications-and-reports/official-statistics/statistics-police-use-force
+    """
+    from rich.table import Table
+
+    from bolster.data_sources.psni import use_of_force
+
+    console = Console()
+
+    _accessors = {
+        "summary": use_of_force.get_summary,
+        "district": use_of_force.get_by_district,
+        "location": use_of_force.get_by_location,
+        "incident-type": use_of_force.get_by_incident_type,
+        "duty-type": use_of_force.get_by_officer_duty_type,
+        "gender-age": use_of_force.get_subject_gender_and_age,
+        "gender": lambda **kw: use_of_force.get_subject_profile("gender", **kw),
+        "age": lambda **kw: use_of_force.get_subject_profile("age_group", **kw),
+        "ethnicity": lambda **kw: use_of_force.get_subject_profile("ethnicity", **kw),
+    }
+
+    try:
+        console.print("\n[bold blue]PSNI Police Use of Force Statistics[/bold blue]\n")
+        if list_editions:
+            df = use_of_force.list_editions(force_refresh=force_refresh)
+        else:
+            df = _accessors[table.lower()](period=period, force_refresh=force_refresh)
+
+        console.print(f"[bold]{len(df):,} rows[/bold]\n")
+
+        if output_format == "table":
+            rich_table = Table(show_header=True, header_style="bold cyan")
+            for col in df.columns:
+                rich_table.add_column(str(col))
+            for _, row in df.head(50).iterrows():
+                rich_table.add_row(*[str(v) for v in row.values])
+            console.print(rich_table)
+            if len(df) > 50:
+                console.print(f"\n[yellow]Showing first 50 of {len(df):,} rows[/yellow]")
+
+        elif output_format == "csv":
+            click.echo(df.to_csv(index=False), nl=False)
+
+        elif output_format == "json":
+            console.print(df.to_json(orient="records", indent=2))
+
+        if save:
+            if save.endswith(".json"):
+                df.to_json(save, orient="records", indent=2)
+            else:
+                df.to_csv(save, index=False)
+            console.print(f"\n[green]Saved to {save}[/green]")
+
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
+        raise click.Abort() from e
+
+
 @psni.command(name="pace")
 @click.option(
     "--breakdown",

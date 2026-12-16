@@ -12,6 +12,9 @@ This module provides access to PSNI open data including:
 - Security Situation Statistics: Deaths, security-related incidents,
   paramilitary style attacks, firearms/explosives finds and Terrorism Act
   arrests, monthly from 1969 to present
+- Police Use of Force: Officer-recorded uses of force by type of force, policing
+  district, location, incident type and duty type, with the officer-perceived
+  gender, age and ethnicity of the person
 - Hate Crime: Sexual orientation, racist and sectarian incidents and crimes by
   financial year and area (PxStat ``HATE*`` cubes)
 
@@ -32,7 +35,15 @@ Example:
 See individual module docstrings for detailed documentation.
 """
 
-from . import hate_crime, motoring_offences, pace, road_safety_partnership, security_situation, stop_and_search
+from . import (
+    hate_crime,
+    motoring_offences,
+    pace,
+    road_safety_partnership,
+    security_situation,
+    stop_and_search,
+    use_of_force,
+)
 from ._base import (
     PSNIDataError,
     PSNIDataNotFoundError,
@@ -97,6 +108,8 @@ __all__ = [
     "security_situation",
     # Hate Crime module
     "hate_crime",
+    # Police use of force statistics module
+    "use_of_force",
     # Crime Statistics - Main functions
     "get_historical_crime_statistics",
     "get_latest_crime_statistics",
