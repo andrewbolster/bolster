@@ -15,6 +15,7 @@ from rich.panel import Panel
 from rich.text import Text
 
 from . import __version__
+from .data_sources import daera_agricultural_census as agri_census
 from .data_sources import daera_air_quality as aq
 from .data_sources import daera_greenhouse_gas as ghg
 from .data_sources import dva, education_suspensions, gender_pay_gap
@@ -1311,6 +1312,68 @@ def daera_greenhouse_gas_cmd(force_refresh, dataset, inventory_year, year, secto
                 out = out.head(50)
             click.echo(out.to_string(index=False))
 
+    except Exception as e:
+        console.print(f"[red]Error: {e}[/red]")
+        raise SystemExit(1) from e
+
+
+@daera.command(name="agricultural-census")
+@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
+@click.option(
+    "--geography",
+    type=click.Choice(sorted(agri_census.GEOGRAPHIES)),
+    default="lgd",
+    help="PxStat geography (default: lgd)",
+)
+@click.option("--statistic", multiple=True, help="Statistic code, repeatable (e.g. F, C, S); default all")
+@click.option("--year", type=int, help="Census year (1 June); default all years")
+@click.option(
+    "--detailed",
+    type=click.Choice(sorted(agri_census.DETAILED_TABLES)),
+    help="Show a DAERA workbook detail table (NI level) instead of the PxStat series",
+)
+@click.option("--save", help="Save data to file (specify filename)")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["table", "csv", "json"]),
+    default="table",
+    help="Output format",
+)
+def daera_agricultural_census_cmd(force_refresh, geography, statistic, year, detailed, save, output_format):
+    """June Agricultural and Horticultural Census (farms, land, livestock, labour).
+
+    Reads the NISRA PxStat "Farm Census" matrices (FCLGD, FCWARD, FCDEA, FCAA) or, with
+    --detailed, an NI-level detail table from the DAERA data-tables workbook.
+
+    Examples:
+        bolster daera agricultural-census --year 2026 --statistic F --statistic C
+        bolster daera agricultural-census --geography ward --year 2026
+        bolster daera agricultural-census --detailed crops --year 2026
+    """
+    console = Console()
+    try:
+        if detailed:
+            df = agri_census.get_detailed_table(detailed, year=year, force_refresh=force_refresh)
+        else:
+            df = agri_census.get_census(
+                geography, statistic=list(statistic) or None, year=year, force_refresh=force_refresh
+            )
+
+        if save:
+            if save.endswith(".json"):
+                df.to_json(save, orient="records", indent=2)
+            else:
+                df.to_csv(save, index=False)
+            console.print(f"[green]Saved {len(df)} rows to {save}[/green]")
+        elif output_format == "json":
+            click.echo(df.to_json(orient="records", indent=2))
+        elif output_format == "csv":
+            click.echo(df.to_csv(index=False))
+        else:
+            if len(df) > 50:
+                console.print(f"[dim]Showing first 50 of {len(df):,} rows[/dim]")
+            click.echo(df.head(50).to_string(index=False))
     except Exception as e:
         console.print(f"[red]Error: {e}[/red]")
         raise SystemExit(1) from e
