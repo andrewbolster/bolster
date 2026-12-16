@@ -27,6 +27,8 @@ exam/exams 85; livestock/crop/crops 9; died 48; demographic/demographics 153;
 sick/sickness 35; immigration 3.
 """
 
+import warnings
+
 import pandas as pd
 import pytest
 from click.testing import CliRunner
@@ -135,8 +137,14 @@ def test_map_shape():
 
 
 @pytest.mark.network
-def test_live_every_mapped_term_matches_the_catalogue():
-    """No guessed entries: each term hits a live matrix, and no key already matches directly."""
+def test_live_map_hygiene_warns_on_catalogue_drift():
+    """Report (never fail) when the live PxStat catalogue drifts away from the map.
+
+    The catalogue belongs to NISRA: a matrix appearing or disappearing must not block every pull
+    request. Dead terms (no live match) and shadowed keys (already match directly, so the fallback
+    never applies) are therefore warnings to act on when convenient. The map's own structure is
+    checked offline and strictly by ``test_map_shape``.
+    """
     live = pxstat._load_catalogue(pxstat.FULL_CATALOGUE_DATE, 24, False, 60)
     dead = sorted(
         {
@@ -146,6 +154,12 @@ def test_live_every_mapped_term_matches_the_catalogue():
             if pxstat._match(live, pxstat._term_regex(term), False).empty
         }
     )
-    assert not dead, f"terms with no live catalogue match: {dead}"
     shadowed = [word for word in SYNONYMS if not pxstat.search_matrices(word, synonyms=False).empty]
-    assert not shadowed, f"keys that already match directly (the map never applies): {shadowed}"
+    if dead:
+        warnings.warn(f"pxstat synonym map: terms with no live catalogue match: {dead}", UserWarning, stacklevel=1)
+    if shadowed:
+        warnings.warn(
+            f"pxstat synonym map: keys that already match directly (the map never applies): {shadowed}",
+            UserWarning,
+            stacklevel=1,
+        )
