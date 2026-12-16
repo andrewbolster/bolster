@@ -1,5 +1,10 @@
 # Changelog
 
+## \[0.13.4\] - 2026-12-16
+
+- feat(daera): add June agricultural and horticultural census (#2524)
+- feat(pxstat): fall back to a curated synonym map when a search finds nothing (#2520)
+
 ## \[0.13.3\] - 2026-12-15
 
 - feat(pxstat): fall back to a curated synonym map when a search finds nothing (#2520)
