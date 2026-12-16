@@ -1696,6 +1696,41 @@ racist counts equal the ``RACEREI`` cube of
     $ bolster psni hate-crime --ni-totals --format csv
     $ bolster psni hate-crime --geography assembly_area --unallocated
 
+Police Use of Force
+~~~~~~~~~~~~~~~~~~~
+
+Uses of force recorded by officers, from the workbooks that accompany the PSNI
+use of force reports. The newest edition covers a rolling year (1 October 2025 to
+30 September 2026); the earlier editions cover April to March financial years.
+Every row carries ``period_start``, ``period_end`` and ``period_type``, each loader reads
+one edition (the latest, or the one whose end date is passed as ``period``), and the two
+period definitions are never combined.
+
+The counts are uses of force recorded by officers, not people or incidents: one person
+can appear in several records, and gender, age and ethnicity are as perceived by the
+reporting officer. Types of force are not mutually exclusive, and ``is_total`` rows and
+columns are sums of the others. Published ``<1%`` shares and withheld cells are ``NaN``.
+The figures are descriptive and the workbook says nothing about reasons or
+appropriateness. Tables are found by title; those not read (reason, impact factor,
+sub-categories, long-term financial-year figures) are listed in the module docstring.
+The district table carries ``lgd_code`` for the 11 policing districts, which match the
+Local Government Districts. The PSNI site is behind Cloudflare (#2041), so a block shows
+as :class:`~bolster.data_sources.psni.PSNIDataNotFoundError`.
+
+.. code-block:: python
+
+    from bolster.data_sources.psni import use_of_force
+
+    editions = use_of_force.list_editions()
+    summary = use_of_force.get_summary()
+    districts = use_of_force.get_by_district("2025-03-31")
+    profile = use_of_force.get_subject_profile("age_group")
+
+.. code-block:: console
+
+    $ bolster psni use-of-force --table district
+    $ bolster psni use-of-force --list-editions
+
 Police Ombudsman
 ~~~~~~~~~~~~~~~~
 
