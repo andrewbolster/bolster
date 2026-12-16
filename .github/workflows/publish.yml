@@ -55,7 +55,16 @@ jobs:
               run: uv sync --all-extras
 
             - name: Run tests before publishing
-              run: uv run pytest tests/ -v
+              # The suite reads live publisher sites, so one slow download (a 120 s fixture timeout)
+              # can fail an otherwise good release: 0.12.11 to 0.12.13 and 0.13.3 were held up this way.
+              # Rerun ONLY the tests that failed, once. A real regression fails both times and still
+              # blocks the release; `--last-failed-no-failures none` makes a failure that recorded no
+              # failed test (collection or setup error) fatal instead of silently passing.
+              run: |
+                  uv run pytest tests/ -v || {
+                    echo "::warning::Retrying only the tests that failed in the first run, once"
+                    uv run pytest tests/ -v --last-failed --last-failed-no-failures none --no-cov
+                  }
 
             - name: Build package
               run: uv build
