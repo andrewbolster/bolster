@@ -3208,6 +3208,34 @@ UK Gender Pay Gap reporting data from 2017 to present (all employers with
 DAERA
 -----
 
+Agricultural Census
+~~~~~~~~~~~~~~~~~~~
+
+The June Agricultural and Horticultural Census: farms, area farmed, crops and grass, cattle, sheep, pigs,
+poultry and the farm labour force on 1 June each year. The core series is the four NISRA PxStat "Farm Census"
+matrices (20 statistics each): ``FCLGD`` and ``FCWARD`` to 2026, ``FCDEA`` to 2025 and ``FCAA`` to 2024.
+The DAERA data-tables workbook adds NI-level detail PxStat lacks (individual crops, cattle classes, sheep,
+horses, goats, pigs, poultry, labour).
+
+Values are NaN where suppressed (never zero), and every PxStat frame includes a Northern Ireland row flagged
+``is_total`` (do not sum it with the districts). ``GH`` is grass *plus* rough grazing, ``CH`` crops only;
+cattle, sheep, pigs and poultry are head/birds on 1 June, not holdings. District frames carry ``lgd_code``.
+A year not published raises ``CensusYearNotPublishedError``; no other year is substituted.
+
+.. code-block:: python
+
+    from bolster.data_sources import daera_agricultural_census as census
+
+    farms = census.get_census("lgd", statistic="F", year=2026)
+    profile = census.get_lgd_profile(year=2026)      # one row per district, one column per statistic
+    wards = census.get_ward_census(year=2026)
+    crops = census.get_detailed_table("crops")       # DAERA workbook, NI level
+
+.. code-block:: console
+
+    $ bolster daera agricultural-census --year 2026 --statistic F --statistic C
+    $ bolster daera agricultural-census --detailed crops --year 2026
+
 Greenhouse Gas Inventory
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
