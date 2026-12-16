@@ -29,7 +29,7 @@ Data Source:
     https://www.communities-ni.gov.uk/topics/child-maintenance-service-statistics
 
     The module scrapes this page for quarterly publications, then each
-    publication page for its ``.xlsx`` tables file.
+    publication page for its ``.xlsx`` (or ``.ods``) tables file.
 
 Update Frequency: Quarterly
 Geographic Coverage: Northern Ireland
@@ -122,9 +122,24 @@ _CLEARANCE_CATEGORIES = {0: "Applications", 1: "Clearance", 2: "Timeliness"}
 _CHARACTERISTIC_GROUPS = {
     "Gender",
     "Age bands",
-    "Number of Qualifing Children",
+    "Number of Qualifying Children",
     "Number of Arrangements",
 }
+
+# Table 6 spelt "Qualifing" until the June 2026 release and "Qualifying" from the
+# September 2026 release, with the figures unchanged. Labels are mapped to the
+# corrected spelling so a merged history has one series, not two, and so the group
+# header is recognised in either release (an unrecognised header silently files its
+# rows under the previous group, which made the age bands sum to 2).
+_CHARACTERISTIC_SPELLINGS = (("Qualifing", "Qualifying"),)
+
+
+def _canonical_characteristic(label: str) -> str:
+    """Return a Table 6 label with the publisher's corrected spelling."""
+    for old, new in _CHARACTERISTIC_SPELLINGS:
+        label = label.replace(old, new)
+    return label
+
 
 # Table 5's merged group header was reworded between releases. Without this the
 # same column lands under two different categories and merging releases
@@ -184,8 +199,9 @@ def _clean_label(value: object) -> str:
     """Normalise a row or column label from the workbook.
 
     Strips footnote digits, collapses the double spaces that appear inside some
-    published headers, and trims stray trailing whitespace. Source typos such as
-    "Qualifing" are left alone so labels still match the publication.
+    published headers, and trims stray trailing whitespace. Source typos are
+    left alone here so labels still match the publication; the one Table 6 typo the
+    publisher later corrected ("Qualifing") is mapped by :func:`_canonical_characteristic`.
 
     Args:
         value: Raw cell value.
@@ -543,7 +559,7 @@ def _parse_characteristics(frame: pd.DataFrame) -> list[dict]:
     records = []
     category = "Total"
     for row_index in range(header_index + 1, frame.shape[0]):
-        label = _clean_label(frame.iat[row_index, 0])
+        label = _canonical_characteristic(_clean_label(frame.iat[row_index, 0]))
         if not label or _is_source_row(label):
             break
         if label in _CHARACTERISTIC_GROUPS:
@@ -618,24 +634,29 @@ def list_publications(topic_url: str = TOPIC_URL) -> list[dict]:
 def find_publication_xlsx(publication_url: str) -> str:
     """Find the tables workbook linked from a publication page.
 
+    The publisher posts the tables as ``.xlsx`` and, from the September 2026 release, as ``.ods``.
+    An ``.xlsx`` link is preferred; an ``.ods`` link on the *same* publication page is used when there
+    is none (the same release in a different format, never a different release). The workbook reader
+    picks its engine from the file content, so either format parses to the same frame.
+
     Args:
         publication_url: URL of a single quarterly publication page.
 
     Returns:
-        Absolute URL of the ``.xlsx`` workbook.
+        Absolute URL of the ``.xlsx`` (or, failing that, ``.ods``) workbook.
 
     Raises:
         CMSDataNotFoundError: If the page cannot be fetched or has no workbook.
     """
     try:
-        links = scrape_file_links(publication_url, ".xlsx")
+        for extension in (".xlsx", ".ods"):
+            links = scrape_file_links(publication_url, extension)
+            if links:
+                return links[0]["url"]
     except Exception as e:
         raise CMSDataNotFoundError(f"Failed to fetch publication {publication_url}: {e}") from e
 
-    if not links:
-        raise CMSDataNotFoundError(f"No xlsx workbook found on {publication_url}")
-
-    return links[0]["url"]
+    raise CMSDataNotFoundError(f"No xlsx or ods workbook found on {publication_url}")
 
 
 def _table_for_sheet(frame: pd.DataFrame) -> str | None:
@@ -670,7 +691,7 @@ def parse_workbook(file_path: Path) -> pd.DataFrame:
     """Parse every statistical table from a workbook into one tidy frame.
 
     Args:
-        file_path: Path to the xlsx workbook.
+        file_path: Path to the xlsx or ods workbook.
 
     Returns:
         DataFrame with columns table, date, year, quarter, category,
