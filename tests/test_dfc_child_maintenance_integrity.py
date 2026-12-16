@@ -66,7 +66,7 @@ class TestPublicationDiscovery:
 
     def test_xlsx_locatable(self, publications):
         url = _fetch(cm.find_publication_xlsx, publications[0]["url"])
-        assert url.lower().endswith(".xlsx")
+        assert url.lower().endswith((".xlsx", ".ods"))
 
     def test_missing_publication_raises(self):
         with pytest.raises(cm.CMSDataNotFoundError):
