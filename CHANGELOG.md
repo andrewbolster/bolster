@@ -1,5 +1,9 @@
 # Changelog
 
+## \[0.13.5\] - 2026-12-16
+
+- fix(dfc): read the September 2026 ods release of child maintenance statistics (#2527)
+
 ## \[0.13.4\] - 2026-12-16
 
 - feat(daera): add June agricultural and horticultural census (#2524)
