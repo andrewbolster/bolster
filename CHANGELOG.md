@@ -1,5 +1,9 @@
 # Changelog
 
+## \[0.13.8\] - 2026-12-17
+
+- feat(psni): add anti-social behaviour incidents (#2537)
+
 ## \[0.13.7\] - 2026-12-17
 
 - feat(dfc): add Pension Credit take-up estimates (#2535)
