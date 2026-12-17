@@ -222,7 +222,8 @@ Education:
 [`security_situation`](https://bolster.readthedocs.io/en/latest/data_sources.html#security-situation-statistics) (deaths, incidents, paramilitary attacks, arrests, 1969-present),
 [`breath_tests`](https://bolster.readthedocs.io/en/latest/data_sources.html#preliminary-breath-tests) (preliminary breath tests conducted, 2010-present),
 [`hate_crime`](https://bolster.readthedocs.io/en/latest/data_sources.html#hate-motivated-incidents-and-crimes) (sexual orientation, racist and sectarian incidents and crimes by area down to ward, 2004/05-present),
-[`use_of_force`](https://bolster.readthedocs.io/en/latest/data_sources.html#police-use-of-force) (officer-recorded uses of force by type, policing district, location, incident type and duty type; rolling Oct-Sep year from 2026, April-March years before)
+[`use_of_force`](https://bolster.readthedocs.io/en/latest/data_sources.html#police-use-of-force) (officer-recorded uses of force by type, policing district, location, incident type and duty type; rolling Oct-Sep year from 2026, April-March years before),
+[`anti_social_behaviour`](https://bolster.readthedocs.io/en/latest/data_sources.html#anti-social-behaviour-incidents) (police-recorded ASB incidents: rolling 12 months and monthly counts by policing district from the PSNI workbook; annual financial-year counts by area from PxStat, 2008/09-present)
 
 ### Department of Justice (`justice`)
 

@@ -1731,6 +1731,44 @@ as :class:`~bolster.data_sources.psni.PSNIDataNotFoundError`.
     $ bolster psni use-of-force --table district
     $ bolster psni use-of-force --list-editions
 
+Anti-Social Behaviour Incidents
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Anti-social behaviour (ASB) incidents recorded by the police, from two sources that are never
+spliced. The monthly PSNI *ASB Tables* workbook gives the latest 12 months to the end of a month
+(``rolling_12_months``, or ``financial_year`` in the March edition), the financial year to date, the
+monthly Northern Ireland total and a month by policing district panel for the latest 24 months; each
+loader reads one edition (the latest, or the one whose end date is passed as ``period``). The NISRA
+PxStat ``ASB*`` matrices give annual financial-year counts from 2008/09 by Local Government District,
+District Electoral Area, Assembly Area, Health and Social Care Trust, urban/rural and ward
+(``get_annual``). Every row carries ``period_start``, ``period_end``, ``period_type``, ``year_start``
+and ``year_ending``; a rolling 12 months ending in November is not a financial year.
+
+The counts are calls for service recorded under the National Standard for Incident Recording, not
+victims or levels of victimisation, and are a separate series from police recorded crime. Incidents
+reported to other agencies are not included, and the data are extracted from an operational system on
+a stated day and subject to change. Policing districts match the Local Government Districts
+(``lgd_code``); Belfast's four local policing teams are returned with ``level``
+``belfast_local_policing_team``, and incidents with no district are ``No district assigned``. Tables
+are found by title, not sheet name; the November 2026 edition has a year-to-date table that the March
+2026 edition lacks (asking for it there raises
+:class:`~bolster.data_sources.psni.PSNIDataNotFoundError`). Withheld cells are ``NaN``.
+
+.. code-block:: python
+
+    from bolster.data_sources.psni import anti_social_behaviour
+
+    editions = anti_social_behaviour.list_editions()
+    rolling = anti_social_behaviour.get_rolling_year()
+    monthly = anti_social_behaviour.get_monthly_by_district("2026-03-31")
+    annual = anti_social_behaviour.get_annual("dea")
+
+.. code-block:: console
+
+    $ bolster psni anti-social-behaviour --table rolling-year
+    $ bolster psni anti-social-behaviour --table annual --geography lgd
+    $ bolster psni anti-social-behaviour --list-editions
+
 Police Ombudsman
 ~~~~~~~~~~~~~~~~
 

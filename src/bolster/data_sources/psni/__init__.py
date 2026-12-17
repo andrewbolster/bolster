@@ -15,6 +15,9 @@ This module provides access to PSNI open data including:
 - Police Use of Force: Officer-recorded uses of force by type of force, policing
   district, location, incident type and duty type, with the officer-perceived
   gender, age and ethnicity of the person
+- Anti-Social Behaviour: Police-recorded ASB incidents (calls for service): rolling 12 months and
+  monthly counts by policing district from the PSNI workbook, annual financial-year counts by area
+  from PxStat (``ASB*`` cubes)
 - Hate Crime: Sexual orientation, racist and sectarian incidents and crimes by
   financial year and area (PxStat ``HATE*`` cubes)
 
@@ -36,6 +39,7 @@ See individual module docstrings for detailed documentation.
 """
 
 from . import (
+    anti_social_behaviour,
     hate_crime,
     motoring_offences,
     pace,
@@ -110,6 +114,8 @@ __all__ = [
     "hate_crime",
     # Police use of force statistics module
     "use_of_force",
+    # Anti-social behaviour incidents module
+    "anti_social_behaviour",
     # Crime Statistics - Main functions
     "get_historical_crime_statistics",
     "get_latest_crime_statistics",
