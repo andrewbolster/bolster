@@ -2766,6 +2766,39 @@ recognised raises an error instead of returning a partial frame.
 
 ----
 
+Communities — Pension Credit Take-Up
+------------------------------------
+
+Annual Department for Communities estimates of how many people entitled to Pension Credit in Northern
+Ireland claim it, read from the supplementary tables workbook (``PC1`` to ``PC6``) of the latest edition.
+``get_national_take_up`` gives caseload and expenditure take-up for 2019/20 to 2023/24;
+``get_take_up_by_family_type``, ``get_take_up_by_age``, ``get_take_up_by_lgd`` and
+``get_unclaimed_amount_bands`` give the latest year only. Tables are found by title. A year that is not
+published raises an error rather than returning another year.
+
+Take-up is the share of everyone entitled who claims: *caseload* take-up counts recipients, *expenditure*
+take-up compares weekly amounts, and potentially entitled non-recipients are those DfC estimates do not
+claim but may be entitled. Rates are fractions and amounts are pounds per week. These are Official
+Statistics in Development, so earlier years are revised in each edition, and only point estimates are
+published (no intervals). Counts under 50 are ``*`` in the source and ``NaN`` here; the district table's
+``Unknown`` row has no ``lgd_code``. It does not join to claimant counts in
+``benefit_statistics_summary`` as a rate: take-up is an estimate of entitlement, not a count of claims.
+
+.. code-block:: python
+
+    from bolster.data_sources.dfc import pension_credit_takeup as pc
+
+    national = pc.get_national_take_up()
+    districts = pc.get_take_up_by_lgd()
+    bands = pc.get_unclaimed_amount_bands()
+
+.. code-block:: console
+
+    $ bolster dfc pension-credit-takeup
+    $ bolster dfc pension-credit-takeup --dataset lgd
+
+----
+
 Communities — Benefit Duration of Claim
 ---------------------------------------
 

@@ -20,6 +20,8 @@ published at https://www.communities-ni.gov.uk.
 - gambling_licensing: Annual gambling licences, permits and registrations by
   category, plus registered businesses, employment, land-based turnover and
   betting and gaming duty, from the DfC tables workbook for each release.
+- pension_credit_takeup: Annual Pension Credit take-up estimates (caseload and expenditure) for Northern Ireland by
+  financial year, family type, age, local government district and band of weekly unclaimed amount.
 - personal_independence_payment: Quarterly Personal Independence Payment statistics: claims in
   payment by local government district and by age band and sex, plus monthly registrations,
   clearances, award rates and claims by level of award.
@@ -41,6 +43,7 @@ from bolster.data_sources.dfc import (
     family_resources_survey,
     gambling_licensing,
     neighbourhood_renewal_profiles,
+    pension_credit_takeup,
     personal_independence_payment,
     universal_credit,
     young_people_culture_sport,
@@ -53,6 +56,7 @@ __all__ = [
     "family_resources_survey",
     "gambling_licensing",
     "neighbourhood_renewal_profiles",
+    "pension_credit_takeup",
     "personal_independence_payment",
     "universal_credit",
     "young_people_culture_sport",
