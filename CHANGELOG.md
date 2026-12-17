@@ -1,5 +1,9 @@
 # Changelog
 
+## \[0.13.7\] - 2026-12-17
+
+- feat(dfc): add Pension Credit take-up estimates (#2535)
+
 ## \[0.13.6\] - 2026-12-16
 
 - feat(psni): add police use of force statistics (#2529)
