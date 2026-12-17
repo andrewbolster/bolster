@@ -422,6 +422,13 @@ def get_financial_year_to_date(period: str | dt.date | None = None, force_refres
     Columns as :func:`get_rolling_year` with ``period_type`` ``financial_year_to_date``. The March
     edition has no such table (its 12 months already are the financial year).
 
+    The periods are read from the table's own column headers ("Apr'25-Nov'25" and "Apr'26-Nov'26" in the
+    November 2026 edition). In that edition the Northern Ireland values (28,020 and 29,170) match the
+    :func:`get_monthly_total` sums for April to October (28,020 and 29,149), not for April to November
+    (30,977 and 32,216), so the table and the monthly series disagree about its last month. The rolling
+    12-month totals do reconcile to the monthly series; check which months the year-to-date table covers
+    before comparing it with monthly figures.
+
     Raises:
         PSNIDataNotFoundError: No such edition, the site cannot be read, or the edition has no such table.
         PSNIValidationError: The workbook layout is not the one verified.
