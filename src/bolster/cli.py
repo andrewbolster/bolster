@@ -14465,6 +14465,102 @@ def justice_legal_aid_cmd(measure, year, list_tables, output_format, force_refre
         raise click.Abort() from e
 
 
+_YOUTH_ENGAGEMENT_DATASETS = {
+    "referrals": "get_referral_outcomes",
+    "referrals-gender": "get_referral_outcomes_by_gender",
+    "referrals-age": "get_referral_outcomes_by_age",
+    "other-outcome-reasons": "get_other_outcome_reasons",
+    "clinic-outcomes": "get_clinic_outcomes",
+    "clinic-outcomes-gender": "get_clinic_outcomes_by_gender",
+    "clinic-outcomes-age": "get_clinic_outcomes_by_age",
+    "removal-reasons": "get_removal_reasons",
+    "stage-durations": "get_stage_durations",
+    "legal-representation": "get_legal_representation",
+    "victim-involvement": "get_victim_involvement",
+    "survey-young-person": "get_clinic_survey",
+    "survey-parent-carer": "get_clinic_survey",
+    "checks": "get_consistency_checks",
+    "tables": "list_tables",
+}
+
+
+@justice.command(name="youth-engagement")
+@click.option(
+    "--dataset",
+    type=click.Choice(list(_YOUTH_ENGAGEMENT_DATASETS), case_sensitive=False),
+    default="referrals",
+    show_default=True,
+    help="Which table to read; checks compares totals across tables and tables lists the workbook's worksheets",
+)
+@click.option("--year", type=int, help="Start of the edition's financial year, e.g. 2025 for 2025/26 (default: latest)")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
+@click.option("--save", help="Save data to file (specify filename)")
+def justice_youth_engagement_cmd(dataset, year, output_format, force_refresh, save):
+    r"""Youth Engagement statistics for Northern Ireland (Department of Justice).
+
+    \b
+    Annual counts of cases relating to young people aged 10 to 17 who came into
+    formal contact with the criminal justice system and were prosecuted by the
+    PPS, the referral decision, and the Youth Engagement clinic process that
+    follows. Counts are cases, not people, and exclude informal out of court
+    disposals such as Community Resolution Notices. Cases awaiting a PPS
+    decision have no outcome yet, so the latest year is incomplete.
+
+    \b
+    Examples:
+
+        Referral decisions by financial year::
+
+            bolster justice youth-engagement
+
+        Clinic outcomes by age at the date of offence::
+
+            bolster justice youth-engagement --dataset clinic-outcomes-age
+
+        Check that totals agree across the tables::
+
+            bolster justice youth-engagement --dataset checks
+
+    Source:
+        https://www.justice-ni.gov.uk/topics/statistics-and-research/youth-justice-statistics
+    """
+    from rich.console import Console
+
+    from bolster.data_sources.justice import youth_engagement as ye
+
+    console = Console()
+    try:
+        dataset = dataset.lower()
+        loader = getattr(ye, _YOUTH_ENGAGEMENT_DATASETS[dataset])
+        extra = (
+            {"respondent": dataset.removeprefix("survey-").replace("-", "_")} if dataset.startswith("survey-") else {}
+        )
+        with console.status("[bold green]Downloading Youth Engagement statistics..."):
+            data = loader(year=year, force_refresh=force_refresh, **extra)
+
+        if save:
+            if output_format == "json" or save.endswith(".json"):
+                data.to_json(save, orient="records", indent=2)
+            else:
+                data.to_csv(save, index=False)
+            console.print(f"[green]Saved {len(data)} rows to: {save}[/green]")
+        elif output_format == "json":
+            click.echo(data.to_json(orient="records", indent=2))
+        else:
+            click.echo(data.to_csv(index=False), nl=False)
+
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
+        raise click.Abort() from e
+
+
 @justice.command(name="mortgages")
 @click.option(
     "--table",
