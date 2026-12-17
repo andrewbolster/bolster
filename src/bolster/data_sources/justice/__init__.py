@@ -29,6 +29,8 @@ and the Public Prosecution Service (PPS):
 - yja_workload: Youth Justice Agency annual workload statistics (referrals to the
   Youth Justice Service and children in Woodlands Juvenile Justice Centre,
   financial years from 2008/09).
+- youth_engagement: Youth Engagement statistics (cases of 10 to 17 year olds prosecuted by the PPS, the referral
+  decision and the clinic process that follows; counts of cases, not people; five financial years).
 
 Most have corresponding CLI commands under ``bolster justice ...``.
 """
@@ -42,6 +44,7 @@ from . import (
     reoffending,
     safe_community_survey,
     yja_workload,
+    youth_engagement,
 )
 
 __all__ = [
@@ -53,4 +56,5 @@ __all__ = [
     "reoffending",
     "safe_community_survey",
     "yja_workload",
+    "youth_engagement",
 ]
