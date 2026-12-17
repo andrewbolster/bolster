@@ -12834,6 +12834,89 @@ def dfc_benefit_durations_cmd(benefit, dataset, release, list_only, output_forma
         raise click.Abort() from e
 
 
+_PENSION_CREDIT_DATASETS = {
+    "national": "get_national_take_up",
+    "family-type": "get_take_up_by_family_type",
+    "age": "get_take_up_by_age",
+    "lgd": "get_take_up_by_lgd",
+    "unclaimed-bands": "get_unclaimed_amount_bands",
+}
+
+
+@dfc.command(name="pension-credit-takeup")
+@click.option(
+    "--dataset",
+    type=click.Choice([*_PENSION_CREDIT_DATASETS, "tables"], case_sensitive=False),
+    default="national",
+    show_default=True,
+    help="national: take-up by year (Tables 1-2). family-type, age, lgd, unclaimed-bands: latest year "
+    "(Tables 3-6). tables: list the workbook's tables",
+)
+@click.option("--year", type=int, help="Financial year start, such as 2023 for 2023/24 (default: every year published)")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
+@click.option("--save", help="Save data to file (specify filename)")
+def dfc_pension_credit_takeup_cmd(dataset, year, output_format, force_refresh, save):
+    r"""Pension Credit take-up estimates for Northern Ireland (Department for Communities).
+
+    Annual estimates of the share of people entitled to Pension Credit who claim it, by caseload and by
+    expenditure. Rates are fractions, amounts are pounds per week, and only point estimates are published.
+    These are Official Statistics in Development: earlier years are revised in each edition.
+
+    \b
+    Examples:
+
+        National take-up for every year in the latest edition::
+
+            bolster dfc pension-credit-takeup
+
+        Take-up by Local Government District::
+
+            bolster dfc pension-credit-takeup --dataset lgd
+
+        The workbook's tables::
+
+            bolster dfc pension-credit-takeup --dataset tables
+
+    Source:
+        https://www.communities-ni.gov.uk/articles/pension-credit-statistics
+    """
+    from rich.console import Console
+
+    from bolster.data_sources.dfc import pension_credit_takeup as pc
+
+    console = Console()
+    try:
+        dataset = dataset.lower()
+        with console.status("[bold green]Downloading Pension Credit take-up estimates..."):
+            if dataset == "tables":
+                df = pc.list_tables(force_refresh=force_refresh)
+            else:
+                df = getattr(pc, _PENSION_CREDIT_DATASETS[dataset])(year=year, force_refresh=force_refresh)
+
+        if save:
+            if output_format == "json" or save.endswith(".json"):
+                df.to_json(save, orient="records", indent=2)
+            else:
+                df.to_csv(save, index=False)
+            console.print(f"[green]Saved {len(df)} rows to: {save}[/green]")
+        elif output_format == "json":
+            click.echo(df.to_json(orient="records", indent=2))
+        else:
+            # Not console.print: rich wraps at the terminal width, which corrupts piped CSV.
+            click.echo(df.to_csv(index=False), nl=False)
+
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
+        raise click.Abort() from e
+
+
 _GAMBLING_DATASETS = ("licences", "industry")
 
 
