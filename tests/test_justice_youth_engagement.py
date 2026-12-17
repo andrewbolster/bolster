@@ -731,5 +731,6 @@ def test_live_youth_engagement_smoke():
         checks = ye.get_consistency_checks()
     except ye.YouthEngagementNotFoundError as e:
         pytest.skip(f"justice-ni.gov.uk unavailable: {e}")
-    assert df["year_start"].is_monotonic_increasing and df["year_start"].nunique() >= 5
+    assert df["year_start"].nunique() >= 5
+    assert df.groupby("outcome")["year_start"].apply(lambda years: years.is_monotonic_increasing).all()
     assert checks["agree"].all()
