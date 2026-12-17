@@ -1,5 +1,9 @@
 # Changelog
 
+## \[0.13.9\] - 2026-12-17
+
+- feat(justice): add Youth Engagement statistics (#2539)
+
 ## \[0.13.8\] - 2026-12-17
 
 - feat(psni): add anti-social behaviour incidents (#2537)
