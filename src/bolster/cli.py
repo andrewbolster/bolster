@@ -8033,6 +8033,104 @@ def psni_use_of_force_cmd(table, period, list_editions, output_format, save, for
         raise click.Abort() from e
 
 
+@psni.command(name="anti-social-behaviour")
+@click.option(
+    "--table",
+    type=click.Choice(
+        ["rolling-year", "year-to-date", "monthly-total", "monthly-district", "annual"], case_sensitive=False
+    ),
+    default="rolling-year",
+    show_default=True,
+    help="Which table to retrieve",
+)
+@click.option("--period", help="End date of the workbook edition, e.g. 2026-03-31 (default: latest)")
+@click.option(
+    "--geography",
+    type=click.Choice(["lgd", "dea", "assembly_area", "health_trust", "urban_rural", "ward"], case_sensitive=False),
+    default="lgd",
+    show_default=True,
+    help="Area type for --table annual",
+)
+@click.option("--list-editions", is_flag=True, help="List the published workbook editions and exit")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["table", "csv", "json"], case_sensitive=False),
+    default="table",
+    help="Output format (default: table)",
+)
+@click.option("--save", help="Save data to file (specify filename)")
+@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
+def psni_anti_social_behaviour_cmd(table, period, geography, list_editions, output_format, save, force_refresh):
+    r"""PSNI anti-social behaviour (ASB) incidents recorded by the police.
+
+    Calls for service recorded under the National Standard for Incident Recording, a separate
+    series from recorded crime. Workbook tables (rolling-year, year-to-date, monthly-total,
+    monthly-district) read one monthly edition: the latest 12 months to the end of a month, which
+    is not a financial year (see the ``period_type`` column). The annual table is the NISRA
+    PxStat financial-year series by area and is never combined with the workbook tables.
+
+    \b
+    Examples:
+        bolster psni anti-social-behaviour --list-editions
+        bolster psni anti-social-behaviour --table rolling-year
+        bolster psni anti-social-behaviour --table monthly-district --period 2026-03-31
+        bolster psni anti-social-behaviour --table annual --geography dea --format csv
+
+    Source:
+        https://www.psni.police.uk/about-us/our-publications-and-reports/official-statistics/anti-social-behaviour-statistics
+    """
+    from rich.table import Table
+
+    from bolster.data_sources.psni import anti_social_behaviour
+
+    console = Console()
+
+    _accessors = {
+        "rolling-year": lambda: anti_social_behaviour.get_rolling_year(period, force_refresh),
+        "year-to-date": lambda: anti_social_behaviour.get_financial_year_to_date(period, force_refresh),
+        "monthly-total": lambda: anti_social_behaviour.get_monthly_total(period, force_refresh),
+        "monthly-district": lambda: anti_social_behaviour.get_monthly_by_district(period, force_refresh),
+        "annual": lambda: anti_social_behaviour.get_annual(geography.lower(), force_refresh),
+    }
+
+    try:
+        console.print("\n[bold blue]PSNI Anti-Social Behaviour Incidents[/bold blue]\n")
+        if list_editions:
+            df = anti_social_behaviour.list_editions(force_refresh=force_refresh)
+        else:
+            df = _accessors[table.lower()]()
+
+        console.print(f"[bold]{len(df):,} rows[/bold]\n")
+
+        if output_format == "table":
+            rich_table = Table(show_header=True, header_style="bold cyan")
+            for col in df.columns:
+                rich_table.add_column(str(col))
+            for _, row in df.head(50).iterrows():
+                rich_table.add_row(*[str(v) for v in row.values])
+            console.print(rich_table)
+            if len(df) > 50:
+                console.print(f"\n[yellow]Showing first 50 of {len(df):,} rows[/yellow]")
+
+        elif output_format == "csv":
+            click.echo(df.to_csv(index=False), nl=False)
+
+        elif output_format == "json":
+            console.print(df.to_json(orient="records", indent=2))
+
+        if save:
+            if save.endswith(".json"):
+                df.to_json(save, orient="records", indent=2)
+            else:
+                df.to_csv(save, index=False)
+            console.print(f"\n[green]Saved to {save}[/green]")
+
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
+        raise click.Abort() from e
+
+
 @psni.command(name="pace")
 @click.option(
     "--breakdown",
