@@ -2578,6 +2578,44 @@ publication page. Typed accessors match tables by title rather than number.
     $ bolster justice yja-workload --dataset custody-age
     $ bolster justice yja-workload --dataset all --year 2025 --format json
 
+
+Youth Engagement Statistics
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The Department of Justice's annual bulletin on cases relating to young people aged 10 to 17 who came into formal
+contact with the criminal justice system and were prosecuted by the PPS, and on the Youth Engagement process that
+some of those cases are referred into: the referral decision (``Referred for Youth Engagement``, ``Other Outcomes``
+or ``Awaiting PPS decision``), clinic outcomes by year, gender and age, the reasons for removal after a clinic, the
+days each stage takes, legal representation and victim involvement at clinics, and the YJA clinic satisfaction
+survey. Tables are found by their published worksheet titles; the workbook link is scraped from the publication page
+listed on the DoJ series page. Each call reads one listed edition (the latest by default; 2024/25 and 2025/26 are
+verified) and an edition that is not listed raises an error rather than returning another year.
+
+Counts are **cases, not people** (one young person can have several), exclude informal out of court disposals such as
+Community Resolution Notices, and are based on the date of charge. Cases awaiting a PPS decision have no outcome
+yet, so the latest year's outcome counts are incomplete and not like for like with earlier years. Tables 10 to 13 are
+based on clinics held in the year and are supplied by the PSNI or a survey; they do not reconcile to the case tables
+and are never combined with them. The figures are descriptive only; the publisher cautions against comparisons with
+previous years. Withheld cells are ``NaN``, never zero. The data relate to Northern Ireland only, so there is no
+district join. They do not join to ``justice.first_time_entrants`` (people, first offences and a different
+disposal scheme) or ``justice.yja_workload`` (referrals to the Youth Justice Service) as a rate or a share: the
+counting units differ, and ``first_time_entrants`` lags by a year. ``get_consistency_checks`` compares totals that
+should agree across the workbook's own tables.
+
+.. code-block:: python
+
+    from bolster.data_sources.justice import youth_engagement
+
+    referrals = youth_engagement.get_referral_outcomes()
+    clinic = youth_engagement.get_clinic_outcomes_by_age()
+    checks = youth_engagement.get_consistency_checks()
+
+.. code-block:: console
+
+    $ bolster justice youth-engagement
+    $ bolster justice youth-engagement --dataset clinic-outcomes-age
+    $ bolster justice youth-engagement --dataset checks
+
 Adult and Youth Reoffending
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
