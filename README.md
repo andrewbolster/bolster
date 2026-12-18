@@ -188,6 +188,7 @@ Education:
 [`teacher_workforce`](https://bolster.readthedocs.io/en/latest/data_sources.html#teacher-workforce),
 [`teacher_vacancies_absence`](https://bolster.readthedocs.io/en/latest/data_sources.html#teacher-vacancies-sickness-absence-and-substitution),
 [`school_enrolments`](https://bolster.readthedocs.io/en/latest/data_sources.html#school-enrolments) (pupils at grant-aided primary, post-primary and special schools by LGD, Assembly Area, DEA and HSCT, an equality-group profile, and the provisional newest-year headline),
+[`school_level_enrolments`](https://bolster.readthedocs.io/en/latest/data_sources.html#school-level-enrolments) (primary schools one row per school by DE reference, 2009/10 onward: pupils by year group, free school meal entitlement, special educational needs, unfilled places and available places, and a per-school history),
 [`school_leavers`](https://bolster.readthedocs.io/en/latest/data_sources.html#school-leavers-survey),
 [`highest_qualification`](https://bolster.readthedocs.io/en/latest/data_sources.html#highest-qualification-and-participation)
 
