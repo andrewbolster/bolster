@@ -21,6 +21,8 @@ from .data_sources import daera_greenhouse_gas as ghg
 from .data_sources import dva, education_suspensions, gender_pay_gap
 from .data_sources.boe_base_rate import get_latest_data as get_boe_base_rate
 from .data_sources.boe_base_rate import get_rate_changes as get_boe_rate_changes
+from .data_sources.boe_mortgage_market import get_mortgage_approvals as get_boe_mortgage_approvals
+from .data_sources.boe_mortgage_market import get_quoted_mortgage_rates as get_boe_quoted_mortgage_rates
 from .data_sources.cineworld import get_cinema_listings
 from .data_sources.companies_house import get_companies_house_records_that_might_be_in_farset, query_basic_company_data
 from .data_sources.daera_waste import get_latest_waste_statistics, validate_waste_data
@@ -33,6 +35,9 @@ from .data_sources.dfi import mais3_road_casualties as dfi_mais3
 from .data_sources.dfi import school_travel as dfi_school_travel
 from .data_sources.ecb_interest_rates import get_latest_data as get_ecb_interest_rates
 from .data_sources.ecb_interest_rates import get_rate_changes as get_ecb_rate_changes
+from .data_sources.ecb_mortgage_rates import AREAS as ECB_MORTGAGE_AREAS
+from .data_sources.ecb_mortgage_rates import get_house_purchase_rates as get_ecb_house_purchase_rates
+from .data_sources.ecb_mortgage_rates import get_house_purchase_volumes as get_ecb_house_purchase_volumes
 from .data_sources.electricity_renewables import get_latest_data as get_electricity_data
 from .data_sources.eoni import get_results as get_ni_election_results
 from .data_sources.health_ni import cancer_waiting_times as nisra_cancer
@@ -44,6 +49,8 @@ from .data_sources.health_ni import gms as nisra_gms
 from .data_sources.health_ni import hsc_recruitment as nisra_hsc_recruitment
 from .data_sources.health_ni import hsc_workforce as nisra_hsc_workforce
 from .data_sources.health_ni import ophthalmic_services as nisra_ophthalmic
+from .data_sources.hmrc_property_transactions import SHEETS as HMRC_PROPERTY_TYPES
+from .data_sources.hmrc_property_transactions import get_property_transactions as get_hmrc_property_transactions
 from .data_sources.justice import first_time_entrants as justice_first_time_entrants
 from .data_sources.justice import legal_aid as justice_legal_aid
 from .data_sources.justice import mortgages as justice_mortgages
@@ -16280,6 +16287,154 @@ def uk_house_price_index_cmd(dataset, period, area_type, output_format, force_re
         raise click.Abort() from e
 
 
+@cli.command(name="boe-mortgage-market")
+@click.option(
+    "--dataset",
+    type=click.Choice(["rates", "approvals"], case_sensitive=False),
+    default="rates",
+    show_default=True,
+    help="rates: quoted fixed mortgage rates by LTV. approvals: house purchase and remortgaging approvals.",
+)
+@click.option("--period", help="Month such as 2026-10; an unpublished month is an error")
+@click.option("--start-year", type=int, default=2000, show_default=True, help="First calendar year to request")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--force-refresh", is_flag=True, help="Bypass cache and re-download.")
+@click.option("--save", help="Save data to file (specify filename)")
+def boe_mortgage_market_cmd(dataset, period, start_year, output_format, force_refresh, save):  # pragma: no cover
+    r"""Bank of England quoted mortgage rates and mortgage approvals (UK).
+
+    \b
+    Monthly UK series from the Bank of England IADB, each carrying its series
+    code and the Bank's description. Northern Ireland has no separate mortgage
+    rate or approvals series: these are UK aggregates.
+
+    Examples:
+        bolster boe-mortgage-market --period 2026-10
+        bolster boe-mortgage-market --dataset approvals --start-year 2021
+
+    Source:
+        https://www.bankofengland.co.uk/boeapps/database/
+    """
+    console = Console()
+    try:
+        with console.status("[bold green]Downloading Bank of England mortgage data..."):
+            loader = get_boe_mortgage_approvals if dataset == "approvals" else get_boe_quoted_mortgage_rates
+            data = loader(period=period, start_year=start_year, force_refresh=force_refresh)
+        _emit_frame(data, output_format, save, console)
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
+        console.print("   - A month the publisher does not issue is an error, not a fallback")
+        raise click.Abort() from e
+
+
+@cli.command(name="ecb-mortgage-rates")
+@click.option(
+    "--dataset",
+    type=click.Choice(["rates", "volumes"], case_sensitive=False),
+    default="rates",
+    show_default=True,
+    help="rates: new-business house-purchase rate (per cent). volumes: new-business volume (EUR million).",
+)
+@click.option(
+    "--area",
+    "areas",
+    multiple=True,
+    type=click.Choice(sorted(ECB_MORTGAGE_AREAS)),
+    help="ECB area code, repeatable (IE Ireland, U2 euro area); default both",
+)
+@click.option("--period", help="Month such as 2026-10; an unpublished month is an error")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--force-refresh", is_flag=True, help="Bypass cache and re-download.")
+@click.option("--save", help="Save data to file (specify filename)")
+def ecb_mortgage_rates_cmd(dataset, areas, period, output_format, force_refresh, save):  # pragma: no cover
+    r"""ECB new-business house-purchase lending rates and volumes (Ireland, euro area).
+
+    \b
+    ECB MFI interest rate statistics (MIR): the annualised agreed rate on new
+    loans to households for house purchase, and the new-business volume.
+    Northern Ireland uses sterling and has no euro mortgage statistics.
+
+    Examples:
+        bolster ecb-mortgage-rates --area IE --period 2026-10
+        bolster ecb-mortgage-rates --dataset volumes
+
+    Source:
+        https://data.ecb.europa.eu/data/datasets/MIR/
+    """
+    console = Console()
+    try:
+        with console.status("[bold green]Downloading ECB MIR data..."):
+            loader = get_ecb_house_purchase_volumes if dataset == "volumes" else get_ecb_house_purchase_rates
+            data = loader(areas=list(areas) or None, period=period, force_refresh=force_refresh)
+        _emit_frame(data, output_format, save, console)
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
+        console.print("   - A month the publisher does not issue is an error, not a fallback")
+        raise click.Abort() from e
+
+
+@cli.command(name="hmrc-property-transactions")
+@click.option("--period", help="Month such as 2026-10; an unpublished month is an error")
+@click.option(
+    "--area-code",
+    help="ONS code: N92000002 NI, E92000001 England, S92000003 Scotland, W92000004 Wales, K02000001 UK",
+)
+@click.option(
+    "--property-type",
+    type=click.Choice(sorted(HMRC_PROPERTY_TYPES)),
+    help="residential or non_residential (default both)",
+)
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--force-refresh", is_flag=True, help="Bypass cache and re-download.")
+@click.option("--save", help="Save data to file (specify filename)")
+def hmrc_property_transactions_cmd(
+    period, area_code, property_type, output_format, force_refresh, save
+):  # pragma: no cover
+    r"""HMRC monthly property transactions of GBP 40,000 or more (UK and nations).
+
+    \b
+    Residential and non-residential completions, from April 2005. England and
+    Northern Ireland are counted from Stamp Duty Land Tax returns; the latest
+    months are provisional. Seasonally adjusted counts exist for the UK only.
+
+    Examples:
+        bolster hmrc-property-transactions --area-code N92000002 --property-type residential
+        bolster hmrc-property-transactions --period 2026-10
+
+    Source:
+        https://www.gov.uk/government/statistics/monthly-property-transactions-completed-in-the-uk-with-value-40000-or-above
+    """
+    console = Console()
+    try:
+        with console.status("[bold green]Downloading HMRC property transactions..."):
+            data = get_hmrc_property_transactions(
+                period=period, area_code=area_code, property_type=property_type, force_refresh=force_refresh
+            )
+        _emit_frame(data, output_format, save, console)
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
+        console.print("   - A month the publisher does not issue is an error, not a fallback")
+        raise click.Abort() from e
+
+
 @cli.command(name="ecb-interest-rates")
 @click.option(
     "--rate",
@@ -17338,9 +17493,19 @@ _SOURCE_CATEGORIES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("GOVERNMENT & POLITICS", ("ni-executive", "ni-elections", "niassembly")),
     (
         "BUSINESS & PROPERTY",
-        ("companies-house", "ni-house-prices", "gender-pay-gap", "ons-private-rents", "uk-house-price-index"),
+        (
+            "companies-house",
+            "ni-house-prices",
+            "gender-pay-gap",
+            "ons-private-rents",
+            "uk-house-price-index",
+            "hmrc-property-transactions",
+        ),
     ),
-    ("ECONOMY & FINANCE", ("ons-cpi", "boe-base-rate", "ecb-interest-rates")),
+    (
+        "ECONOMY & FINANCE",
+        ("ons-cpi", "boe-base-rate", "boe-mortgage-market", "ecb-interest-rates", "ecb-mortgage-rates"),
+    ),
     ("TRANSPORT", ("translink", "dva")),
     ("ENTERTAINMENT & LIFESTYLE", ("cinema-listings",)),
     ("RSS & FEEDS", ("rss",)),

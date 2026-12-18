@@ -3424,6 +3424,29 @@ column), so the two agree to rounding.
 
     $ bolster uk-house-price-index --dataset ni-districts
 
+HMRC Property Transactions
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+HMRC monthly counts of residential and non-residential property transactions completed in the UK with a value
+of GBP 40,000 or above, for the UK, England, Scotland, Wales and Northern Ireland from April 2005. England and
+Northern Ireland are counted from Stamp Duty Land Tax returns (Scotland from LBTT and Wales from LTT data),
+so the Northern Ireland counts differ from the Land and Property Services verified sales in
+``nisra.property_sales``: they count completions above GBP 40,000 on tax returns. Counts are rounded to the
+nearest 10, seasonally adjusted counts exist for the UK only, and the latest months are provisional
+(``status`` column). The tables workbook link is read from the gov.uk content API, never constructed.
+
+.. code-block:: python
+
+    from bolster.data_sources import hmrc_property_transactions
+
+    ni = hmrc_property_transactions.get_property_transactions(
+        area_code=hmrc_property_transactions.NI_CODE, property_type="residential"
+    )
+
+.. code-block:: console
+
+    $ bolster hmrc-property-transactions --area-code N92000002 --property-type residential
+
 ----
 
 Bank of England
@@ -3440,6 +3463,26 @@ Bank of England official Bank Rate (base rate) from 1694 to present.
 .. code-block:: console
 
     $ bolster boe-base-rate
+
+Mortgage Rates and Approvals
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Bank of England quoted household fixed-rate mortgage rates (2 year at 60%, 75% and 90% loan-to-value, 5 year
+at 75%) and mortgage approvals to individuals for house purchase and for remortgaging (seasonally adjusted),
+monthly, from the Interactive Statistical Database. Every row carries the Bank's series code and
+description. These are UK aggregates: Northern Ireland has no separate mortgage-rate or approvals series.
+Quoted rates are advertised product rates, not the effective rate on new or outstanding lending.
+
+.. code-block:: python
+
+    from bolster.data_sources import boe_mortgage_market
+
+    rates = boe_mortgage_market.get_quoted_mortgage_rates(start_year=2021)
+    approvals = boe_mortgage_market.get_mortgage_approvals(period="2026-10")
+
+.. code-block:: console
+
+    $ bolster boe-mortgage-market --dataset approvals --start-year 2021
 
 ----
 
@@ -3473,6 +3516,27 @@ monetary policy more direct NI relevance than a GB-only dataset would have.
     $ bolster ecb-interest-rates
     $ bolster ecb-interest-rates --rate dfr --resolution annual
     $ bolster ecb-interest-rates --rate mrr_fr --changes
+
+ECB Mortgage Rates
+~~~~~~~~~~~~~~~~~~
+
+ECB MFI interest rate statistics (``MIR``): the annualised agreed rate on new-business loans to households
+for house purchase and the new-business volume (millions of euro), monthly from 2003, for Ireland (``IE``) and
+the euro area (``U2``). The series keys follow the dataflow dimensions
+(``M.<area>.B.A2C.AM.R.A.2250.EUR.N`` for the rate) and each row carries its key and the ECB series
+description. Northern Ireland uses sterling and has no euro mortgage statistics; compare with the Bank of
+England series for direction and broad level only, as they are different statistics.
+
+.. code-block:: python
+
+    from bolster.data_sources import ecb_mortgage_rates
+
+    rates = ecb_mortgage_rates.get_house_purchase_rates(["IE"])
+    volumes = ecb_mortgage_rates.get_house_purchase_volumes(period="2026-10")
+
+.. code-block:: console
+
+    $ bolster ecb-mortgage-rates --area IE --period 2026-10
 
 ----
 

@@ -18,6 +18,9 @@ Various scrapers and API wrappers for NI government data:
 - ons_private_rents: ONS Price Index of Private Rents (UK, countries, regions, NI Broad Rental Market Areas)
 - uk_house_price_index: ONS UK House Price Index by country and region, with NI districts
 - boe_base_rate: Bank of England official Bank Rate (base rate)
+- boe_mortgage_market: Bank of England quoted mortgage rates and mortgage approvals (UK)
+- ecb_mortgage_rates: ECB new-business house-purchase lending rates and volumes (Ireland, euro area)
+- hmrc_property_transactions: HMRC monthly residential and non-residential property transactions (UK and nations)
 - niassembly: NI Assembly AIMS — MLAs, Questions, and Votes (OGL v3.0)
 - translink: Live and scheduled bus/rail departures + vehicle positions (Translink NI)
 - electricity_renewables: NI electricity consumption and renewable generation statistics (DfE/NISRA, quarterly)
