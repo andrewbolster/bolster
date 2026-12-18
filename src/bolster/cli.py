@@ -86,7 +86,9 @@ from .data_sources.nisra import drug_related_deaths as nisra_drug_related_deaths
 from .data_sources.nisra import gender_based_violence as nisra_gbv
 from .data_sources.nisra import highest_qualification as nisra_highest_qualification
 from .data_sources.nisra import homelessness as nisra_homelessness
+from .data_sources.nisra import household_income as nisra_household_income
 from .data_sources.nisra import housing_bulletin as nisra_housing_bulletin
+from .data_sources.nisra import housing_indicators as nisra_housing_indicators
 from .data_sources.nisra import housing_statistics as nisra_housing_statistics
 from .data_sources.nisra import housing_stock as nisra_housing_stock
 from .data_sources.nisra import index_of_production as nisra_iop
@@ -96,6 +98,7 @@ from .data_sources.nisra import life_expectancy as nisra_life_expectancy
 from .data_sources.nisra import marriages as nisra_marriages
 from .data_sources.nisra import material_footprint as nisra_material_footprint
 from .data_sources.nisra import migration as nisra_migration
+from .data_sources.nisra import mortgage_cases as nisra_mortgage_cases
 from .data_sources.nisra import neet as nisra_neet
 from .data_sources.nisra import new_dwellings as nisra_new_dwellings
 from .data_sources.nisra import planning_statistics as nisra_planning
@@ -9362,6 +9365,115 @@ def nisra_property_sales_cmd(dataset, period, year, output_format, force_refresh
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}", style="red")
         console.print("   - A quarter or year the publisher does not issue is an error, not a fallback")
+        raise click.Abort() from e
+
+
+@nisra.command(name="housing-indicators")
+@click.option(
+    "--dataset",
+    type=click.Choice(["cost-burden", "cost-burden-ni", "stress", "suitable"], case_sensitive=False),
+    default="stress",
+    show_default=True,
+    help="cost-burden: % households spending 30%+ of income on housing (FRS, 3-year windows). stress: waiting-list "
+    "households in housing stress (count). suitable: % satisfied with their home (CHS, with 95% CI).",
+)
+@click.option("--period", help="Period as published, e.g. 2025/26 or '2021/22 - 2023/24'; unpublished is an error")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
+@click.option("--save", help="Save data to file (specify filename)")
+def nisra_housing_indicators_cmd(dataset, period, output_format, force_refresh, save):  # pragma: no cover
+    r"""District housing affordability and pressure indicators (PfG, via PxStat).
+
+    \b
+    Survey estimates (cost-burden, suitable) carry sampling error; the stress
+    figure is an administrative count of waiting-list applicants.
+
+    Examples:
+        Housing stress by district::
+
+            bolster nisra housing-indicators
+
+        Satisfaction with home, with confidence intervals::
+
+            bolster nisra housing-indicators --dataset suitable --period 2025/26
+    """
+    console = Console()
+    loaders = {
+        "cost-burden": nisra_housing_indicators.get_housing_cost_burden,
+        "cost-burden-ni": nisra_housing_indicators.get_housing_cost_burden_ni,
+        "stress": nisra_housing_indicators.get_housing_stress,
+        "suitable": nisra_housing_indicators.get_suitable_housing,
+    }
+    try:
+        with console.status(f"[bold green]Downloading housing indicators ({dataset})..."):
+            data = loaders[dataset](period=period, force_refresh=force_refresh)
+        _emit_frame(data, output_format, save, console)
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
+        raise click.Abort() from e
+
+
+@nisra.command(name="household-income")
+@click.option("--year", type=int, help="Calendar year; an unpublished year is an error")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
+@click.option("--save", help="Save data to file (specify filename)")
+def nisra_household_income_cmd(year, output_format, force_refresh, save):  # pragma: no cover
+    """Gross disposable household income per head (GBP, current prices) for NI and the UK nations."""
+    console = Console()
+    try:
+        with console.status("[bold green]Downloading GDHI per head..."):
+            data = nisra_household_income.get_gdhi_per_head(year=year, force_refresh=force_refresh)
+        _emit_frame(data, output_format, save, console)
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
+        raise click.Abort() from e
+
+
+@nisra.command(name="mortgage-cases")
+@click.option(
+    "--dataset",
+    type=click.Choice(["cases", "orders"], case_sensitive=False),
+    default="cases",
+    show_default=True,
+    help="cases: received and disposed. orders: final orders by type.",
+)
+@click.option("--year", type=int, help="Calendar year; an unpublished year is an error")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
+@click.option("--save", help="Save data to file (specify filename)")
+def nisra_mortgage_cases_cmd(dataset, year, output_format, force_refresh, save):  # pragma: no cover
+    """Annual High Court mortgage cases and final orders by district (NICTS)."""
+    console = Console()
+    loader = (
+        nisra_mortgage_cases.get_mortgage_cases_by_lgd
+        if dataset == "cases"
+        else nisra_mortgage_cases.get_mortgage_final_orders_by_lgd
+    )
+    try:
+        with console.status(f"[bold green]Downloading mortgage {dataset}..."):
+            data = loader(year=year, force_refresh=force_refresh)
+        _emit_frame(data, output_format, save, console)
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
         raise click.Abort() from e
 
 

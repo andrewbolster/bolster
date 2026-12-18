@@ -52,6 +52,9 @@ Available modules:
     - housing_statistics: NI Housing Statistics (annual) — estimated dwelling stock by tenure and district (DfC)
     - housing_stock: NI Housing Stock annual statistics by property type (DoF/LPS)
     - new_dwellings: New dwelling starts and completions (quarterly, by LGD, development type and property type; LPS via OpenDataNI)
+    - household_income: Gross disposable household income per head, NI vs UK nations (ONS via PxStat GDHIPH)
+    - housing_indicators: PfG district housing indicators: housing-cost share (FRS), housing stress (waiting list), satisfaction with home (CHS)
+    - mortgage_cases: Annual High Court mortgage cases received/disposed and final orders by LGD (NICTS)
     - property_vacancy: Quarterly property vacancy rates by LGD and sector (LPS; PxStat first, OpenDataNI for other quarters)
     - property_sales: Sub-regional verified residential sales (quarterly) and descriptive sale-price statistics (annual) by LGD, ward and urban/rural (LPS)
     - public_confidence: Public Awareness of and Trust in Official Statistics (PCOS)
@@ -168,7 +171,9 @@ from . import (
     gender_based_violence,
     highest_qualification,
     homelessness,
+    household_income,
     housing_bulletin,
+    housing_indicators,
     housing_statistics,
     housing_stock,
     index_of_production,
@@ -178,6 +183,7 @@ from . import (
     marriages,
     material_footprint,
     migration,
+    mortgage_cases,
     neet,
     new_dwellings,
     nics_pay,
@@ -224,12 +230,15 @@ __all__ = [
     "gender_based_violence",
     "highest_qualification",
     "homelessness",
+    "household_income",
+    "housing_indicators",
     "housing_bulletin",
     "housing_statistics",
     "housing_stock",
     "index_of_production",
     "index_of_services",
     "labour_market",
+    "mortgage_cases",
     "life_expectancy",
     "marriages",
     "material_footprint",

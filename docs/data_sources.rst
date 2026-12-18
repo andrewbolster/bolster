@@ -702,6 +702,66 @@ all properties on the LPS valuation list, as published.
 
     $ bolster nisra property-vacancy --period 2026Q3
 
+District Housing Indicators
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Programme for Government housing indicators by district (PxStat ``INDHOUSCTLGD``,
+``INDHOUSTRSLGD``, ``INDSUITHOUSLGD``): the share of households spending 30% or
+more of income on housing (Family Resources Survey, three-year pooled windows,
+whole per cent, no interval; small-sample cells NaN); the number of waiting-list
+applicants in housing stress (30+ Common Selection Scheme points; an
+administrative count, not a survey); and the share satisfied with their home
+(Continuous Household Survey, with 95% confidence intervals). Northern Ireland
+rows come from the equality-group cubes. Survey figures are estimates, not counts.
+
+.. code-block:: python
+
+    from bolster.data_sources.nisra import housing_indicators
+
+    stress = housing_indicators.get_housing_stress(period="2025/26")
+    suitable = housing_indicators.get_suitable_housing()
+
+.. code-block:: console
+
+    $ bolster nisra housing-indicators --dataset suitable --period 2025/26
+
+Household Income (GDHI)
+~~~~~~~~~~~~~~~~~~~~~~~
+
+Gross disposable household income per head (``GDHIPH``, ONS regional accounts),
+1997 to 2022, for the UK and its four nations only (no sub-regions), in current
+prices on a residence basis.
+
+.. code-block:: python
+
+    from bolster.data_sources.nisra import household_income
+
+    gdhi = household_income.get_gdhi_per_head(year=2022)
+
+.. code-block:: console
+
+    $ bolster nisra household-income --year 2022
+
+Mortgage Cases by District
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Annual High Court mortgage cases received and disposed, and final orders by
+type, by Local Government District, 2012 onward (``MORTCASELGD``,
+``MORTDISORDLGD``). District counts cover only cases with a usable postcode
+(about 94 to 98 per cent of the Northern Ireland row); small counts are
+suppressed (NA). The quarterly Northern Ireland series is in the justice mortgages module.
+
+.. code-block:: python
+
+    from bolster.data_sources.nisra import mortgage_cases
+
+    cases = mortgage_cases.get_mortgage_cases_by_lgd(year=2025)
+    orders = mortgage_cases.get_mortgage_final_orders_by_lgd(year=2025)
+
+.. code-block:: console
+
+    $ bolster nisra mortgage-cases --dataset orders --year 2025
+
 Census Tenure
 ~~~~~~~~~~~~~
 
