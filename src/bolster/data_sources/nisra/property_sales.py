@@ -282,6 +282,10 @@ def get_price_statistics_by_ward(year: int | None = None, force_refresh: bool = 
     is still given. A ward-year with no sales has ``verified_sales`` 0 and ``NaN`` prices. See the
     module notes for the full rules; prices are GBP and unstandardised.
 
+    The ``NIDHPSATWARD`` cube is about 35 MB and PxStat streams it slowly: the first download took
+    about five and a half minutes on 2026-12-18. It is then cached on disk for 24 hours, so later
+    calls (including for other years) read the cache.
+
     Args:
         year: Keep one calendar year; an unpublished year raises.
         force_refresh: Bypass the cache and re-download the PxStat data.

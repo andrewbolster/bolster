@@ -180,7 +180,13 @@ class TestPriceStatistics:
 
 @pytest.mark.integration
 class TestLiveSmoke:
-    def test_cubes_reconcile(self):
+    """Live reconciliations, split so each test stays inside the 120 s per-test timeout on a cold cache.
+
+    The ward cube is not read live: it is about 35 MB and takes minutes to download, so its loader is covered by
+    the offline tests and by a manual reconciliation recorded in the pull request.
+    """
+
+    def test_sales_counts_reconcile(self):
         from bolster.data_sources import ni_house_price_index as hpi
 
         lgd = ps.get_verified_sales_by_lgd()
@@ -195,16 +201,14 @@ class TestLiveSmoke:
         assert (ur[~ur["is_total"]].groupby("period")["verified_sales"].sum() == ur_total).all()
         assert (ur_total == total).all()
 
+    def test_price_statistics_reconcile(self):
+        lgd = ps.get_verified_sales_by_lgd()
         acc = ps.get_price_statistics_by_accommodation_type()
         sale = ps.get_price_statistics_by_sale_type()
-        ward = ps.get_price_statistics_by_ward(year=2024)
         by_year = lambda df: df[df["is_total"]].groupby("year")["verified_sales"].sum()  # noqa: E731
         assert (by_year(acc) == by_year(sale)).all()
         quarterly = lgd[lgd["is_total"]].groupby("year")["verified_sales"].sum().reindex(by_year(acc).index)
         assert ((by_year(acc) - quarterly).abs() / quarterly).max() < 0.01
-        assert 0.99 < by_year(ward)[2024] / by_year(acc)[2024] <= 1
         assert (acc[ps.PRICE_COLUMNS].dropna() > 0).all().all()
-        assert (ward[ps.PRICE_COLUMNS].dropna() > 0).all().all()
-        assert ward["ward_code"].nunique() == 462
         with pytest.raises(NISRADataNotFoundError):
             ps.get_price_statistics_by_sale_type(year=1999)
