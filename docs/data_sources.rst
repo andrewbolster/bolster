@@ -832,6 +832,33 @@ come back as a separate, labelled frame and are never joined onto the PxStat ser
     $ bolster nisra school-enrolments --dataset equality --measure percent
     $ bolster nisra school-enrolments --dataset provisional
 
+School-Level Enrolments
+~~~~~~~~~~~~~~~~~~~~~~~
+
+Primary schools one row per school, keyed on the seven-digit Department of Education reference, from the DE
+"School enrolments - school level data" publications (2009/10 onward): pupils by year group, free school meal
+entitlement, special educational needs, unfilled places (2010/11 to 2015/16) and available places (2016/17
+onward), and a long-format per-school history. Only the primary sector is read; the other sectors and the
+legacy ``.XLS`` files are not. Withheld figures (``*``, ``#``, ``!``, ``N/A``, ``-``) are ``NaN``, never zero;
+the school total is never suppressed. The Available places workbook's actual enrolment covers reception to year 7
+only and is not the school total. ``lgd`` is the district of the school's location (2014 boundaries, from
+2014/15), not of the pupils' residence as in :mod:`bolster.data_sources.nisra.school_enrolments`. Workbook links
+are scraped from each edition page; a year the publisher does not issue raises and lists the years it does.
+
+.. code-block:: python
+
+    from bolster.data_sources.nisra import school_level_enrolments as sl
+
+    df = sl.get_enrolments("2023/24")
+    places = sl.get_available_places("2023/24")
+    history = sl.get_enrolment_history([3016447, 3013325], years=None)
+
+.. code-block:: console
+
+    $ bolster nisra school-level-enrolments --year 2023/24
+    $ bolster nisra school-level-enrolments --dataset history --school-ref 3016447
+    $ bolster nisra school-level-enrolments --dataset available-places --year 2023/24
+
 Teacher Workforce
 ~~~~~~~~~~~~~~~~~
 
