@@ -97,6 +97,7 @@ from .data_sources.nisra import registrar_general as nisra_registrar_general
 from .data_sources.nisra import respect_index as nisra_respect_index
 from .data_sources.nisra import school_enrolments as nisra_school_enrolments
 from .data_sources.nisra import school_leavers as nisra_school_leavers
+from .data_sources.nisra import school_level_enrolments as nisra_school_level_enrolments
 from .data_sources.nisra import suicide_statistics as nisra_suicide_statistics
 from .data_sources.nisra import teacher_workforce as nisra_teacher_workforce
 from .data_sources.nisra import wellbeing as nisra_wellbeing
@@ -2908,6 +2909,114 @@ def nisra_school_enrolments_cmd(dataset, sector, geography, measure, academic_ye
         console.print("\n[yellow]Troubleshooting:[/yellow]")
         console.print("   - Check your internet connection")
         console.print("   - A year the source does not publish is an error, not a fallback")
+        raise click.Abort() from e
+
+
+_SCHOOL_LEVEL_DATASETS = {
+    "enrolments": "get_enrolments",
+    "free-school-meals": "get_free_school_meals",
+    "sen": "get_special_educational_needs",
+    "unfilled-places": "get_unfilled_places",
+    "available-places": "get_available_places",
+    "reference": "get_school_reference",
+}
+
+
+@nisra.command(name="school-level-enrolments")
+@click.option(
+    "--dataset",
+    type=click.Choice([*_SCHOOL_LEVEL_DATASETS, "history", "totals", "editions"], case_sensitive=False),
+    default="enrolments",
+    show_default=True,
+    help="enrolments, free-school-meals, sen, unfilled-places (2010/11-2015/16), available-places (2016/17 on) and "
+    "reference: one row per primary school for one --year. history: long format across years. totals: Northern "
+    "Ireland sums per year. editions: the published school years",
+)
+@click.option("--year", multiple=True, help="School year such as 2023/24 or 2023 (repeat for history/totals)")
+@click.option("--school-ref", "school_refs", multiple=True, type=int, help="DE school reference (history; repeatable)")
+@click.option(
+    "--measure",
+    "measures",
+    multiple=True,
+    type=click.Choice(
+        [*nisra_school_level_enrolments.ENROLMENT_MEASURES, *nisra_school_level_enrolments.PLACES_MEASURES],
+        case_sensitive=False,
+    ),
+    help="History measure (repeatable; default total_enrolment)",
+)
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
+@click.option("--save", help="Save data to file (specify filename)")
+def nisra_school_level_enrolments_cmd(dataset, year, school_refs, measures, output_format, force_refresh, save):
+    r"""Primary school enrolments, school by school (Department of Education school census).
+
+    \b
+    One row per primary school (and grammar preparatory department), keyed on
+    the seven-digit DE reference, from 2009/10. Withheld figures are blank,
+    never zero. lgd is the district of the school's location, not of the
+    pupils' residence, and is blank before 2014/15.
+
+    Examples:
+        Pupils by year group in 2023/24::
+
+            bolster nisra school-level-enrolments --year 2023/24
+
+        Total enrolment of one school over time::
+
+            bolster nisra school-level-enrolments --dataset history --school-ref 3016447
+
+        Available places (reception to year 7 actual enrolment, not the school total)::
+
+            bolster nisra school-level-enrolments --dataset available-places --year 2023/24
+
+    Source:
+        https://www.education-ni.gov.uk/articles/school-enrolments-school-level-data
+    """
+    console = Console()
+    sl = nisra_school_level_enrolments
+
+    try:
+        dataset = dataset.lower()
+        with console.status("[bold green]Downloading school-level enrolments..."):
+            if dataset == "editions":
+                data = pd.DataFrame(sl.list_editions(force_refresh=force_refresh))
+            elif dataset == "totals":
+                data = sl.get_ni_totals(list(year) or None, force_refresh=force_refresh)
+            elif dataset == "history":
+                data = sl.get_enrolment_history(
+                    list(school_refs) or None,
+                    list(year) or None,
+                    list(measures) or ("total_enrolment",),
+                    force_refresh=force_refresh,
+                )
+            else:
+                if len(year) > 1:
+                    raise click.UsageError("Give one --year for this dataset")
+                wanted = year[0] if year else sl.list_editions(force_refresh=force_refresh)[-1]["year_start"]
+                data = getattr(sl, _SCHOOL_LEVEL_DATASETS[dataset])(wanted, force_refresh=force_refresh)
+
+        if save:
+            if output_format == "json" or save.endswith(".json"):
+                data.to_json(save, orient="records", indent=2)
+            else:
+                data.to_csv(save, index=False)
+            console.print(f"[green]Saved {len(data)} rows to: {save}[/green]")
+        elif output_format == "json":
+            click.echo(data.to_json(orient="records", indent=2))
+        else:
+            click.echo(data.to_csv(index=False), nl=False)
+
+    except click.UsageError:
+        raise
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
+        console.print("   - A year or measure the publisher does not issue is an error, not a fallback")
         raise click.Abort() from e
 
 
