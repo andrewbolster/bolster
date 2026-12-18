@@ -1,5 +1,9 @@
 # Changelog
 
+## \[0.13.10\] - 2026-12-18
+
+- feat(nisra): add primary school-level enrolments, 2009/10 onward (#2542)
+
 ## \[0.13.9\] - 2026-12-17
 
 - feat(justice): add Youth Engagement statistics (#2539)
