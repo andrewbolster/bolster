@@ -3447,6 +3447,68 @@ nearest 10, seasonally adjusted counts exist for the UK only, and the latest mon
 
     $ bolster hmrc-property-transactions --area-code N92000002 --property-type residential
 
+CSO Ireland Property Market
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Republic of Ireland housing context from the Central Statistics Office open data API, which runs on PxStat, the
+same platform as NISRA's. All values are in euro (columns carry the unit) and blank cells are ``NaN``. The loaders
+read JSON-stat because the CSO answers the CSV route with HTTP 403 for the largest cube (``RIQ02``); the other
+cubes were checked cell by cell against their CSV.
+
+- Residential Property Price Index: ``HPM09`` (Base 2015=100) and ``HPM06`` (Base Jan 2005 = 100), monthly from
+  2005 for the nation, Dublin, the rest of the country, the Dublin local authorities and eight regions, by houses
+  and apartments, with the 1-, 3- and 12-month changes as published; ``HPQ01`` national quarterly by new and
+  existing dwellings.
+- RTB Average Monthly Rent Report: ``RIA02`` annual, ``RIH02`` half-yearly and ``RIQ02`` quarterly average rent of
+  new tenancies in EUR per month for 446 locations (counties, towns, electoral areas), by bedrooms and property
+  type. There is no all-Ireland row, and the series ends with the last RTB release (2025 at the time of writing).
+- New dwelling completions: ``NDQ01`` national quarterly by house type (with a seasonally adjusted series),
+  ``NDQ06`` by local authority and ``NDA01`` annual by Eircode routing key (``All`` is the national total).
+
+.. code-block:: python
+
+    from bolster.data_sources import cso_property_market
+
+    rppi = cso_property_market.get_residential_property_price_index(area="Dublin - houses")
+    rents = cso_property_market.get_rtb_average_rents("quarterly", location="Dublin")
+    built = cso_property_market.get_new_dwelling_completions_annual()
+
+.. code-block:: console
+
+    $ bolster cso-property-market --dataset rppi --area "Dublin - houses" --period 2026-10
+    $ bolster cso-property-market --dataset rents --frequency quarterly --area Dublin
+
+Eurostat Housing
+~~~~~~~~~~~~~~~~
+
+Eurostat dissemination API (JSON-stat) for the EU (``EU27_2020``), euro area (``EA``), Ireland and the large member
+states (Germany, France, Spain, Italy, Netherlands, Poland), plus the United Kingdom for its historic series
+(house prices to 2020Q3, overburden to 2018; no HICP). Each row carries Eurostat's observation flag (``p``
+provisional, ``e`` estimated, ``b`` break in series, ``d`` definition differs, ``|N`` not for publication) and the
+unit and item labels are checked against the API's own metadata on every download.
+
+- ``prc_hpi_q``: house price index, quarterly from 2005Q1, total / new / existing dwellings; index (2015=100 and
+  2025=100), quarterly and annual rate of change.
+- ``prc_hicp_minr`` item ``CP041``: HICP actual rental payments made for housing, monthly from 1996; index and annual
+  rate of change. Replaces ``prc_hicp_midx`` / ``prc_hicp_manr``, which Eurostat no longer updates (to 2025-12).
+- ``ilc_lvho07a``: housing cost overburden rate (EU-SILC), annual, total population.
+
+Eurostat does not publish a house-price-to-income indicator in this API (``prc_hpi_inc`` and similar are "not
+available for dissemination"), so none is wrapped.
+
+.. code-block:: python
+
+    from bolster.data_sources import eurostat_housing
+
+    hpi = eurostat_housing.get_house_price_index(["IE", "EU27_2020"], ["TOTAL"])
+    rent = eurostat_housing.get_rental_hicp(["IE", "EA"], period="2026-11")
+    burden = eurostat_housing.get_housing_cost_overburden(["IE", "EU27_2020"])
+
+.. code-block:: console
+
+    $ bolster eurostat-housing --area IE --area EU27_2020 --period 2026Q2
+    $ bolster eurostat-housing --dataset overburden --area IE
+
 ----
 
 Bank of England

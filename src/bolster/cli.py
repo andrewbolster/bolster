@@ -15,10 +15,12 @@ from rich.panel import Panel
 from rich.text import Text
 
 from . import __version__
+from .data_sources import cso_property_market as cso_property_market_module
 from .data_sources import daera_agricultural_census as agri_census
 from .data_sources import daera_air_quality as aq
 from .data_sources import daera_greenhouse_gas as ghg
 from .data_sources import dva, education_suspensions, gender_pay_gap
+from .data_sources import eurostat_housing as eurostat_housing_module
 from .data_sources.boe_base_rate import get_latest_data as get_boe_base_rate
 from .data_sources.boe_base_rate import get_rate_changes as get_boe_rate_changes
 from .data_sources.boe_mortgage_market import get_mortgage_approvals as get_boe_mortgage_approvals
@@ -16382,6 +16384,148 @@ def ecb_mortgage_rates_cmd(dataset, areas, period, output_format, force_refresh,
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}", style="red")
         console.print("   - A month the publisher does not issue is an error, not a fallback")
+        raise click.Abort() from e
+
+
+@cli.command(name="cso-property-market")
+@click.option(
+    "--dataset",
+    type=click.Choice(["rppi", "rppi-status", "rents", "completions", "completions-la", "completions-annual"]),
+    default="rppi",
+    show_default=True,
+    help=(
+        "rppi: Residential Property Price Index (monthly). rppi-status: national RPPI new vs existing (quarterly). "
+        "rents: RTB average new-tenancy rent (EUR/month). completions: national quarterly new dwelling "
+        "completions. completions-la: by local authority. completions-annual: annual by Eircode routing key."
+    ),
+)
+@click.option(
+    "--area", help="RPPI category (e.g. 'Dublin - houses'), RTB location (e.g. Dublin) or local authority name"
+)
+@click.option("--base", type=click.Choice(["2015", "2005"]), default="2015", show_default=True, help="RPPI base year")
+@click.option(
+    "--frequency",
+    type=click.Choice(["annual", "half-yearly", "quarterly"]),
+    default="annual",
+    show_default=True,
+    help="RTB rent frequency",
+)
+@click.option("--period", help="One period (2026-10, 2026Q3, 2025); an unpublished period is an error")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--force-refresh", is_flag=True, help="Bypass cache and re-download.")
+@click.option("--save", help="Save data to file (specify filename)")
+def cso_property_market_cmd(
+    dataset, area, base, frequency, period, output_format, force_refresh, save
+):  # pragma: no cover
+    r"""Ireland (Republic) house prices, RTB rents and new dwelling completions (CSO).
+
+    \b
+    Central Statistics Office PxStat cubes, in euro: the Residential Property
+    Price Index (HPM09 / HPM06 / HPQ01), the Residential Tenancies Board
+    average monthly rent of new tenancies (RIA02 / RIH02 / RIQ02) and new
+    dwelling completions (NDQ01 / NDQ06 / NDA01). Context for comparison with
+    Northern Ireland, not a substitute for the NISRA and LPS series.
+
+    Examples:
+        bolster cso-property-market --dataset rppi --area "Dublin - houses" --period 2026-10
+        bolster cso-property-market --dataset rents --frequency quarterly --area Dublin
+
+    Source:
+        https://data.cso.ie/
+    """
+    console = Console()
+    module = cso_property_market_module
+    try:
+        with console.status("[bold green]Downloading CSO data..."):
+            if dataset == "rppi":
+                data = module.get_residential_property_price_index(
+                    base=base, area=area, period=period, force_refresh=force_refresh
+                )
+            elif dataset == "rppi-status":
+                data = module.get_rppi_by_dwelling_status(period=period, force_refresh=force_refresh)
+            elif dataset == "rents":
+                data = module.get_rtb_average_rents(
+                    frequency=frequency, location=area, period=period, force_refresh=force_refresh
+                )
+            elif dataset == "completions":
+                data = module.get_new_dwelling_completions(period=period, force_refresh=force_refresh)
+            elif dataset == "completions-la":
+                data = module.get_new_dwelling_completions_by_local_authority(
+                    local_authority=area, period=period, force_refresh=force_refresh
+                )
+            else:
+                data = module.get_new_dwelling_completions_annual(period=period, force_refresh=force_refresh)
+        _emit_frame(data, output_format, save, console)
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
+        console.print("   - A period the publisher does not issue is an error, not a fallback")
+        raise click.Abort() from e
+
+
+@cli.command(name="eurostat-housing")
+@click.option(
+    "--dataset",
+    type=click.Choice(["hpi", "rents", "overburden"]),
+    default="hpi",
+    show_default=True,
+    help=(
+        "hpi: house price index and rates of change (prc_hpi_q, quarterly). rents: HICP actual rental payments "
+        "(prc_hicp_minr, monthly). overburden: housing cost overburden rate (ilc_lvho07a, annual)."
+    ),
+)
+@click.option(
+    "--area",
+    "areas",
+    multiple=True,
+    type=click.Choice(sorted(eurostat_housing_module.AREAS)),
+    help="Eurostat geo code, repeatable (default all)",
+)
+@click.option("--period", help="One period (2026Q2, 2026-11, 2025); an unpublished period is an error")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--force-refresh", is_flag=True, help="Bypass cache and re-download.")
+@click.option("--save", help="Save data to file (specify filename)")
+def eurostat_housing_cmd(dataset, areas, period, output_format, force_refresh, save):  # pragma: no cover
+    r"""Eurostat housing indicators: EU, euro area, Ireland and large member states.
+
+    \b
+    House price index (annual and quarterly change, new and existing
+    dwellings), HICP actual rentals for housing and the housing cost
+    overburden rate, each with Eurostat's observation flag (p provisional,
+    e estimated, b break in series).
+
+    Examples:
+        bolster eurostat-housing --area IE --area EU27_2020 --period 2026Q2
+        bolster eurostat-housing --dataset overburden --area IE
+
+    Source:
+        https://ec.europa.eu/eurostat/web/main/data/database
+    """
+    console = Console()
+    module = eurostat_housing_module
+    loader = {
+        "hpi": module.get_house_price_index,
+        "rents": module.get_rental_hicp,
+        "overburden": module.get_housing_cost_overburden,
+    }[dataset]
+    try:
+        with console.status("[bold green]Downloading Eurostat data..."):
+            data = loader(areas=list(areas) or None, period=period, force_refresh=force_refresh)
+        _emit_frame(data, output_format, save, console)
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
+        console.print("   - A period the publisher does not issue is an error, not a fallback")
         raise click.Abort() from e
 
 
