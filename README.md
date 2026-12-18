@@ -179,6 +179,8 @@ Economy and labour:
 [`housing_bulletin`](https://bolster.readthedocs.io/en/latest/data_sources.html#housing-bulletin) (quarterly supply, waiting lists, and homelessness presentations and acceptances by reason and household type),
 [`housing_statistics`](https://bolster.readthedocs.io/en/latest/data_sources.html#housing-statistics-annual) (annual dwelling stock by tenure and district, Table 1.2a),
 [`property_sales`](https://bolster.readthedocs.io/en/latest/data_sources.html#property-sales-and-prices-sub-regional) (quarterly verified residential sales by district and urban/rural; annual descriptive sale-price statistics by district, accommodation type, sale type and ward),
+[`new_dwellings`](https://bolster.readthedocs.io/en/latest/data_sources.html#new-dwellings) (quarterly new dwelling starts and completions by district, development type and property type, 2005 onward; LPS via OpenDataNI),
+[`property_vacancy`](https://bolster.readthedocs.io/en/latest/data_sources.html#property-vacancy) (quarterly property vacancy rates by district and sector; PxStat first, OpenDataNI for the other quarters),
 [`homelessness`](https://bolster.readthedocs.io/en/latest/data_sources.html#homelessness) (biannual presentations and acceptances by district: households tables from the newest release that has them, individuals tables from Apr-Sep 2026),
 [`tourism`](https://bolster.readthedocs.io/en/latest/data_sources.html#tourism-occupancy),
 [`work_quality`](https://bolster.readthedocs.io/en/latest/data_sources.html#id1),

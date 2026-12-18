@@ -87,10 +87,12 @@ from .data_sources.nisra import marriages as nisra_marriages
 from .data_sources.nisra import material_footprint as nisra_material_footprint
 from .data_sources.nisra import migration as nisra_migration
 from .data_sources.nisra import neet as nisra_neet
+from .data_sources.nisra import new_dwellings as nisra_new_dwellings
 from .data_sources.nisra import planning_statistics as nisra_planning
 from .data_sources.nisra import population as nisra_population
 from .data_sources.nisra import population_projections as nisra_projections
 from .data_sources.nisra import property_sales as nisra_property_sales
+from .data_sources.nisra import property_vacancy as nisra_property_vacancy
 from .data_sources.nisra import public_confidence as nisra_public_confidence
 from .data_sources.nisra import pxstat as nisra_pxstat
 from .data_sources.nisra import racial_equality_indicators as nisra_racial_equality
@@ -9050,6 +9052,172 @@ def nisra_housing_stock_cmd(geo, year_filter, output_format, force_refresh, save
         console.print("\n[yellow]Troubleshooting:[/yellow]")
         console.print("   - Check your internet connection")
         console.print("   - Try again with --force-refresh to bypass cache")
+        raise click.Abort() from e
+
+
+@nisra.command(name="new-dwellings")
+@click.option(
+    "--measure",
+    type=click.Choice(["starts", "completions"], case_sensitive=False),
+    default="completions",
+    show_default=True,
+)
+@click.option(
+    "--by",
+    "breakdown",
+    type=click.Choice(["lgd", "legacy-district", "development-type", "property-type"], case_sensitive=False),
+    default="lgd",
+    show_default=True,
+    help="lgd: 11 districts from 2015Q2. legacy-district: 26 councils 2005Q1-2015Q1. Others: NI totals from 2005Q1.",
+)
+@click.option(
+    "--development-type",
+    type=click.Choice(["all", "private_speculative", "social"], case_sensitive=False),
+    default="all",
+    show_default=True,
+    help="Development type filter (only with --by lgd)",
+)
+@click.option("--period", help="Quarter such as 2025Q3; an unpublished quarter is an error")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
+@click.option("--save", help="Save data to file (specify filename)")
+def nisra_new_dwellings_cmd(
+    measure, breakdown, development_type, period, output_format, force_refresh, save
+):  # pragma: no cover
+    r"""New dwelling starts and completions (LPS via OpenDataNI), quarterly.
+
+    \b
+    Counts of new dwellings started or completed, from NI Building Control
+    records, by district, development type (private/speculative or social
+    housing) or property type (apartments or houses).
+
+    Examples:
+        Completions by district::
+
+            bolster nisra new-dwellings
+
+        Social housing starts by district in one quarter::
+
+            bolster nisra new-dwellings --measure starts --development-type social --period 2025Q3
+
+    Source:
+        https://www.opendatani.gov.uk/@land-property/northern-ireland-new-dwelling-completions
+    """
+    console = Console()
+    loaders = {
+        ("starts", "legacy-district"): nisra_new_dwellings.get_starts_by_legacy_district,
+        ("completions", "legacy-district"): nisra_new_dwellings.get_completions_by_legacy_district,
+        ("starts", "development-type"): nisra_new_dwellings.get_starts_by_development_type,
+        ("completions", "development-type"): nisra_new_dwellings.get_completions_by_development_type,
+        ("starts", "property-type"): nisra_new_dwellings.get_starts_by_property_type,
+        ("completions", "property-type"): nisra_new_dwellings.get_completions_by_property_type,
+    }
+
+    try:
+        with console.status(f"[bold green]Downloading new dwelling {measure} by {breakdown}..."):
+            if breakdown == "lgd":
+                lgd_loader = (
+                    nisra_new_dwellings.get_starts_by_lgd
+                    if measure == "starts"
+                    else nisra_new_dwellings.get_completions_by_lgd
+                )
+                data = lgd_loader(development_type=development_type, period=period, force_refresh=force_refresh)
+            else:
+                data = loaders[(measure, breakdown)](period=period, force_refresh=force_refresh)
+
+        console.print(f"[green]Retrieved {measure} by {breakdown}: {len(data)} rows[/green]")
+
+        if save:
+            if output_format == "json" or save.endswith(".json"):
+                data.to_json(save, orient="records", indent=2)
+            else:
+                data.to_csv(save, index=False)
+            console.print(f"[green]Saved to: {save}[/green]")
+            return
+
+        if output_format == "json":
+            click.echo(data.to_json(orient="records", indent=2))
+        else:
+            click.echo(data.to_csv(index=False), nl=False)
+
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
+        console.print("   - A quarter the publisher does not issue is an error, not a fallback")
+        raise click.Abort() from e
+
+
+@nisra.command(name="property-vacancy")
+@click.option(
+    "--source",
+    type=click.Choice(["combined", "pxstat", "opendatani"], case_sensitive=False),
+    default="combined",
+    show_default=True,
+    help="combined: PxStat first, OpenDataNI for the other quarters (see the source column).",
+)
+@click.option("--period", help="Quarter such as 2026Q3; an unpublished quarter is an error")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
+@click.option("--save", help="Save data to file (specify filename)")
+def nisra_property_vacancy_cmd(source, period, output_format, force_refresh, save):  # pragma: no cover
+    r"""Quarterly property vacancy rates by district and sector (LPS).
+
+    \b
+    Properties recorded as vacant on the LPS rating system, as a percentage of
+    all properties, by district for domestic, non-domestic and all properties.
+
+    Examples:
+        Latest combined series::
+
+            bolster nisra property-vacancy
+
+        Only the PxStat copy::
+
+            bolster nisra property-vacancy --source pxstat
+
+    Source:
+        https://www.opendatani.gov.uk/@land-property/quarterly-property-vacancy-rates-by-district-council-and-sector
+    """
+    console = Console()
+    loaders = {
+        "combined": nisra_property_vacancy.get_vacancy_rates,
+        "pxstat": nisra_property_vacancy.get_vacancy_rates_pxstat,
+        "opendatani": nisra_property_vacancy.get_vacancy_rates_opendatani,
+    }
+
+    try:
+        with console.status(f"[bold green]Downloading property vacancy rates ({source})..."):
+            data = loaders[source](period=period, force_refresh=force_refresh)
+
+        console.print(f"[green]Retrieved vacancy rates ({source}): {len(data)} rows[/green]")
+
+        if save:
+            if output_format == "json" or save.endswith(".json"):
+                data.to_json(save, orient="records", indent=2)
+            else:
+                data.to_csv(save, index=False)
+            console.print(f"[green]Saved to: {save}[/green]")
+            return
+
+        if output_format == "json":
+            click.echo(data.to_json(orient="records", indent=2))
+        else:
+            click.echo(data.to_csv(index=False), nl=False)
+
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
+        console.print("   - A quarter the publisher does not issue is an error, not a fallback")
         raise click.Abort() from e
 
 

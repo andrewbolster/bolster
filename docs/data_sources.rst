@@ -659,6 +659,49 @@ Index for price change.
     $ bolster nisra property-sales
     $ bolster nisra property-sales --dataset prices-ward --year 2024
 
+New Dwellings
+~~~~~~~~~~~~~
+
+New dwelling starts and completions (Land & Property Services via OpenDataNI,
+from NI Building Control records), quarterly from 2005Q1: by Local Government
+District from 2015Q2 (all development, private/speculative, social housing), by
+the 26 pre-2015 district councils to 2015Q1, and Northern Ireland totals by
+development type and property type. CSV resources are located through the CKAN
+API by name. The latest quarter lags (2025Q3 at the last check); the Housing
+Bulletin carries newer social-housing figures on a different basis.
+
+.. code-block:: python
+
+    from bolster.data_sources.nisra import new_dwellings
+
+    completions = new_dwellings.get_completions_by_lgd()
+    social_starts = new_dwellings.get_starts_by_lgd(development_type="social")
+
+.. code-block:: console
+
+    $ bolster nisra new-dwellings
+    $ bolster nisra new-dwellings --measure starts --by development-type
+
+Property Vacancy
+~~~~~~~~~~~~~~~~
+
+Quarterly property vacancy rates by Local Government District and sector
+(domestic, non-domestic, all) from Land & Property Services: PxStat
+``PRPTYVRLGD`` (2023Q1 to 2025Q2) and OpenDataNI (2021Q1 onward). The combined
+loader uses PxStat for the quarters it holds and OpenDataNI for the rest, with a
+``source`` column on every row. The rate is vacant properties as a percentage of
+all properties on the LPS valuation list, as published.
+
+.. code-block:: python
+
+    from bolster.data_sources.nisra import property_vacancy
+
+    vacancy = property_vacancy.get_vacancy_rates()
+
+.. code-block:: console
+
+    $ bolster nisra property-vacancy --period 2026Q3
+
 Housing Bulletin
 ~~~~~~~~~~~~~~~~
 

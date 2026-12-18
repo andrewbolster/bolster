@@ -50,6 +50,8 @@ Available modules:
     - housing_bulletin: NI Housing Bulletin — quarterly social housing supply, stock, waiting list, homelessness, sales (DfC)
     - housing_statistics: NI Housing Statistics (annual) — estimated dwelling stock by tenure and district (DfC)
     - housing_stock: NI Housing Stock annual statistics by property type (DoF/LPS)
+    - new_dwellings: New dwelling starts and completions (quarterly, by LGD, development type and property type; LPS via OpenDataNI)
+    - property_vacancy: Quarterly property vacancy rates by LGD and sector (LPS; PxStat first, OpenDataNI for other quarters)
     - property_sales: Sub-regional verified residential sales (quarterly) and descriptive sale-price statistics (annual) by LGD, ward and urban/rural (LPS)
     - public_confidence: Public Awareness of and Trust in Official Statistics (PCOS)
 
@@ -175,11 +177,13 @@ from . import (
     material_footprint,
     migration,
     neet,
+    new_dwellings,
     nics_pay,
     planning_statistics,
     population,
     population_projections,
     property_sales,
+    property_vacancy,
     public_confidence,
     public_expenditure,
     quarterly_employment_survey,
@@ -228,11 +232,13 @@ __all__ = [
     "material_footprint",
     "migration",
     "neet",
+    "new_dwellings",
     "nics_pay",
     "planning_statistics",
     "population",
     "population_projections",
     "property_sales",
+    "property_vacancy",
     "public_confidence",
     "public_expenditure",
     "quarterly_employment_survey",
