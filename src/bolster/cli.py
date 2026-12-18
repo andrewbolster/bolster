@@ -21,6 +21,7 @@ from .data_sources import daera_air_quality as aq
 from .data_sources import daera_greenhouse_gas as ghg
 from .data_sources import dva, education_suspensions, gender_pay_gap
 from .data_sources import eurostat_housing as eurostat_housing_module
+from .data_sources import invest_ni as invest_ni_module
 from .data_sources.boe_base_rate import get_latest_data as get_boe_base_rate
 from .data_sources.boe_base_rate import get_rate_changes as get_boe_rate_changes
 from .data_sources.boe_mortgage_market import get_mortgage_approvals as get_boe_mortgage_approvals
@@ -34,6 +35,7 @@ from .data_sources.dfe import higher_education_qualifications as dfe_higher_educ
 from .data_sources.dfe import higher_level_apprenticeships as dfe_higher_level_apprenticeships
 from .data_sources.dfi import ev_attitudes as dfi_ev_attitudes
 from .data_sources.dfi import mais3_road_casualties as dfi_mais3
+from .data_sources.dfi import planning_statistics as dfi_planning_statistics
 from .data_sources.dfi import school_travel as dfi_school_travel
 from .data_sources.ecb_interest_rates import get_latest_data as get_ecb_interest_rates
 from .data_sources.ecb_interest_rates import get_rate_changes as get_ecb_rate_changes
@@ -14776,6 +14778,60 @@ def dfi_mais3_cmd(table, output_format, force_refresh, save):
         raise click.Abort() from e
 
 
+@dfi.command(name="planning-statistics")
+@click.option(
+    "--financial-year", help="Year such as 2025/26 (default: every published year); an unpublished year is an error"
+)
+@click.option(
+    "--by",
+    "by",
+    type=click.Choice(["stats-category", "housing-type", "classification", "application-type"], case_sensitive=False),
+    help="Split each council and year further (stats-category: Residential is the housing category)",
+)
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--force-refresh", is_flag=True, help="Bypass the cache and re-download")
+@click.option("--save", help="Save data to file (specify filename)")
+def dfi_planning_statistics_cmd(financial_year, by, output_format, force_refresh, save):  # pragma: no cover
+    r"""Planning applications received, decided, approved and withdrawn by council.
+
+    \b
+    Counted from the Department for Infrastructure's application-level annual
+    datasets on OpenDataNI: applications received, decided (approved or
+    refused), approved, withdrawn and live at 31 March, by council and
+    financial year, with the approval rate. Counts are of applications, not
+    dwellings.
+
+    Examples:
+        Every council and year::
+
+            bolster dfi planning-statistics
+
+        Housing and other development categories for one year::
+
+            bolster dfi planning-statistics --financial-year 2025/26 --by stats-category
+
+    Source:
+        https://www.opendatani.gov.uk/@department-for-infrastructure/northern-ireland-planning-statistics-annual-dataset
+    """
+    console = Console()
+    try:
+        with console.status("[bold green]Reading planning application datasets..."):
+            data = dfi_planning_statistics.get_activity_by_council(
+                financial_year=financial_year, by=by.replace("-", "_") if by else None, force_refresh=force_refresh
+            )
+        _emit_frame(data, output_format, save, console)
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
+        console.print("   - A year the publisher does not issue is an error, not a fallback")
+        raise click.Abort() from e
+
+
 @cli.group(name="justice")
 def justice():
     """NI Department of Justice / NICTS statistics.
@@ -16688,6 +16744,65 @@ def hmrc_property_transactions_cmd(
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}", style="red")
         console.print("   - A month the publisher does not issue is an error, not a fallback")
+        raise click.Abort() from e
+
+
+@cli.command(name="invest-ni")
+@click.option(
+    "--dataset",
+    type=click.Choice(["lgd", "sector", "published-offers", "published-by-lgd"], case_sensitive=False),
+    default="lgd",
+    show_default=True,
+    help="lgd/sector: ODS total tables incl. undisclosed offers. published-*: the disclosed offers in the XLSX detail.",
+)
+@click.option(
+    "--group-by",
+    type=click.Choice(["type_of_support", "sector", "ownership", "business_size"], case_sensitive=False),
+    help="Extra breakdown (only with --dataset published-by-lgd)",
+)
+@click.option("--financial-year", help="Year such as 2025/26; an unpublished year is an error")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--force-refresh", is_flag=True, help="Bypass cache and re-download.")
+@click.option("--save", help="Save data to file (specify filename)")
+def invest_ni_cmd(dataset, group_by, financial_year, output_format, force_refresh, save):  # pragma: no cover
+    r"""Invest NI offers of financial assistance by district and financial year.
+
+    \b
+    Offers approved 2021/22 to 2025/26: number of offers, assistance offered,
+    investment promoted and jobs to be created. An offer is not a payment.
+    The total tables include offers that are not disclosed; the detail file
+    holds only the disclosed ones, so its sums are lower.
+
+    Examples:
+        bolster invest-ni --financial-year 2025/26
+        bolster invest-ni --dataset published-by-lgd --group-by sector
+
+    Source:
+        https://www.opendatani.gov.uk/@invest-northern-ireland/invest-ni-open-data-latest-5year
+    """
+    console = Console()
+    try:
+        with console.status("[bold green]Reading Invest NI open data..."):
+            if dataset == "lgd":
+                data = invest_ni_module.get_offers_by_lgd(financial_year=financial_year, force_refresh=force_refresh)
+            elif dataset == "sector":
+                data = invest_ni_module.get_offers_by_sector(financial_year=financial_year, force_refresh=force_refresh)
+            elif dataset == "published-offers":
+                data = invest_ni_module.get_published_offers(financial_year=financial_year, force_refresh=force_refresh)
+            else:
+                data = invest_ni_module.get_published_offers_by_lgd(
+                    group_by=group_by, financial_year=financial_year, force_refresh=force_refresh
+                )
+        _emit_frame(data, output_format, save, console)
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
+        console.print("   - A year the publisher does not issue is an error, not a fallback")
         raise click.Abort() from e
 
 

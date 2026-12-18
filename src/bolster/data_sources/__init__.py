@@ -22,6 +22,7 @@ Various scrapers and API wrappers for NI government data:
 - ecb_mortgage_rates: ECB new-business house-purchase lending rates and volumes (Ireland, euro area)
 - cso_property_market: CSO Ireland house prices (RPPI), RTB average rents and new dwelling completions (PxStat, EUR)
 - eurostat_housing: Eurostat house price index, HICP rents and housing cost overburden (EU, euro area, member states)
+- invest_ni: Invest NI offers of financial assistance by district and financial year (OpenDataNI)
 - hmrc_property_transactions: HMRC monthly residential and non-residential property transactions (UK and nations)
 - niassembly: NI Assembly AIMS — MLAs, Questions, and Votes (OGL v3.0)
 - translink: Live and scheduled bus/rail departures + vehicle positions (Translink NI)

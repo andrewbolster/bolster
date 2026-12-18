@@ -2491,6 +2491,33 @@ two worksheets, year). The workbook publishes no confidence intervals; suppresse
     $ bolster dfi ev-attitudes
     $ bolster dfi ev-attitudes --dataset charge-point-distance --breakdown lgd
 
+Planning Statistics (DfI)
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The Department for Infrastructure's application-level planning datasets on OpenDataNI, one CSV per financial
+year (2016/17 to 2025/26), found by resource name through the CKAN API because the files sit on different hosts.
+A row is one planning application; a year's file also holds applications received earlier that were decided
+or are still live, so activity is counted from the quarter fields: received (``ReceivedQ`` set), decided
+(``DecidedQ`` set, approved or refused), approved, withdrawn and live at 31 March. The approval rate is
+approved as a share of decided, as in the DfI bulletin (94.5 per cent in 2024/25). ``Residential`` is the
+housing category and includes extensions and alterations; the files hold no dwelling counts, so the figures
+are applications, not homes, and are not comparable with ``nisra.new_dwellings``. The 11 councils are keyed by
+``lgd_code``, the Department's own applications are the row ``Strategic Planning Division`` and the sum of all
+rows is the ``Northern Ireland`` row (``is_total``). The counts equal the NISRA PxStat series wrapped in
+``nisra.planning_statistics`` for every council and year.
+
+.. code-block:: python
+
+    from bolster.data_sources.dfi import planning_statistics
+
+    by_council = planning_statistics.get_activity_by_council()
+    housing = planning_statistics.get_activity_by_council("2025/26", by="stats_category")
+    applications = planning_statistics.get_applications("2025/26")
+
+.. code-block:: console
+
+    $ bolster dfi planning-statistics --financial-year 2025/26 --by stats-category
+
 Clinically Seriously Injured (MAIS 3+) Road Casualties
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -3506,6 +3533,33 @@ nearest 10, seasonally adjusted counts exist for the UK only, and the latest mon
 .. code-block:: console
 
     $ bolster hmrc-property-transactions --area-code N92000002 --property-type residential
+
+Invest NI Financial Offers
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Offers of financial assistance to businesses approved by Invest NI in financial years 2021/22 to 2025/26,
+from the OpenDataNI package ``invest-ni-open-data-latest-5year`` (resources found by name). An offer is a
+formal Letter of Offer, not a payment: funds are released against evidenced milestones and an offer is
+revised down if a project shrinks. Investment promoted includes the Invest NI assistance and jobs are jobs the
+business expects to create, not jobs in post. The ODS total tables (``get_offers_by_lgd``,
+``get_offers_by_sector``) include offers that are not disclosed and publish money in GBP million (converted to
+GBP here); the XLSX detail (``get_published_offers``, ``get_published_offers_by_lgd``) holds only the disclosed
+offers, so its sums by district and year are lower than the total tables. Districts are those in which the
+business was located when the offer was made; ``Remote / Not Yet Determined`` and ``EDO / UNI`` rows are kept
+under their own ``area_type``. A suppressed investment (``****``) is NaN and counted in
+``offers_investment_suppressed``.
+
+.. code-block:: python
+
+    from bolster.data_sources import invest_ni
+
+    totals = invest_ni.get_offers_by_lgd("2025/26")
+    disclosed = invest_ni.get_published_offers_by_lgd(group_by="sector")
+
+.. code-block:: console
+
+    $ bolster invest-ni --financial-year 2025/26
+    $ bolster invest-ni --dataset published-by-lgd --group-by sector
 
 CSO Ireland Property Market
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~

@@ -10,6 +10,7 @@ holds instead of guessing.
 import json
 import re
 from collections.abc import Iterable
+from pathlib import Path
 
 import pandas as pd
 
@@ -64,16 +65,44 @@ def find_resource(
     return hits[0]
 
 
-def read_resource_csv(
+def download_resource(
     package_id: str, include: Iterable[str], exclude: Iterable[str] = (), force_refresh: bool = False
-) -> pd.DataFrame:
-    """Download one resource CSV (all cells as text) with its CKAN record in ``attrs["resource"]``."""
+) -> tuple[Path, dict]:
+    """Download the single resource matched by :func:`find_resource`; return its local path and CKAN record."""
     resource = find_resource(package_id, include, exclude, force_refresh)
-    path = download_file(resource["url"], force_refresh=force_refresh)
-    df = pd.read_csv(path, dtype=str, encoding="utf-8-sig", keep_default_na=False)
-    df.columns = [re.sub(r"\s+", " ", str(c)).strip() for c in df.columns]
+    return download_file(resource["url"], force_refresh=force_refresh), resource
+
+
+def read_resource_csv(
+    package_id: str,
+    include: Iterable[str],
+    exclude: Iterable[str] = (),
+    force_refresh: bool = False,
+    encodings: Iterable[str] = ("utf-8-sig",),
+) -> pd.DataFrame:
+    """Download one resource CSV (all cells as text) with its CKAN record in ``attrs["resource"]``.
+
+    ``encodings`` are tried in order; the first that decodes the whole file wins, and the last
+    failure is raised if none does (a file is never decoded lossily).
+    """
+    path, resource = download_resource(package_id, include, exclude, force_refresh)
+    df = read_csv_text(path, encodings)
     df.attrs["resource"] = {k: resource.get(k) for k in ("name", "url", "last_modified")}
     return df
+
+
+def read_csv_text(path: Path, encodings: Iterable[str] = ("utf-8-sig",)) -> pd.DataFrame:
+    """Read a CSV as text with the first encoding that decodes it; headers get whitespace collapsed."""
+    failure: UnicodeDecodeError | None = None
+    for encoding in encodings:
+        try:
+            df = pd.read_csv(path, dtype=str, encoding=encoding, keep_default_na=False)
+        except UnicodeDecodeError as exc:
+            failure = exc
+            continue
+        df.columns = [re.sub(r"\s+", " ", str(c)).strip() for c in df.columns]
+        return df
+    raise failure if failure is not None else ValueError("no encodings given")
 
 
 def clean_numbers(values: pd.Series, what: str) -> pd.Series:
