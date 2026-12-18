@@ -636,6 +636,29 @@ by type (detached, semi-detached, terraced, flat) and Local Government District.
 
     $ bolster nisra housing-stock
 
+Property Sales and Prices (sub-regional)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Land and Property Services verified residential sales (quarterly, by Local
+Government District and urban/rural, from 2005Q1) and annual descriptive
+sale-price statistics (count, minimum, lower quartile, median, mean, upper
+quartile, maximum, in GBP; by district and accommodation type, by electoral
+ward, and by district and sale type; 2005 onward). Prices are withheld (NaN)
+where fewer than 30 sales qualify, and are unstandardised: use the House Price
+Index for price change.
+
+.. code-block:: python
+
+    from bolster.data_sources.nisra import property_sales
+
+    sales = property_sales.get_verified_sales_by_lgd()
+    prices = property_sales.get_price_statistics_by_accommodation_type(year=2024)
+
+.. code-block:: console
+
+    $ bolster nisra property-sales
+    $ bolster nisra property-sales --dataset prices-ward --year 2024
+
 Housing Bulletin
 ~~~~~~~~~~~~~~~~
 

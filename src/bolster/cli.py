@@ -90,6 +90,7 @@ from .data_sources.nisra import neet as nisra_neet
 from .data_sources.nisra import planning_statistics as nisra_planning
 from .data_sources.nisra import population as nisra_population
 from .data_sources.nisra import population_projections as nisra_projections
+from .data_sources.nisra import property_sales as nisra_property_sales
 from .data_sources.nisra import public_confidence as nisra_public_confidence
 from .data_sources.nisra import pxstat as nisra_pxstat
 from .data_sources.nisra import racial_equality_indicators as nisra_racial_equality
@@ -9049,6 +9050,89 @@ def nisra_housing_stock_cmd(geo, year_filter, output_format, force_refresh, save
         console.print("\n[yellow]Troubleshooting:[/yellow]")
         console.print("   - Check your internet connection")
         console.print("   - Try again with --force-refresh to bypass cache")
+        raise click.Abort() from e
+
+
+@nisra.command(name="property-sales")
+@click.option(
+    "--dataset",
+    type=click.Choice(
+        ["sales-lgd", "sales-urban-rural", "prices-accommodation", "prices-ward", "prices-sale-type"],
+        case_sensitive=False,
+    ),
+    default="sales-lgd",
+    show_default=True,
+    help="sales-*: quarterly verified sales counts. prices-*: annual descriptive sale-price statistics (GBP).",
+)
+@click.option("--period", help="Quarter such as 2025Q4 (sales datasets); an unpublished quarter is an error")
+@click.option("--year", type=int, help="Calendar year (prices datasets); an unpublished year is an error")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
+@click.option("--save", help="Save data to file (specify filename)")
+def nisra_property_sales_cmd(dataset, period, year, output_format, force_refresh, save):  # pragma: no cover
+    r"""Sub-regional residential property sales and sale-price statistics (LPS).
+
+    \b
+    Quarterly verified residential sales by district or urban/rural, and annual
+    descriptive sale-price statistics (count, minimum, quartiles, median, mean,
+    maximum, in GBP) by district and accommodation type, by ward, or by
+    district and sale type. Prices are unstandardised and withheld (blank)
+    where fewer than 30 sales qualify; use the House Price Index for change.
+
+    Examples:
+        Quarterly sales by district::
+
+            bolster nisra property-sales
+
+        Median prices by district and accommodation type in 2024::
+
+            bolster nisra property-sales --dataset prices-accommodation --year 2024
+
+    Source:
+        https://www.finance-ni.gov.uk/articles/northern-ireland-house-price-index
+    """
+    console = Console()
+    sales = {
+        "sales-lgd": nisra_property_sales.get_verified_sales_by_lgd,
+        "sales-urban-rural": nisra_property_sales.get_verified_sales_by_urban_rural,
+    }
+    prices = {
+        "prices-accommodation": nisra_property_sales.get_price_statistics_by_accommodation_type,
+        "prices-ward": nisra_property_sales.get_price_statistics_by_ward,
+        "prices-sale-type": nisra_property_sales.get_price_statistics_by_sale_type,
+    }
+
+    try:
+        with console.status(f"[bold green]Downloading property sales ({dataset})..."):
+            if dataset in sales:
+                data = sales[dataset](period=period, force_refresh=force_refresh)
+            else:
+                data = prices[dataset](year=year, force_refresh=force_refresh)
+
+        console.print(f"[green]Retrieved {dataset}: {len(data)} rows[/green]")
+
+        if save:
+            if output_format == "json" or save.endswith(".json"):
+                data.to_json(save, orient="records", indent=2)
+            else:
+                data.to_csv(save, index=False)
+            console.print(f"[green]Saved to: {save}[/green]")
+            return
+
+        if output_format == "json":
+            click.echo(data.to_json(orient="records", indent=2))
+        else:
+            click.echo(data.to_csv(index=False), nl=False)
+
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
+        console.print("   - A quarter or year the publisher does not issue is an error, not a fallback")
         raise click.Abort() from e
 
 
