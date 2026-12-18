@@ -10,6 +10,7 @@ Available modules:
     - ashe: Annual Survey of Hours and Earnings (employee earnings statistics)
     - births: Monthly birth registrations by registration and occurrence date
     - business_register: NI Business Register (IDBR) — annual VAT/PAYE business counts by industry, legal status, LGD
+    - census_tenure: Census household tenure (including private renting) by LGD, 2011 and 2021, and NI history from 1981
     - census_health: Census 2021 long-term health problem or disability and general health by LGD, DEA, HSCT and NI
     - claimant_count: Monthly Claimant Count (UC + JSA) by sex, age, and geography
     - composite_index: Northern Ireland Composite Economic Index (experimental quarterly economic indicator)
@@ -156,6 +157,7 @@ from . import (
     baby_names,
     births,
     business_register,
+    census_tenure,
     claimant_count,
     composite_index,
     construction_output,
@@ -211,6 +213,7 @@ __all__ = [
     "baby_names",
     "births",
     "business_register",
+    "census_tenure",
     "claimant_count",
     "composite_index",
     "construction_output",

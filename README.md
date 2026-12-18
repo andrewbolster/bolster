@@ -181,6 +181,7 @@ Economy and labour:
 [`property_sales`](https://bolster.readthedocs.io/en/latest/data_sources.html#property-sales-and-prices-sub-regional) (quarterly verified residential sales by district and urban/rural; annual descriptive sale-price statistics by district, accommodation type, sale type and ward),
 [`new_dwellings`](https://bolster.readthedocs.io/en/latest/data_sources.html#new-dwellings) (quarterly new dwelling starts and completions by district, development type and property type, 2005 onward; LPS via OpenDataNI),
 [`property_vacancy`](https://bolster.readthedocs.io/en/latest/data_sources.html#property-vacancy) (quarterly property vacancy rates by district and sector; PxStat first, OpenDataNI for the other quarters),
+[`census_tenure`](https://bolster.readthedocs.io/en/latest/data_sources.html#census-tenure) (Census households by tenure incl. private renting, by district 2011 and 2021; NI 1981-2021),
 [`homelessness`](https://bolster.readthedocs.io/en/latest/data_sources.html#homelessness) (biannual presentations and acceptances by district: households tables from the newest release that has them, individuals tables from Apr-Sep 2026),
 [`tourism`](https://bolster.readthedocs.io/en/latest/data_sources.html#tourism-occupancy),
 [`work_quality`](https://bolster.readthedocs.io/en/latest/data_sources.html#id1),
@@ -255,6 +256,8 @@ Education:
 | EONI | `eoni` | Assembly election results (2016, 2022) |
 | Translink | `translink` | Live departures and vehicle positions, direct journeys between stops, local fuzzy stop search, and lateness statistics from locally polled snapshots |
 | ONS | `ons_cpi` | CPI / CPIH / RPI inflation indices |
+| ONS | [`ons_private_rents`](https://bolster.readthedocs.io/en/latest/data_sources.html#private-rents-pipr) | Price Index of Private Rents: index, monthly and annual change and average rent (GBP) for the UK, nations, English regions, local authorities and the eight Northern Ireland Broad Rental Market Areas, monthly from 2015, and chain-linked from 2005 for nations and regions |
+| ONS | [`uk_house_price_index`](https://bolster.readthedocs.io/en/latest/data_sources.html#uk-house-price-index) | UK House Price Index by country and region (index, average price, annual and seasonally adjusted monthly change) and Northern Ireland district prices; the NI series is the quarterly LPS index copied forward |
 | Bank of England | `boe_base_rate` | Official Bank Rate (1694–present) |
 | European Central Bank | [`ecb_interest_rates`](https://bolster.readthedocs.io/en/latest/data_sources.html#european-central-bank) | Eurozone key policy rates (MRR, DFR, MLFR), 1999–present |
 | Companies House | `companies_house` | UK company data |

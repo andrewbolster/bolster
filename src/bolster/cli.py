@@ -68,6 +68,7 @@ from .data_sources.nisra import baby_names as nisra_baby_names
 from .data_sources.nisra import births as nisra_births
 from .data_sources.nisra import business_register as nisra_business_register
 from .data_sources.nisra import census_health as nisra_census_health
+from .data_sources.nisra import census_tenure as nisra_census_tenure
 from .data_sources.nisra import composite_index as nisra_composite
 from .data_sources.nisra import construction_output as nisra_construction
 from .data_sources.nisra import deaths as nisra_deaths
@@ -111,6 +112,10 @@ from .data_sources.nisra.tourism import visitor_statistics as nisra_visitors
 from .data_sources.ons_cpi import SERIES as ONS_CPI_SERIES
 from .data_sources.ons_cpi import get_latest_data as get_ons_cpi_latest
 from .data_sources.ons_cpi import get_series as get_ons_cpi_series
+from .data_sources.ons_private_rents import BREAKDOWNS as ONS_RENT_BREAKDOWNS
+from .data_sources.ons_private_rents import get_historical_rents as get_ons_historical_rents
+from .data_sources.ons_private_rents import get_long_run_rents as get_ons_long_run_rents
+from .data_sources.ons_private_rents import get_private_rents as get_ons_private_rents
 from .data_sources.translink.departures import get_departures_by_name, get_departures_with_vehicles, get_direct_journeys
 from .data_sources.translink.lateness import default_db_path as translink_default_db_path
 from .data_sources.translink.lateness import lateness_by_journey, lateness_by_line, lateness_by_stop
@@ -118,6 +123,8 @@ from .data_sources.translink.lateness import poll_once as translink_poll_once
 from .data_sources.translink.lateness import read_snapshots as read_translink_snapshots
 from .data_sources.translink.stops import find_stop_fuzzy
 from .data_sources.translink.vehicles import get_live_vehicles
+from .data_sources.uk_house_price_index import get_house_price_index as get_uk_house_price_index
+from .data_sources.uk_house_price_index import get_ni_district_prices as get_uk_hpi_ni_districts
 from .data_sources.wikipedia import get_ni_executive_basic_table
 from .utils.rss import filter_entries, get_nisra_statistics_feed, parse_rss_feed
 
@@ -9221,6 +9228,51 @@ def nisra_property_vacancy_cmd(source, period, output_format, force_refresh, sav
         raise click.Abort() from e
 
 
+@nisra.command(name="census-tenure")
+@click.option(
+    "--dataset",
+    type=click.Choice(["by-lgd", "history"], case_sensitive=False),
+    default="by-lgd",
+    show_default=True,
+    help="by-lgd: households by tenure and district (TS031, 2011 and 2021). history: NI by tenure 1981-2021 (TS001).",
+)
+@click.option("--year", type=int, help="Census year (by-lgd only); an unpublished year is an error")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
+@click.option("--save", help="Save data to file (specify filename)")
+def nisra_census_tenure_cmd(dataset, year, output_format, force_refresh, save):  # pragma: no cover
+    r"""Census household tenure, including private renting, by district.
+
+    \b
+    Counts of households (not rents). Private renting in TS031 is
+    "Rented from: Private landlord or letting agency".
+
+    Examples:
+        bolster nisra census-tenure --year 2021
+        bolster nisra census-tenure --dataset history
+
+    Source:
+        https://www.nisra.gov.uk/statistics/census
+    """
+    console = Console()
+    try:
+        with console.status("[bold green]Downloading census tenure..."):
+            if dataset == "history":
+                data = nisra_census_tenure.get_household_tenure_history(force_refresh=force_refresh)
+            else:
+                data = nisra_census_tenure.get_household_tenure_by_lgd(year=year, force_refresh=force_refresh)
+        _emit_frame(data, output_format, save, console)
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
+        raise click.Abort() from e
+
+
 @nisra.command(name="property-sales")
 @click.option(
     "--dataset",
@@ -16090,6 +16142,144 @@ def ons_cpi_cmd(series_code, resolution, year, output_format, force_refresh, sav
         raise click.Abort() from e
 
 
+def _emit_frame(data, output_format, save, console):  # pragma: no cover
+    """Print a frame as CSV or JSON, or save it to ``save``."""
+    if save:
+        if output_format == "json" or save.endswith(".json"):
+            data.to_json(save, orient="records", indent=2, date_format="iso")
+        else:
+            data.to_csv(save, index=False)
+        console.print(f"[green]Saved {len(data)} rows to {save}[/green]")
+        return
+    if output_format == "json":
+        click.echo(data.to_json(orient="records", indent=2, date_format="iso"))
+    else:
+        click.echo(data.to_csv(index=False), nl=False)
+
+
+@cli.command(name="ons-private-rents")
+@click.option(
+    "--dataset",
+    type=click.Choice(["monthly", "historical", "long-run"], case_sensitive=False),
+    default="monthly",
+    show_default=True,
+    help="monthly: PIPR from 2015-01 (all areas). historical: chain-linked series from 2005 (nations and regions). "
+    "long-run: historical before 2015 joined to monthly from 2015.",
+)
+@click.option("--period", help="Month such as 2026-09 (monthly and historical); an unpublished month is an error")
+@click.option(
+    "--area-type",
+    type=click.Choice(["uk", "great_britain", "country", "english_region", "local_authority", "brma"]),
+    help="Keep one kind of area (monthly only); brma includes the eight Northern Ireland areas",
+)
+@click.option(
+    "--breakdown",
+    type=click.Choice(sorted(set(ONS_RENT_BREAKDOWNS.values())) + ["every"]),
+    default="all",
+    show_default=True,
+    help="Bedroom or dwelling-type breakdown (monthly only); every = all breakdowns",
+)
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--force-refresh", is_flag=True, help="Bypass cache and re-download.")
+@click.option("--save", help="Save data to file (specify filename)")
+def ons_private_rents_cmd(
+    dataset, period, area_type, breakdown, output_format, force_refresh, save
+):  # pragma: no cover
+    r"""ONS Price Index of Private Rents (UK, nations, regions, local areas).
+
+    \b
+    Rent index (January 2023 = 100), monthly and annual change and average
+    monthly rent (GBP) from the ONS PIPR workbooks. Northern Ireland rents are
+    advertised new lets and lag the other nations by two months (blank, not
+    zero); the eight NI Broad Rental Market Areas have no ONS area code.
+
+    Examples:
+        bolster ons-private-rents --area-type country --period 2026-09
+        bolster ons-private-rents --area-type brma | grep "Northern Ireland"
+        bolster ons-private-rents --dataset long-run --format json
+
+    Source:
+        https://www.ons.gov.uk/economy/inflationandpriceindices/datasets/priceindexofprivaterentsukmonthlypricestatistics
+    """
+    console = Console()
+    try:
+        with console.status("[bold green]Downloading ONS private rents..."):
+            if dataset == "monthly":
+                data = get_ons_private_rents(
+                    period=period,
+                    area_type=area_type,
+                    breakdown=None if breakdown == "every" else breakdown,
+                    force_refresh=force_refresh,
+                )
+            elif dataset == "historical":
+                data = get_ons_historical_rents(period=period, force_refresh=force_refresh)
+            else:
+                data = get_ons_long_run_rents(force_refresh=force_refresh)
+        _emit_frame(data, output_format, save, console)
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
+        console.print("   - A month the publisher does not issue is an error, not a fallback")
+        raise click.Abort() from e
+
+
+@cli.command(name="uk-house-price-index")
+@click.option(
+    "--dataset",
+    type=click.Choice(["countries-regions", "ni-districts"], case_sensitive=False),
+    default="countries-regions",
+    show_default=True,
+    help="countries-regions: monthly index, average price and changes. ni-districts: latest-quarter NI district prices.",
+)
+@click.option("--period", help="Month such as 2026-09 (countries-regions); an unpublished month is an error")
+@click.option(
+    "--area-type",
+    type=click.Choice(["uk", "great_britain", "country", "english_region"]),
+    help="Keep one kind of area (countries-regions only)",
+)
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["csv", "json"], case_sensitive=False),
+    default="csv",
+    help="Output format (default: csv)",
+)
+@click.option("--force-refresh", is_flag=True, help="Bypass cache and re-download.")
+@click.option("--save", help="Save data to file (specify filename)")
+def uk_house_price_index_cmd(dataset, period, area_type, output_format, force_refresh, save):  # pragma: no cover
+    r"""ONS UK House Price Index by country and region, with NI districts.
+
+    \b
+    Index (January 2023 = 100), average price (GBP), annual change and
+    seasonally adjusted monthly change. The Northern Ireland series is the
+    quarterly LPS index copied forward across months (quarterly_source column).
+
+    Examples:
+        bolster uk-house-price-index --area-type country --period 2026-09
+        bolster uk-house-price-index --dataset ni-districts
+
+    Source:
+        https://www.ons.gov.uk/economy/inflationandpriceindices/datasets/ukhousepriceindexmonthlypricestatistics
+    """
+    console = Console()
+    try:
+        with console.status("[bold green]Downloading UK House Price Index..."):
+            if dataset == "ni-districts":
+                data = get_uk_hpi_ni_districts(force_refresh=force_refresh)
+            else:
+                data = get_uk_house_price_index(period=period, area_type=area_type, force_refresh=force_refresh)
+        _emit_frame(data, output_format, save, console)
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
+        console.print("   - A month the publisher does not issue is an error, not a fallback")
+        raise click.Abort() from e
+
+
 @cli.command(name="ecb-interest-rates")
 @click.option(
     "--rate",
@@ -17146,7 +17336,10 @@ _SOURCE_CATEGORIES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("WEATHER & ENVIRONMENT", ("get-precipitation",)),
     ("WATER & UTILITIES", ("water-quality",)),
     ("GOVERNMENT & POLITICS", ("ni-executive", "ni-elections", "niassembly")),
-    ("BUSINESS & PROPERTY", ("companies-house", "ni-house-prices", "gender-pay-gap")),
+    (
+        "BUSINESS & PROPERTY",
+        ("companies-house", "ni-house-prices", "gender-pay-gap", "ons-private-rents", "uk-house-price-index"),
+    ),
     ("ECONOMY & FINANCE", ("ons-cpi", "boe-base-rate", "ecb-interest-rates")),
     ("TRANSPORT", ("translink", "dva")),
     ("ENTERTAINMENT & LIFESTYLE", ("cinema-listings",)),

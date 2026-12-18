@@ -15,6 +15,8 @@ Various scrapers and API wrappers for NI government data:
 - nisra: NISRA statistics (deaths, births, labour market, population, etc.)
 - justice: NI Department of Justice / NICTS statistics (mortgage possession actions)
 - ons_cpi: ONS UK inflation indices (CPI, CPIH, RPI)
+- ons_private_rents: ONS Price Index of Private Rents (UK, countries, regions, NI Broad Rental Market Areas)
+- uk_house_price_index: ONS UK House Price Index by country and region, with NI districts
 - boe_base_rate: Bank of England official Bank Rate (base rate)
 - niassembly: NI Assembly AIMS — MLAs, Questions, and Votes (OGL v3.0)
 - translink: Live and scheduled bus/rail departures + vehicle positions (Translink NI)

@@ -702,6 +702,27 @@ all properties on the LPS valuation list, as published.
 
     $ bolster nisra property-vacancy --period 2026Q3
 
+Census Tenure
+~~~~~~~~~~~~~
+
+Households by tenure from the Census: by Local Government District for 2011 and
+2021 (PxStat ``TS031``, eight categories including "Rented from: Private landlord
+or letting agency") and for Northern Ireland from 1981 to 2021 (``TS001``, five
+categories). These are counts of households, the only official sub-regional
+measure of the size of the private rented sector found; for rents see
+`Private Rents (PIPR)`_. The two cubes use different category boundaries.
+
+.. code-block:: python
+
+    from bolster.data_sources.nisra import census_tenure
+
+    tenure = census_tenure.get_household_tenure_by_lgd(year=2021)
+    history = census_tenure.get_household_tenure_history()
+
+.. code-block:: console
+
+    $ bolster nisra census-tenure --year 2021
+
 Housing Bulletin
 ~~~~~~~~~~~~~~~~
 
@@ -3353,6 +3374,55 @@ Annual rates and price indices for CPI, CPIH, and RPI from ONS.
 .. code-block:: console
 
     $ bolster ons-cpi
+
+Private Rents (PIPR)
+~~~~~~~~~~~~~~~~~~~~
+
+ONS Price Index of Private Rents: rent index (January 2023 = 100), monthly and
+annual change and average monthly rent (GBP) from January 2015 for the UK,
+Great Britain, the nations, English regions, local authorities in England and
+Wales and Broad Rental Market Areas (BRMAs) in Scotland and Northern Ireland,
+with bedroom and dwelling-type breakdowns. The workbook link is scraped from the
+ONS dataset page (file URLs are versioned by release date). Northern Ireland
+rents are advertised new lets and lag the other nations by two months: those
+cells are blank (NaN), and the eight NI BRMAs carry no ONS area code. A
+chain-linked historical series (from 2005, nations and regions) was last
+published in March 2025; ``get_long_run_rents`` joins it to the monthly
+workbook at the January 2015 methodology break.
+
+.. code-block:: python
+
+    from bolster.data_sources import ons_private_rents
+
+    countries = ons_private_rents.get_private_rents(area_type="country")
+    ni_areas = ons_private_rents.get_private_rents(area_type="brma", period="2026-09")
+    long_run = ons_private_rents.get_long_run_rents()
+
+.. code-block:: console
+
+    $ bolster ons-private-rents --area-type country --period 2026-09
+
+UK House Price Index
+~~~~~~~~~~~~~~~~~~~~
+
+ONS UK House Price Index by country and region: index (January 2023 = 100),
+average price (GBP), annual change and seasonally adjusted monthly change from
+2011, with revised and provisional months flagged, plus the average price and
+annual change of the 11 Northern Ireland districts in the latest quarter. The
+Northern Ireland series is the quarterly LPS index also wrapped by
+``ni_house_price_index``, copied forward across months (the ``quarterly_source``
+column), so the two agree to rounding.
+
+.. code-block:: python
+
+    from bolster.data_sources import uk_house_price_index
+
+    hpi = uk_house_price_index.get_house_price_index(area_type="country")
+    districts = uk_house_price_index.get_ni_district_prices()
+
+.. code-block:: console
+
+    $ bolster uk-house-price-index --dataset ni-districts
 
 ----
 
