@@ -636,6 +636,153 @@ by type (detached, semi-detached, terraced, flat) and Local Government District.
 
     $ bolster nisra housing-stock
 
+Property Sales and Prices (sub-regional)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Land and Property Services verified residential sales (quarterly, by Local
+Government District and urban/rural, from 2005Q1) and annual descriptive
+sale-price statistics (count, minimum, lower quartile, median, mean, upper
+quartile, maximum, in GBP; by district and accommodation type, by electoral
+ward, and by district and sale type; 2005 onward). Prices are withheld (NaN)
+where fewer than 30 sales qualify, and are unstandardised: use the House Price
+Index for price change.
+
+.. code-block:: python
+
+    from bolster.data_sources.nisra import property_sales
+
+    sales = property_sales.get_verified_sales_by_lgd()
+    prices = property_sales.get_price_statistics_by_accommodation_type(year=2024)
+
+.. code-block:: console
+
+    $ bolster nisra property-sales
+    $ bolster nisra property-sales --dataset prices-ward --year 2024
+
+New Dwellings
+~~~~~~~~~~~~~
+
+New dwelling starts and completions (Land & Property Services via OpenDataNI,
+from NI Building Control records), quarterly from 2005Q1: by Local Government
+District from 2015Q2 (all development, private/speculative, social housing), by
+the 26 pre-2015 district councils to 2015Q1, and Northern Ireland totals by
+development type and property type. CSV resources are located through the CKAN
+API by name. The latest quarter lags (2025Q3 at the last check); the Housing
+Bulletin carries newer social-housing figures on a different basis.
+
+.. code-block:: python
+
+    from bolster.data_sources.nisra import new_dwellings
+
+    completions = new_dwellings.get_completions_by_lgd()
+    social_starts = new_dwellings.get_starts_by_lgd(development_type="social")
+
+.. code-block:: console
+
+    $ bolster nisra new-dwellings
+    $ bolster nisra new-dwellings --measure starts --by development-type
+
+Property Vacancy
+~~~~~~~~~~~~~~~~
+
+Quarterly property vacancy rates by Local Government District and sector
+(domestic, non-domestic, all) from Land & Property Services: PxStat
+``PRPTYVRLGD`` (2023Q1 to 2025Q2) and OpenDataNI (2021Q1 onward). The combined
+loader uses PxStat for the quarters it holds and OpenDataNI for the rest, with a
+``source`` column on every row. The rate is vacant properties as a percentage of
+all properties on the LPS valuation list, as published.
+
+.. code-block:: python
+
+    from bolster.data_sources.nisra import property_vacancy
+
+    vacancy = property_vacancy.get_vacancy_rates()
+
+.. code-block:: console
+
+    $ bolster nisra property-vacancy --period 2026Q3
+
+District Housing Indicators
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Programme for Government housing indicators by district (PxStat ``INDHOUSCTLGD``,
+``INDHOUSTRSLGD``, ``INDSUITHOUSLGD``): the share of households spending 30% or
+more of income on housing (Family Resources Survey, three-year pooled windows,
+whole per cent, no interval; small-sample cells NaN); the number of waiting-list
+applicants in housing stress (30+ Common Selection Scheme points; an
+administrative count, not a survey); and the share satisfied with their home
+(Continuous Household Survey, with 95% confidence intervals). Northern Ireland
+rows come from the equality-group cubes. Survey figures are estimates, not counts.
+
+.. code-block:: python
+
+    from bolster.data_sources.nisra import housing_indicators
+
+    stress = housing_indicators.get_housing_stress(period="2025/26")
+    suitable = housing_indicators.get_suitable_housing()
+
+.. code-block:: console
+
+    $ bolster nisra housing-indicators --dataset suitable --period 2025/26
+
+Household Income (GDHI)
+~~~~~~~~~~~~~~~~~~~~~~~
+
+Gross disposable household income per head (``GDHIPH``, ONS regional accounts),
+1997 to 2022, for the UK and its four nations only (no sub-regions), in current
+prices on a residence basis.
+
+.. code-block:: python
+
+    from bolster.data_sources.nisra import household_income
+
+    gdhi = household_income.get_gdhi_per_head(year=2022)
+
+.. code-block:: console
+
+    $ bolster nisra household-income --year 2022
+
+Mortgage Cases by District
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Annual High Court mortgage cases received and disposed, and final orders by
+type, by Local Government District, 2012 onward (``MORTCASELGD``,
+``MORTDISORDLGD``). District counts cover only cases with a usable postcode
+(about 94 to 98 per cent of the Northern Ireland row); small counts are
+suppressed (NA). The quarterly Northern Ireland series is in the justice mortgages module.
+
+.. code-block:: python
+
+    from bolster.data_sources.nisra import mortgage_cases
+
+    cases = mortgage_cases.get_mortgage_cases_by_lgd(year=2025)
+    orders = mortgage_cases.get_mortgage_final_orders_by_lgd(year=2025)
+
+.. code-block:: console
+
+    $ bolster nisra mortgage-cases --dataset orders --year 2025
+
+Census Tenure
+~~~~~~~~~~~~~
+
+Households by tenure from the Census: by Local Government District for 2011 and
+2021 (PxStat ``TS031``, eight categories including "Rented from: Private landlord
+or letting agency") and for Northern Ireland from 1981 to 2021 (``TS001``, five
+categories). These are counts of households, the only official sub-regional
+measure of the size of the private rented sector found; for rents see
+`Private Rents (PIPR)`_. The two cubes use different category boundaries.
+
+.. code-block:: python
+
+    from bolster.data_sources.nisra import census_tenure
+
+    tenure = census_tenure.get_household_tenure_by_lgd(year=2021)
+    history = census_tenure.get_household_tenure_history()
+
+.. code-block:: console
+
+    $ bolster nisra census-tenure --year 2021
+
 Housing Bulletin
 ~~~~~~~~~~~~~~~~
 
@@ -2344,6 +2491,33 @@ two worksheets, year). The workbook publishes no confidence intervals; suppresse
     $ bolster dfi ev-attitudes
     $ bolster dfi ev-attitudes --dataset charge-point-distance --breakdown lgd
 
+Planning Statistics (DfI)
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The Department for Infrastructure's application-level planning datasets on OpenDataNI, one CSV per financial
+year (2016/17 to 2025/26), found by resource name through the CKAN API because the files sit on different hosts.
+A row is one planning application; a year's file also holds applications received earlier that were decided
+or are still live, so activity is counted from the quarter fields: received (``ReceivedQ`` set), decided
+(``DecidedQ`` set, approved or refused), approved, withdrawn and live at 31 March. The approval rate is
+approved as a share of decided, as in the DfI bulletin (94.5 per cent in 2024/25). ``Residential`` is the
+housing category and includes extensions and alterations; the files hold no dwelling counts, so the figures
+are applications, not homes, and are not comparable with ``nisra.new_dwellings``. The 11 councils are keyed by
+``lgd_code``, the Department's own applications are the row ``Strategic Planning Division`` and the sum of all
+rows is the ``Northern Ireland`` row (``is_total``). The counts equal the NISRA PxStat series wrapped in
+``nisra.planning_statistics`` for every council and year.
+
+.. code-block:: python
+
+    from bolster.data_sources.dfi import planning_statistics
+
+    by_council = planning_statistics.get_activity_by_council()
+    housing = planning_statistics.get_activity_by_council("2025/26", by="stats_category")
+    applications = planning_statistics.get_applications("2025/26")
+
+.. code-block:: console
+
+    $ bolster dfi planning-statistics --financial-year 2025/26 --by stats-category
+
 Clinically Seriously Injured (MAIS 3+) Road Casualties
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -3288,6 +3462,167 @@ Annual rates and price indices for CPI, CPIH, and RPI from ONS.
 
     $ bolster ons-cpi
 
+Private Rents (PIPR)
+~~~~~~~~~~~~~~~~~~~~
+
+ONS Price Index of Private Rents: rent index (January 2023 = 100), monthly and
+annual change and average monthly rent (GBP) from January 2015 for the UK,
+Great Britain, the nations, English regions, local authorities in England and
+Wales and Broad Rental Market Areas (BRMAs) in Scotland and Northern Ireland,
+with bedroom and dwelling-type breakdowns. The workbook link is scraped from the
+ONS dataset page (file URLs are versioned by release date). Northern Ireland
+rents are advertised new lets and lag the other nations by two months: those
+cells are blank (NaN), and the eight NI BRMAs carry no ONS area code. A
+chain-linked historical series (from 2005, nations and regions) was last
+published in March 2025; ``get_long_run_rents`` joins it to the monthly
+workbook at the January 2015 methodology break.
+
+.. code-block:: python
+
+    from bolster.data_sources import ons_private_rents
+
+    countries = ons_private_rents.get_private_rents(area_type="country")
+    ni_areas = ons_private_rents.get_private_rents(area_type="brma", period="2026-09")
+    long_run = ons_private_rents.get_long_run_rents()
+
+.. code-block:: console
+
+    $ bolster ons-private-rents --area-type country --period 2026-09
+
+UK House Price Index
+~~~~~~~~~~~~~~~~~~~~
+
+ONS UK House Price Index by country and region: index (January 2023 = 100),
+average price (GBP), annual change and seasonally adjusted monthly change from
+2011, with revised and provisional months flagged, plus the average price and
+annual change of the 11 Northern Ireland districts in the latest quarter. The
+Northern Ireland series is the quarterly LPS index also wrapped by
+``ni_house_price_index``, copied forward across months (the ``quarterly_source``
+column), so the two agree to rounding.
+
+.. code-block:: python
+
+    from bolster.data_sources import uk_house_price_index
+
+    hpi = uk_house_price_index.get_house_price_index(area_type="country")
+    districts = uk_house_price_index.get_ni_district_prices()
+
+.. code-block:: console
+
+    $ bolster uk-house-price-index --dataset ni-districts
+
+HMRC Property Transactions
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+HMRC monthly counts of residential and non-residential property transactions completed in the UK with a value
+of GBP 40,000 or above, for the UK, England, Scotland, Wales and Northern Ireland from April 2005. England and
+Northern Ireland are counted from Stamp Duty Land Tax returns (Scotland from LBTT and Wales from LTT data),
+so the Northern Ireland counts differ from the Land and Property Services verified sales in
+``nisra.property_sales``: they count completions above GBP 40,000 on tax returns. Counts are rounded to the
+nearest 10, seasonally adjusted counts exist for the UK only, and the latest months are provisional
+(``status`` column). The tables workbook link is read from the gov.uk content API, never constructed.
+
+.. code-block:: python
+
+    from bolster.data_sources import hmrc_property_transactions
+
+    ni = hmrc_property_transactions.get_property_transactions(
+        area_code=hmrc_property_transactions.NI_CODE, property_type="residential"
+    )
+
+.. code-block:: console
+
+    $ bolster hmrc-property-transactions --area-code N92000002 --property-type residential
+
+Invest NI Financial Offers
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Offers of financial assistance to businesses approved by Invest NI in financial years 2021/22 to 2025/26,
+from the OpenDataNI package ``invest-ni-open-data-latest-5year`` (resources found by name). An offer is a
+formal Letter of Offer, not a payment: funds are released against evidenced milestones and an offer is
+revised down if a project shrinks. Investment promoted includes the Invest NI assistance and jobs are jobs the
+business expects to create, not jobs in post. The ODS total tables (``get_offers_by_lgd``,
+``get_offers_by_sector``) include offers that are not disclosed and publish money in GBP million (converted to
+GBP here); the XLSX detail (``get_published_offers``, ``get_published_offers_by_lgd``) holds only the disclosed
+offers, so its sums by district and year are lower than the total tables. Districts are those in which the
+business was located when the offer was made; ``Remote / Not Yet Determined`` and ``EDO / UNI`` rows are kept
+under their own ``area_type``. A suppressed investment (``****``) is NaN and counted in
+``offers_investment_suppressed``.
+
+.. code-block:: python
+
+    from bolster.data_sources import invest_ni
+
+    totals = invest_ni.get_offers_by_lgd("2025/26")
+    disclosed = invest_ni.get_published_offers_by_lgd(group_by="sector")
+
+.. code-block:: console
+
+    $ bolster invest-ni --financial-year 2025/26
+    $ bolster invest-ni --dataset published-by-lgd --group-by sector
+
+CSO Ireland Property Market
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Republic of Ireland housing context from the Central Statistics Office open data API, which runs on PxStat, the
+same platform as NISRA's. All values are in euro (columns carry the unit) and blank cells are ``NaN``. The loaders
+read JSON-stat because the CSO answers the CSV route with HTTP 403 for the largest cube (``RIQ02``); the other
+cubes were checked cell by cell against their CSV.
+
+- Residential Property Price Index: ``HPM09`` (Base 2015=100) and ``HPM06`` (Base Jan 2005 = 100), monthly from
+  2005 for the nation, Dublin, the rest of the country, the Dublin local authorities and eight regions, by houses
+  and apartments, with the 1-, 3- and 12-month changes as published; ``HPQ01`` national quarterly by new and
+  existing dwellings.
+- RTB Average Monthly Rent Report: ``RIA02`` annual, ``RIH02`` half-yearly and ``RIQ02`` quarterly average rent of
+  new tenancies in EUR per month for 446 locations (counties, towns, electoral areas), by bedrooms and property
+  type. There is no all-Ireland row, and the series ends with the last RTB release (2025 at the time of writing).
+- New dwelling completions: ``NDQ01`` national quarterly by house type (with a seasonally adjusted series),
+  ``NDQ06`` by local authority and ``NDA01`` annual by Eircode routing key (``All`` is the national total).
+
+.. code-block:: python
+
+    from bolster.data_sources import cso_property_market
+
+    rppi = cso_property_market.get_residential_property_price_index(area="Dublin - houses")
+    rents = cso_property_market.get_rtb_average_rents("quarterly", location="Dublin")
+    built = cso_property_market.get_new_dwelling_completions_annual()
+
+.. code-block:: console
+
+    $ bolster cso-property-market --dataset rppi --area "Dublin - houses" --period 2026-10
+    $ bolster cso-property-market --dataset rents --frequency quarterly --area Dublin
+
+Eurostat Housing
+~~~~~~~~~~~~~~~~
+
+Eurostat dissemination API (JSON-stat) for the EU (``EU27_2020``), euro area (``EA``), Ireland and the large member
+states (Germany, France, Spain, Italy, Netherlands, Poland), plus the United Kingdom for its historic series
+(house prices to 2020Q3, overburden to 2018; no HICP). Each row carries Eurostat's observation flag (``p``
+provisional, ``e`` estimated, ``b`` break in series, ``d`` definition differs, ``|N`` not for publication) and the
+unit and item labels are checked against the API's own metadata on every download.
+
+- ``prc_hpi_q``: house price index, quarterly from 2005Q1, total / new / existing dwellings; index (2015=100 and
+  2025=100), quarterly and annual rate of change.
+- ``prc_hicp_minr`` item ``CP041``: HICP actual rental payments made for housing, monthly from 1996; index and annual
+  rate of change. Replaces ``prc_hicp_midx`` / ``prc_hicp_manr``, which Eurostat no longer updates (to 2025-12).
+- ``ilc_lvho07a``: housing cost overburden rate (EU-SILC), annual, total population.
+
+Eurostat does not publish a house-price-to-income indicator in this API (``prc_hpi_inc`` and similar are "not
+available for dissemination"), so none is wrapped.
+
+.. code-block:: python
+
+    from bolster.data_sources import eurostat_housing
+
+    hpi = eurostat_housing.get_house_price_index(["IE", "EU27_2020"], ["TOTAL"])
+    rent = eurostat_housing.get_rental_hicp(["IE", "EA"], period="2026-11")
+    burden = eurostat_housing.get_housing_cost_overburden(["IE", "EU27_2020"])
+
+.. code-block:: console
+
+    $ bolster eurostat-housing --area IE --area EU27_2020 --period 2026Q2
+    $ bolster eurostat-housing --dataset overburden --area IE
+
 ----
 
 Bank of England
@@ -3304,6 +3639,26 @@ Bank of England official Bank Rate (base rate) from 1694 to present.
 .. code-block:: console
 
     $ bolster boe-base-rate
+
+Mortgage Rates and Approvals
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Bank of England quoted household fixed-rate mortgage rates (2 year at 60%, 75% and 90% loan-to-value, 5 year
+at 75%) and mortgage approvals to individuals for house purchase and for remortgaging (seasonally adjusted),
+monthly, from the Interactive Statistical Database. Every row carries the Bank's series code and
+description. These are UK aggregates: Northern Ireland has no separate mortgage-rate or approvals series.
+Quoted rates are advertised product rates, not the effective rate on new or outstanding lending.
+
+.. code-block:: python
+
+    from bolster.data_sources import boe_mortgage_market
+
+    rates = boe_mortgage_market.get_quoted_mortgage_rates(start_year=2021)
+    approvals = boe_mortgage_market.get_mortgage_approvals(period="2026-10")
+
+.. code-block:: console
+
+    $ bolster boe-mortgage-market --dataset approvals --start-year 2021
 
 ----
 
@@ -3337,6 +3692,27 @@ monetary policy more direct NI relevance than a GB-only dataset would have.
     $ bolster ecb-interest-rates
     $ bolster ecb-interest-rates --rate dfr --resolution annual
     $ bolster ecb-interest-rates --rate mrr_fr --changes
+
+ECB Mortgage Rates
+~~~~~~~~~~~~~~~~~~
+
+ECB MFI interest rate statistics (``MIR``): the annualised agreed rate on new-business loans to households
+for house purchase and the new-business volume (millions of euro), monthly from 2003, for Ireland (``IE``) and
+the euro area (``U2``). The series keys follow the dataflow dimensions
+(``M.<area>.B.A2C.AM.R.A.2250.EUR.N`` for the rate) and each row carries its key and the ECB series
+description. Northern Ireland uses sterling and has no euro mortgage statistics; compare with the Bank of
+England series for direction and broad level only, as they are different statistics.
+
+.. code-block:: python
+
+    from bolster.data_sources import ecb_mortgage_rates
+
+    rates = ecb_mortgage_rates.get_house_purchase_rates(["IE"])
+    volumes = ecb_mortgage_rates.get_house_purchase_volumes(period="2026-10")
+
+.. code-block:: console
+
+    $ bolster ecb-mortgage-rates --area IE --period 2026-10
 
 ----
 

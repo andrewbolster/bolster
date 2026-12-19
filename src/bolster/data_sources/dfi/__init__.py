@@ -12,6 +12,8 @@ Modules wrapping statistical publications from the Department for Infrastructure
 - ev_attitudes: Continuous Household Survey attitudes towards electric vehicles (car access,
   ownership, purchase likelihood and timing, encouragers, discouragers, charge point distance), by
   age, sex, settlement, district, deprivation and disability, with unweighted bases.
+- planning_statistics: planning applications received, decided, approved, withdrawn and live by council,
+  financial year and development category (application-level OpenDataNI datasets; Residential is housing).
 
 Most have corresponding CLI commands under ``bolster dfi ...``.
 """

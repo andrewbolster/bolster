@@ -10,6 +10,7 @@ Available modules:
     - ashe: Annual Survey of Hours and Earnings (employee earnings statistics)
     - births: Monthly birth registrations by registration and occurrence date
     - business_register: NI Business Register (IDBR) — annual VAT/PAYE business counts by industry, legal status, LGD
+    - census_tenure: Census household tenure (including private renting) by LGD, 2011 and 2021, and NI history from 1981
     - census_health: Census 2021 long-term health problem or disability and general health by LGD, DEA, HSCT and NI
     - claimant_count: Monthly Claimant Count (UC + JSA) by sex, age, and geography
     - composite_index: Northern Ireland Composite Economic Index (experimental quarterly economic indicator)
@@ -50,6 +51,12 @@ Available modules:
     - housing_bulletin: NI Housing Bulletin — quarterly social housing supply, stock, waiting list, homelessness, sales (DfC)
     - housing_statistics: NI Housing Statistics (annual) — estimated dwelling stock by tenure and district (DfC)
     - housing_stock: NI Housing Stock annual statistics by property type (DoF/LPS)
+    - new_dwellings: New dwelling starts and completions (quarterly, by LGD, development type and property type; LPS via OpenDataNI)
+    - household_income: Gross disposable household income per head, NI vs UK nations (ONS via PxStat GDHIPH)
+    - housing_indicators: PfG district housing indicators: housing-cost share (FRS), housing stress (waiting list), satisfaction with home (CHS)
+    - mortgage_cases: Annual High Court mortgage cases received/disposed and final orders by LGD (NICTS)
+    - property_vacancy: Quarterly property vacancy rates by LGD and sector (LPS; PxStat first, OpenDataNI for other quarters)
+    - property_sales: Sub-regional verified residential sales (quarterly) and descriptive sale-price statistics (annual) by LGD, ward and urban/rural (LPS)
     - public_confidence: Public Awareness of and Trust in Official Statistics (PCOS)
 
 Note:
@@ -153,6 +160,7 @@ from . import (
     baby_names,
     births,
     business_register,
+    census_tenure,
     claimant_count,
     composite_index,
     construction_output,
@@ -163,7 +171,9 @@ from . import (
     gender_based_violence,
     highest_qualification,
     homelessness,
+    household_income,
     housing_bulletin,
+    housing_indicators,
     housing_statistics,
     housing_stock,
     index_of_production,
@@ -173,11 +183,15 @@ from . import (
     marriages,
     material_footprint,
     migration,
+    mortgage_cases,
     neet,
+    new_dwellings,
     nics_pay,
     planning_statistics,
     population,
     population_projections,
+    property_sales,
+    property_vacancy,
     public_confidence,
     public_expenditure,
     quarterly_employment_survey,
@@ -205,6 +219,7 @@ __all__ = [
     "baby_names",
     "births",
     "business_register",
+    "census_tenure",
     "claimant_count",
     "composite_index",
     "construction_output",
@@ -215,21 +230,27 @@ __all__ = [
     "gender_based_violence",
     "highest_qualification",
     "homelessness",
+    "household_income",
+    "housing_indicators",
     "housing_bulletin",
     "housing_statistics",
     "housing_stock",
     "index_of_production",
     "index_of_services",
     "labour_market",
+    "mortgage_cases",
     "life_expectancy",
     "marriages",
     "material_footprint",
     "migration",
     "neet",
+    "new_dwellings",
     "nics_pay",
     "planning_statistics",
     "population",
     "population_projections",
+    "property_sales",
+    "property_vacancy",
     "public_confidence",
     "public_expenditure",
     "quarterly_employment_survey",
