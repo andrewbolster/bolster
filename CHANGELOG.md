@@ -1,5 +1,9 @@
 # Changelog
 
+## \[0.14.0\] - 2026-12-19
+
+- feat: property market data (sales, rents, mortgages, building activity) (#2546)
+
 ## \[0.13.10\] - 2026-12-18
 
 - feat(nisra): add primary school-level enrolments, 2009/10 onward (#2542)
