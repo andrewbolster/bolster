@@ -44,11 +44,13 @@ registration vs. occurrence date.
 
 .. note::
 
-   ``get_latest_births()`` returns a ``dict`` of two DataFrames (keys
-   ``"registration"`` and ``"occurrence"``) by default, because ``event_type``
-   defaults to ``"both"``. Pass ``event_type="registration"`` or
-   ``"occurrence"`` for a single DataFrame. ``sex`` includes ``"Persons"``, the
-   total of the other two, so filter it out before summing.
+   ``get_latest_births()`` returns a single DataFrame of registrations by
+   default (``event_type="registration"``). Pass ``event_type="occurrence"`` for
+   births by date of birth, or ``event_type="both"`` for a ``dict`` of the two
+   DataFrames (keys ``"registration"`` and ``"occurrence"``);
+   ``get_latest_births_frame()`` stacks both into one DataFrame. ``sex``
+   includes ``"Persons"``, the total of the other two, so filter it out before
+   summing.
 
 .. code-block:: python
 

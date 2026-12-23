@@ -19,13 +19,6 @@ is an identical copy added after the existing columns, and the old column stays.
      - How you find out
      - Since
      - Earliest removal
-   * - ``nisra.births.get_latest_births()`` called without ``event_type`` returns a ``dict`` of two
-       DataFrames (``event_type="both"``).
-     - ``nisra.births.get_latest_births_frame()``: one DataFrame with a trailing ``event_type`` column
-       (``"registration"`` / ``"occurrence"``). To keep the dict, pass ``event_type="both"``.
-     - ``FutureWarning`` only when ``event_type`` is omitted; an explicit ``event_type`` never warns.
-     - next release (0.13.2)
-     - a future release, not before 0.14.0
    * - ``ni_house_price_index.get_hpi_by_lgd()`` returns a wide frame with tuple column names such as
        ``("Belfast", "Index")``.
      - ``ni_house_price_index.get_hpi_by_lgd_long()``: ``period``, ``lgd``, ``lgd_code``, ``measure``
@@ -49,6 +42,14 @@ is an identical copy added after the existing columns, and the old column stays.
      - next release (0.13.2)
      - a future release, not before 0.14.0
 
+Already changed
+---------------
+
+``nisra.births.get_latest_births()`` called without ``event_type`` now returns the registration
+DataFrame. Before the release that made this change it returned a ``dict`` of two DataFrames and emitted a
+``FutureWarning``. To keep the dict, pass ``event_type="both"``; for both event types in one DataFrame,
+use ``get_latest_births_frame()``.
+
 Migrating
 ---------
 
@@ -57,11 +58,11 @@ Migrating
     from bolster.data_sources import ni_house_price_index
     from bolster.data_sources.nisra import births
 
-    # births: one frame instead of a dict
+    # births: the default is now the registration frame; both event types in one frame:
     frame = births.get_latest_births_frame()
     registrations = frame[frame["event_type"] == "registration"]
 
-    # or keep the dict, silently
+    # or keep the old dict
     both = births.get_latest_births(event_type="both")
 
     # house price index: tidy long frame, joinable on lgd_code
