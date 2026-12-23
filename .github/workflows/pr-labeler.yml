@@ -87,8 +87,10 @@ jobs:
           // human's manual version:* override — e.g. a data-source PR
           // re-labeled version:patch per AGENTS.md's judgment-call policy.
           // Only a newly-detected breaking commit is allowed to override an
-          // existing version label, since silently missing a major bump is
-          // the one failure mode that must never happen.
+          // existing version label, since silently missing a breaking-change
+          // bump is the one failure mode that must never happen. The one
+          // exception is a human-set version:major, which is a deliberate
+          // decision and is never downgraded.
           const existingLabels = await github.rest.issues.listLabelsOnIssue({
             owner,
             repo,
@@ -101,14 +103,18 @@ jobs:
           const hasExistingVersionLabel = versionLabels.length > 0;
 
           if (hasBreakingCommit) {
-            labelsToAdd.push('version:major', 'breaking-change', 'constitutional-review');
+            // This project bumps the MINOR version for a change that breaks
+            // previous behaviour or interfaces (x.y.z -> x.(y+1).z). Major is
+            // reserved for a deliberate human decision.
+            labelsToAdd.push('breaking-change', 'constitutional-review');
+            if (!versionLabels.includes('version:major')) {
+              labelsToAdd.push('version:minor');
+            }
           }
-          // Standard semver mapping, matching release-logic.yml's own
-          // commit-message analysis: a new feature is minor, a breaking
-          // change is major (handled above). version:minor here is exactly
-          // right and no longer fights the gate the way it used to — the
-          // gate now blocks major (block_major), not minor, so a feat: PR's
-          // own label doesn't override anything it shouldn't.
+          // Mapping, matching release-logic.yml's own commit-message
+          // analysis: a new feature is minor and a breaking change is also
+          // minor (handled above). The block_major gate only stops an
+          // explicit version:major, so none of these labels fight it.
           //
           // None of this mechanical title-based classification runs if a
           // version:* label is already present (and no breaking commit was
@@ -169,8 +175,8 @@ jobs:
       with:
         script: |
           const labels = [
-            { name: 'version:major', color: 'd73a4a', description: 'Breaking changes - major version bump' },
-            { name: 'version:minor', color: 'a2eeef', description: 'New features - minor version bump' },
+            { name: 'version:major', color: 'd73a4a', description: 'Deliberate major release - never inferred from commits' },
+            { name: 'version:minor', color: 'a2eeef', description: 'New features and breaking changes - minor version bump' },
             { name: 'version:patch', color: '0075ca', description: 'Bug fixes - patch version bump' },
             { name: 'version:skip', color: 'e4e669', description: 'Skip release - no version bump' },
             { name: 'breaking-change', color: 'd73a4a', description: 'Breaking changes' },

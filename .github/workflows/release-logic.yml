@@ -5,14 +5,14 @@ name: Release Logic (Reusable)
 # Inputs
 # ------
 # version_bump   : override bump type ('auto' means analyse commits)
-# block_major    : when true, a detected breaking change requires manual
-#                  workflow_dispatch instead of auto-releasing. Standard
-#                  semver mapping: fix:/other -> patch, feat: -> minor,
-#                  both auto-released and auto-merged unattended; only an
-#                  actual BREAKING CHANGE/`!:` commit bumps major, and
-#                  major is a deliberate human decision even when detected
-#                  (a bigger piece of work than an auto-release should ship
-#                  on its own), gated by this flag.
+# block_major    : when true, a major bump requires manual
+#                  workflow_dispatch instead of auto-releasing. Mapping:
+#                  fix:/other -> patch, feat: -> minor, and a breaking
+#                  change (an actual BREAKING CHANGE/`!:` commit) -> minor
+#                  too (x.y.z -> x.(y+1).z). All are auto-released and
+#                  auto-merged unattended. Major is only ever a deliberate
+#                  human decision (an explicit version:major label or a
+#                  workflow_dispatch), gated by this flag.
 # package_name   : PyPI package name (used in PR body installation snippet)
 # docs_url       : documentation URL (omitted from PR body when blank)
 # pypi_base_url  : PyPI package base URL, e.g. https://pypi.org/project/bolster
@@ -164,16 +164,15 @@ jobs:
                         return;
                       }
 
-                      // Standard semver mapping: fix:/other -> patch,
-                      // feat: -> minor, a breaking change -> major. A label
-                      // on the merged PR overrides commit-message detection
-                      // for patch/minor/major alike — including 'major',
-                      // which then hits the same gate below as an
-                      // auto-detected breaking change would.
+                      // Mapping: fix:/other -> patch, feat: -> minor, and a
+                      // breaking change -> minor as well (this project bumps
+                      // the minor version when previous behaviour or
+                      // interfaces break). A label on the merged PR overrides
+                      // commit-message detection for patch/minor/major alike
+                      // — including 'major', which hits the gate below.
                       let versionBump = labelOverride || 'patch';
                       if (!labelOverride) {
-                        if (hasBreakingChange) versionBump = 'major';
-                        else if (hasFeature) versionBump = 'minor';
+                        if (hasBreakingChange || hasFeature) versionBump = 'minor';
                       }
 
                       // Gate: major never auto-releases when block_major=true —
@@ -182,7 +181,7 @@ jobs:
                       // workflow_dispatch (the versionBumpInput branch above).
                       const blockMajor = '${{ inputs.block_major }}' === 'true';
                       if (versionBump === 'major' && blockMajor) {
-                        console.log(`${versionBump} bump detected (breaking change) — requires manual workflow_dispatch`);
+                        console.log(`${versionBump} bump requested — requires manual workflow_dispatch`);
                         core.setOutput('should_release', 'false');
                         return;
                       }
