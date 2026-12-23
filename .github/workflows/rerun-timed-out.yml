@@ -40,16 +40,41 @@ jobs:
           echo "Failed jobs: $failed_count, Timed-out jobs: $timed_out_count"
           echo "$failed" | jq -r '.[] | "  \(.name): \(.conclusion)"'
 
-      - name: Rerun failed jobs
-        if: >
-          steps.check.outputs.failed_count == '1' &&
-          steps.check.outputs.timed_out_count == '1'
+      # Live integrity tests hit real upstreams, and a slow spell makes a class
+      # fixture exceed the 120s per-test limit (pytest-timeout). That fails the
+      # job without the job itself timing out, so the check above misses it.
+      # Treat a run as a slow-upstream blip only if every failing test line in
+      # the short summary is such a timeout: any assertion failure or other
+      # error still leaves the run red.
+      - name: Check whether every failing test is a pytest timeout
+        id: timeouts
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUN_ID: ${{ github.event.workflow_run.id }}
           REPO: ${{ github.repository }}
         run: |
-          echo "Exactly one timed-out job — triggering rerun of failed jobs only."
+          lines=$(gh run view "$RUN_ID" --repo "$REPO" --log-failed \
+            | grep -E '(^|[[:space:]])(FAILED|ERROR) tests/' || true)
+
+          total=$(printf '%s\n' "$lines" | grep -c . || true)
+          other=$(printf '%s\n' "$lines" | grep -v 'Timeout (>' | grep -c . || true)
+
+          echo "Failing test lines: $total, not a pytest timeout: $other"
+          if [ "$total" -gt 0 ] && [ "$other" -eq 0 ]; then
+            echo "only_timeouts=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Rerun failed jobs
+        if: >
+          (steps.check.outputs.failed_count == '1' &&
+          steps.check.outputs.timed_out_count == '1') ||
+          steps.timeouts.outputs.only_timeouts == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          REPO: ${{ github.repository }}
+        run: |
+          echo "Only timeouts failed (one timed-out job, or every failing test hit the pytest timeout) — triggering rerun of failed jobs only."
           gh api \
             --method POST \
             "repos/$REPO/actions/runs/$RUN_ID/rerun-failed-jobs" \
