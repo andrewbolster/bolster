@@ -8,7 +8,7 @@ Week ending 2026-12-13. Starting points: NISRA monthly births and marriages (Nov
 |---|--------|--------|------------|--------|------------|
 | 1 | Births registered, Jan-Nov | 17,537 | 22,556 (2013) | -22.3%; -1.2% vs 2025 (17,749) | High |
 | 2 | Marriages registered, Jan-Nov | 7,157 | 6,697 (2025) | +6.9%; +4.7% vs 2019; -11.9% vs 2022 | Medium |
-| 3 | DVA theory tests, rolling 12 months to Nov | 103,303 | 92,611 (Nov 2025) | +11.6% (driver tests +1.7%) | Medium |
+| 3 | DVA theory tests, rolling 12 months to Nov | 103,303 | 92,611 (Nov 2025) | +11.5% (driver tests +1.7%) | Medium |
 
 ## 1. Births are at the lowest Jan-Nov level in the 2013-2026 run
 
@@ -21,7 +21,8 @@ Week ending 2026-12-13. Starting points: NISRA monthly births and marriages (Nov
 
 ```python
 from bolster.data_sources.nisra import births
-r = births.get_latest_births()["registration"]
+
+r = births.get_latest_births(event_type="registration")
 r = r[r.sex == "Persons"].set_index("month").births
 r = r[r.index.month <= 11]
 print(r.groupby(r.index.year).sum().loc[2013:])
@@ -45,6 +46,7 @@ November alone: 483 in 2026 against 400 in 2025 (+20.8%) and 412 in 2024. Novemb
 
 ```python
 from bolster.data_sources.nisra import marriages
+
 m = marriages.get_latest_marriages().dropna().set_index("date").marriages
 m = m[m.index.month <= 11]
 print(m.groupby(m.index.year).sum().loc[2013:])
@@ -65,15 +67,17 @@ Confidence: Medium. One year of increase after three of decline.
 | Vehicle | 956,527 | 950,760 | 980,981 | 982,405 | 959,459 |
 | Theory per driver test | 1.26 | 1.33 | 1.33 | 1.36 | 1.49 |
 
-Year-on-year to Nov 2026: theory +11.6%, driver +1.7%, vehicle -2.3%. The 2026 theory total is the highest in the series since 2014 (checked over every month).
+Year-on-year to Nov 2026: theory +11.5%, driver +1.7%, vehicle -2.3%. The 2026 theory total is the highest in the series since 2014 (checked over every month).
 
 ![DVA theory tests](img/3-dva-theory.svg)
 
 ```python
 from bolster.data_sources import dva
+
 d = dva.get_latest_all_tests()
 x = {k: d[k].set_index("date").rolling_12_month_total for k in ("theory", "driver", "vehicle")}
-for k, s in x.items(): print(k, s[s.index.month == 11].loc["2019":])
+for k, s in x.items():
+    print(k, s[s.index.month == 11].loc["2019":])
 ```
 
 Hypotheses: if theory tests are rising ahead of practical tests, driver tests should rise 6 to 12 months later (positive lag). Test: the correlation of year-on-year changes in the two series (2013 onward, excluding 2020-03 to 2022-06) is 0.83 at lag 0, 0.46 at lag 2, 0.20 at lag 4 and about 0 or below from lag 6. There is no evidence of a lead, so the gap is not explained by a simple pipeline. Alternatives, untested: more repeat theory attempts, or a practical-test capacity limit.
