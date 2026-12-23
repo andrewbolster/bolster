@@ -39,13 +39,12 @@ def both(monkeypatch):
 
 
 class TestBirths:
-    def test_default_call_warns_once_and_still_returns_the_dict(self, both):
-        with pytest.warns(FutureWarning, match="get_latest_births_frame") as record:
+    def test_default_call_returns_the_registration_frame_without_warning(self, both):
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
             result = births.get_latest_births()
-        assert len(record) == 1
-        assert "not before 0.14.0" in str(record[0].message)
-        assert record[0].filename == __file__  # attributed to the caller
-        assert isinstance(result, dict) and result is both
+        assert isinstance(result, pd.DataFrame)
+        assert result.equals(both["registration"])
 
     @pytest.mark.parametrize("event_type", ["both", "registration", "occurrence"])
     def test_explicit_event_type_never_warns(self, both, event_type):
@@ -74,9 +73,6 @@ class TestBirths:
         assert list(frame.columns) == ["month", "sex", "births", "event_type"]
         assert (frame["event_type"] == event_type).all()
         assert frame.drop(columns="event_type").equals(both[event_type])
-
-    def test_sentinel_repr(self):
-        assert repr(births._UNSET) == "<default 'both'>"
 
 
 # --- NI house price index ---------------------------------------------------------------------------------------
