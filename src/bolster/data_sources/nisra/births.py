@@ -49,7 +49,6 @@ Example:
 """
 
 import logging
-import warnings
 from datetime import datetime
 from pathlib import Path
 from typing import Literal
@@ -274,16 +273,6 @@ def _parse_births_table(
     return pd.DataFrame(data_rows)
 
 
-class _Unset:
-    """Sentinel type: ``event_type`` was not passed to :func:`get_latest_births`."""
-
-    def __repr__(self) -> str:
-        return "<default 'both'>"
-
-
-_UNSET = _Unset()
-
-
 def _download_latest(force_refresh: bool) -> Path:
     """Download (or reuse the cached copy of) the latest monthly births workbook."""
     excel_url = get_latest_births_publication_url()
@@ -296,7 +285,7 @@ def _download_latest(force_refresh: bool) -> Path:
 
 
 def get_latest_births(
-    event_type: Literal["registration", "occurrence", "both"] | _Unset = _UNSET,
+    event_type: Literal["registration", "occurrence", "both"] = "registration",
     force_refresh: bool = False,
 ) -> pd.DataFrame | dict[str, pd.DataFrame]:
     """Get the latest monthly births data.
@@ -309,14 +298,13 @@ def get_latest_births(
             - "registration": Births by month registered
             - "occurrence": Births by month of birth (occurrence)
             - "both": Return dict with both types
-            Omitting it behaves as ``"both"`` and emits a ``FutureWarning`` (see below).
+            Defaults to ``"registration"``, which returns a DataFrame.
         force_refresh: If True, bypass cache and download fresh data
 
     Returns:
-        **The default (``event_type="both"``) returns a ``dict``, not a DataFrame**, so
-        ``get_latest_births().columns`` raises ``AttributeError``; pass ``"registration"`` or
-        ``"occurrence"`` for a DataFrame, or use :func:`get_latest_births_frame` for both
-        event types in one DataFrame.
+        A single DataFrame for ``"registration"`` (the default) or ``"occurrence"``. ``"both"`` returns a
+        ``dict`` instead, so ``get_latest_births(event_type="both").columns`` raises ``AttributeError``;
+        use :func:`get_latest_births_frame` for both event types in one DataFrame.
 
         If event_type is "both": Dict with keys "registration" and "occurrence".
         Otherwise: Single DataFrame with columns:
@@ -330,11 +318,6 @@ def get_latest_births(
         NISRADataNotFoundError: If latest publication cannot be found
         NISRAValidationError: If file structure is unexpected
 
-    Warns:
-        FutureWarning: If ``event_type`` is not passed. The default return type will change in a
-            future release, not before 0.14.0. Pass ``event_type="both"`` to keep the dict, or call
-            :func:`get_latest_births_frame`. An explicit ``event_type`` never warns.
-
     Example:
         >>> # Get births by registration date
         >>> df = get_latest_births(event_type='registration')
@@ -346,17 +329,6 @@ def get_latest_births(
         >>> sorted(data.keys())
         ['occurrence', 'registration']
     """
-    if isinstance(event_type, _Unset):
-        warnings.warn(
-            "get_latest_births() called without event_type currently returns a dict of two DataFrames "
-            "(event_type='both'); the default return type will change in a future release, not before "
-            "0.14.0. Pass event_type='both' to keep the dict, or use get_latest_births_frame() for one "
-            "DataFrame with an event_type column.",
-            FutureWarning,
-            stacklevel=2,
-        )
-        event_type = "both"
-
     return parse_births_file(_download_latest(force_refresh), event_type=event_type)
 
 
