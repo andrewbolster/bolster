@@ -28,12 +28,12 @@ The system uses multiple signals to determine version bump:
 
 - `feat:` → **minor** version bump
 - `fix:` → **patch** version bump
-- `BREAKING CHANGE` or `!:` → **major** version bump
+- `BREAKING CHANGE` or `!:` → **minor** version bump (a change that breaks previous behaviour or interfaces is a minor bump, `x.y.z` → `x.(y+1).z`)
 - `docs:`, `chore:`, `ci:`, `style:`, `test:` → **skip release**
 
 #### 2. PR Labels (Override)
 
-- `version:major` → Force major bump
+- `version:major` → Force major bump (a deliberate decision: never inferred from commits, and blocked from auto-release; needs a manual workflow dispatch)
 - `version:minor` → Force minor bump
 - `version:patch` → Force patch bump
 - `version:skip` → Skip release entirely

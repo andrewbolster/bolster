@@ -23,8 +23,8 @@ Expected version bump: **Auto-detected based on changes**
 
 To override automatic detection, add one of these labels:
 
-- `version:major` - For breaking changes (1.0.0 → 2.0.0)
-- `version:minor` - For new features (1.0.0 → 1.1.0)
+- `version:minor` - For new features **and for breaking changes** (1.0.0 → 1.1.0)
+- `version:major` - Only as a deliberate decision, never for an ordinary breaking change (1.0.0 → 2.0.0)
 - `version:patch` - For bug fixes (1.0.0 → 1.0.1)
 - `version:skip` - Skip release (docs/CI only changes)
 

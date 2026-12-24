@@ -101,7 +101,8 @@ conventional-commit prefix:
 
 - `fix:` (or anything else release-worthy) → **patch**, auto-released and auto-merged unattended
 - `feat:` → **minor** by default, auto-released and auto-merged unattended
-- `feat!:` / `fix!:` / any `type!:`, or a `BREAKING CHANGE:` footer in the commit body → **major**, never auto-released — requires an explicit `workflow_dispatch` of "Automated Release" with `version_bump: major`
+- `feat!:` / `fix!:` / any `type!:`, or a `BREAKING CHANGE:` footer in the commit body → **minor** (`x.y.z` → `x.(y+1).z`), auto-released: a change that breaks previous behaviour or interfaces is a minor bump, wherever it lives. `pr-labeler.yml` applies `version:minor` and `breaking-change` for you
+- **major** is never inferred from commits and never auto-released: it needs a deliberate `version:major` label or an explicit `workflow_dispatch` of "Automated Release" with `version_bump: major`
 
 **Data-source nuance, not detected automatically** — apply a `version:patch`
 or `version:minor` label override on the PR before merge when the default
@@ -112,11 +113,6 @@ above doesn't fit:
   another `nisra/*` module) → **patch**, not minor.
 - A `feat:` PR adding the **first** module for a genuinely new provider →
   **minor**, matching the default (no override needed).
-- A breaking change confined entirely to files under
-  `src/bolster/data_sources/` for one existing module → **minor**, not
-  major.
-- A breaking change touching shared code (`utils/`, `cli.py`, a base class
-  used by ≥2 providers) → stays **major** (no override needed).
 
 If it's not clear-cut — is this really a new provider, is this change
 actually breaking — ask the user before merging rather than guessing. This
