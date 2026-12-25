@@ -1,6 +1,6 @@
 ---
 name: data-maintenance
-description: Monthly review of merged PRs to keep documentation current and surface shared utility candidates. Use for scheduled maintenance or "review last month's merges".
+description: Weekly review of merged PRs to keep documentation current and surface shared utility candidates. Use for scheduled maintenance or "review last month's merges".
 model: sonnet
 ---
 
