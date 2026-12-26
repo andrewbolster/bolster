@@ -83,6 +83,7 @@ from bs4 import BeautifulSoup
 
 from bolster.data_sources.nisra.pxstat import read_dataset
 from bolster.utils.embedded_downloads import clean_labels, coerce_numeric, read_tables
+from bolster.utils.frames import require_value
 from bolster.utils.web import LinkNotFoundError, find_academic_year_publication_link, is_url_host, session
 
 from ._base import NISRADataNotFoundError, NISRAValidationError
@@ -125,12 +126,14 @@ def _matrix_code(sector: str, geography: str) -> str:
 
 def _select_year(df: pd.DataFrame, academic_year: str | None, matrix: str) -> pd.DataFrame:
     """Keep one academic year, or raise if the matrix does not hold it."""
-    if academic_year is None:
-        return df
-    available = sorted(df["academic_year"].unique())
-    if academic_year not in available:
-        raise NISRADataNotFoundError(f"{matrix} has no data for {academic_year!r}; published years: {available}")
-    return df[df["academic_year"] == academic_year].reset_index(drop=True)
+    return require_value(
+        df,
+        "academic_year",
+        academic_year,
+        what=matrix,
+        error_cls=NISRADataNotFoundError,
+        available_label="published years",
+    )
 
 
 def _fetch_enrolments(sector: str, geography: str, force_refresh: bool = False) -> pd.DataFrame:

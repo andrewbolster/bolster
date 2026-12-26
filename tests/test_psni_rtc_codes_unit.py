@@ -138,14 +138,7 @@ class TestDatasetDiscovery:
             ),
         ]
 
-        class FakeResponse:
-            def raise_for_status(self):
-                return None
-
-            def json(self):
-                return {"success": True, "result": {"results": packages}}
-
-        monkeypatch.setattr(rtc.session, "get", lambda *args, **kwargs: FakeResponse())
+        monkeypatch.setattr(rtc, "fetch_json", lambda url: {"success": True, "result": {"results": packages}})
         assert rtc.get_available_years() == [2024, 2020, 2015]
 
 

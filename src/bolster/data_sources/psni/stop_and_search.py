@@ -36,10 +36,10 @@ import logging
 
 import pandas as pd
 
+from bolster.utils import ckan
 from bolster.utils.fallback import PinnedRelease, ResolvedUrl, mark_fallback, resolve_url
-from bolster.utils.web import session
 
-from ._base import PSNIDataNotFoundError, PSNIValidationError, download_file
+from ._base import PSNIDataNotFoundError, PSNIValidationError, download_file, fetch_json
 
 logger = logging.getLogger(__name__)
 
@@ -97,19 +97,9 @@ AGE_GROUP_ORDER = [
 
 def _discover_dataset_url() -> str:
     """Ask the OpenDataNI CKAN API for the stop and search CSV resource URL."""
-    resp = session.get(
-        f"{OPENDATANI_API}/package_show",
-        params={"id": DATASET_ID},
-        headers={"User-Agent": "bolster/1.0"},
-        timeout=30,
-    )
-    resp.raise_for_status()
-    data = resp.json()
+    resources = ckan.list_resources(DATASET_ID, fetch_json=fetch_json, error_cls=PSNIDataNotFoundError)
 
-    if not data.get("success"):
-        raise PSNIDataNotFoundError("the CKAN API returned an unsuccessful response")
-
-    for resource in data.get("result", {}).get("resources", []):
+    for resource in resources:
         if resource.get("format", "").upper() == "CSV":
             url = resource.get("url", "")
             if url:

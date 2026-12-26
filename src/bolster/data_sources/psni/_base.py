@@ -28,6 +28,7 @@ from pathlib import Path
 
 from bolster.utils.cache import CachedDownloader, DownloadError
 from bolster.utils.geography import lgd_code
+from bolster.utils.web import session
 
 logger = logging.getLogger(__name__)
 
@@ -187,6 +188,13 @@ def get_nuts_region_name(nuts3_code: str) -> str | None:
         'Derry City and Strabane'
     """
     return NUTS_REGION_NAMES.get(nuts3_code)
+
+
+def fetch_json(url: str):
+    """GET ``url`` through the shared session and return the parsed JSON (the fetcher :mod:`bolster.utils.ckan` takes)."""
+    resp = session.get(url, headers={"User-Agent": "bolster/1.0"}, timeout=30)
+    resp.raise_for_status()
+    return resp.json()
 
 
 def download_file(
