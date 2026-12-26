@@ -129,6 +129,11 @@ todo_include_todos = True
 
 # -- Options for HTML output -------------------------------------------
 
+# Canonical home of the documentation. Sphinx writes a <link rel="canonical"> on every page from this, so the
+# copy that the docs workflow also publishes to GitHub Pages (served under andrewbolster.info/bolster/) declares
+# the Read the Docs page as canonical instead of competing with it as a duplicate.
+html_baseurl = "https://bolster.readthedocs.io/en/latest/"
+
 # The theme to use for HTML and HTML Help pages
 html_theme = "sphinx_rtd_theme"
 
