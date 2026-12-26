@@ -87,23 +87,29 @@ class TestDataIntegrity:
         assert (totals <= 3_000_000).all(), f"Max NI total too high: {totals.max()}"
 
 
+# PPMY02T03 is about 20 MB of CSV: seconds at PxStat's normal speed, but several minutes when PxStat serves at
+# ~100 KB/s, which it does at times. Allow for that, and download once for the class.
+@pytest.mark.timeout(600)
 class TestVariantProjections:
     """Tests for variant projection scenarios."""
 
-    def test_variants_available(self):
-        df = population_projections.get_variant_projections(start_year=2025, end_year=2025)
-        assert len(df) > 0
-        assert "variant" in df.columns
+    @pytest.fixture(scope="class")
+    def variant_data(self):
+        """Download the variants matrix once (this also warms the on-disk cache for the filtered call)."""
+        return population_projections.get_variant_projections(start_year=2025, end_year=2025)
 
-    def test_filter_by_variant(self):
+    def test_variants_available(self, variant_data):
+        assert len(variant_data) > 0
+        assert "variant" in variant_data.columns
+
+    def test_filter_by_variant(self, variant_data):
         df = population_projections.get_variant_projections(variant="high fertility", start_year=2025, end_year=2026)
         assert len(df) > 0
         assert all("high fertility" in v.lower() for v in df["variant"].unique())
 
-    def test_variant_columns(self):
-        df = population_projections.get_variant_projections(start_year=2025, end_year=2025)
+    def test_variant_columns(self, variant_data):
         for col in ("year", "age_group", "sex", "variant", "population"):
-            assert col in df.columns
+            assert col in variant_data.columns
 
 
 class TestValidation:
