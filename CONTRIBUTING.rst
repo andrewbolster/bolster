@@ -182,7 +182,10 @@ prefixes:
 * ``fix:`` (or anything else release-worthy) → **patch**
 * ``feat:`` → **minor**, by default
 * ``feat!:`` / ``fix!:`` / any ``type!:``, or a ``BREAKING CHANGE:`` footer
-  in the commit body → **major**
+  in the commit body → **minor** too: a change that breaks previous behaviour
+  or interfaces bumps the minor version (``x.y.z`` → ``x.(y+1).z``), wherever
+  it lives. ``pr-labeler.yml`` applies ``version:minor`` and ``breaking-change``
+  for you.
 
 ``docs:``, ``ci:``, ``chore:``, ``style:`` and ``test:`` commits are skipped
 entirely (no release opens for a docs-only or CI-only change). ``refactor:``
@@ -205,10 +208,6 @@ to correct it:
   **patch**, not a minor, even though it's a ``feat:`` commit.
 * Adding the first module for a genuinely new provider stays a **minor** —
   the default is already correct here.
-* A breaking change confined to one existing provider's own module(s) is a
-  **minor**, not a major. A breaking change touching shared code
-  (``utils/``, ``cli.py``, a base class used by more than one provider)
-  stays a **major**.
 
 When it isn't clear-cut whether a provider counts as "new" or a change is
 genuinely "breaking," ask before merging rather than trusting the label —
@@ -227,9 +226,9 @@ PRs merge and you close it instead of merging, sync the version in a separate
 ``version`` and ``current_version``) so the next automatic bump starts from
 the right number.
 
-A detected **major** bump (a real breaking change) never auto-releases,
-even though it's detected — it's a deliberate decision and a bigger piece
-of work than an unattended release should ship on its own. Cut it via
+A **major** bump is never inferred from commits and never auto-releases: it
+is a deliberate decision and a bigger piece of work than an unattended release
+should ship on its own. Cut it via a ``version:major`` label on the PR or via
 GitHub Actions → **Automated Release** → **Run workflow**, choosing
 ``major`` explicitly. The same manual dispatch path also works for forcing
 a specific bump type outside the automatic detection, if ever needed.
