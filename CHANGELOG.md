@@ -1,5 +1,9 @@
 # Changelog
 
+## \[0.15.0\] - 2026-12-23
+
+- feat!: nisra.births.get_latest_births() returns the registration DataFrame by default (#2561)
+
 ## \[0.14.0\] - 2026-12-19
 
 - feat: property market data (sales, rents, mortgages, building activity) (#2546)
