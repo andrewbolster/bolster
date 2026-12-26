@@ -18,6 +18,7 @@ import pandas as pd
 from bolster.data_sources.ons_cpi import ONSDataError
 from bolster.utils.cache import CachedDownloader, bind_download_file
 from bolster.utils.excel import ExcelFile
+from bolster.utils.frames import require_value
 from bolster.utils.web import scrape_file_links
 
 logger = logging.getLogger(__name__)
@@ -109,9 +110,4 @@ def numeric(values: pd.Series, what: str) -> pd.Series:
 
 def require_period(df: pd.DataFrame, period: str | None, what: str) -> pd.DataFrame:
     """Keep one ``period`` (``"2026-09"``) or raise listing the published periods."""
-    if period is None:
-        return df
-    available = sorted(df["period"].unique().tolist())
-    if period not in available:
-        raise ONSDataNotFoundError(f"{what} has no data for {period!r}; published: {available}")
-    return df[df["period"] == period].reset_index(drop=True)
+    return require_value(df, "period", period, what=what, error_cls=ONSDataNotFoundError)

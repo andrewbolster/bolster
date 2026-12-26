@@ -231,6 +231,13 @@ the stubs cannot tell. Do not use it on parsed or untrusted input: it checks not
 | `get_lgd_boundaries()` | Cached GeoJSON FeatureCollection (properties `code`, `name`) from the ONS Dec 2024 BUC service; raises `LGDBoundaryError` rather than substituting another source |
 | `plot_lgd_choropleth(values)` | Plotly choropleth from `{district: value}` |
 
+### OpenDataNI (CKAN) lookups and period filters (`utils/ckan.py`, `utils/frames.py`)
+
+| Helper | Use |
+|---|---|
+| `ckan.list_resources(package_id, *, fetch_json, error_cls)`, `ckan.match_resource(...)`, `ckan.find_resource(...)`, `ckan.search_packages(query, *, fetch_json, error_cls)` (`utils.ckan`) | Find a dataset's files on the OpenDataNI portal by package id and resource *name*, never by a built URL. `fetch_json(url)` is yours (your provider's cached `download_file`, or the shared session), `error_cls` is your module's not-found error, and `match_error_cls` is raised when a name matches no resource or several. Callers keep their own caching, headers and pinned-fallback handling |
+| `require_value(df, column, value, *, what, error_cls, noun="data", available_label="published")` (`utils.frames`) | Keep the rows where `df[column] == value`, or raise `error_cls("<what> has no <noun> for <value>; <available_label>: [...]")` listing the sorted values the frame holds. `value=None` returns the frame unchanged. Normalise the caller's value first (`parse_financial_year`, period strings) and keep source-specific hints in the caller |
+
 ### Pinned fallbacks (`utils/fallback.py`)
 
 A module never substitutes a different release for the one it could not find. If it keeps a pinned earlier
