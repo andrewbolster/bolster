@@ -246,7 +246,7 @@ dev = [
     "httpx",
     "pytest-cov",
     "pytest-mock",
-    "ruff==0.17.6",
+    "ruff==0.17.8",
     "ty==1.5.0",
     "bandit>=1.7",
     "nbmake",
