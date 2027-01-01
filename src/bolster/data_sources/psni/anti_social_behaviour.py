@@ -97,10 +97,10 @@ from bolster.data_sources.nisra.pxstat import read_dataset
 from bolster.utils.excel import ExcelFile, body_rows, parse_count, read_table_by_title, sheet_titles
 from bolster.utils.geography import lgd_code, lgd_name
 from bolster.utils.text import clean_label, month_number, parse_financial_year
-from bolster.utils.timestamps import as_timestamp
 from bolster.utils.web import fetch_soup
 
 from ._base import PSNIDataNotFoundError, PSNIValidationError, download_file
+from ._periods import month_end, months_between, parse_period_columns, period_type
 
 logger = logging.getLogger(__name__)
 
@@ -113,7 +113,6 @@ _END_RE = re.compile(r"Period Ending\s+(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]+)\s
 _TITLE_RE = re.compile(r"^(?:Table\s+\d+|Pivot Table)\s")
 _TITLE_PREFIX_RE = re.compile(r"^(?:Table\s+\d+|Pivot Table)\s+")
 _TITLE_RANGE_RE = re.compile(r"\s+[A-Za-z]+\s+\d{4}\s+to\s+[A-Za-z]+\s+\d{4}$")
-_COLUMN_PERIOD_RE = re.compile(r"^([A-Za-z]{3,9})\s*['’]\s*(\d{2})\s*-\s*([A-Za-z]{3,9})\s*['’]\s*(\d{2})$")
 _NOTE_RE = re.compile(r"(?<=[A-Za-z])\d+(?:,\d+)*$")
 _UNASSIGNED_RE = re.compile(r"^no (?:policing )?district assigned$", re.IGNORECASE)
 _SUPPRESSED = frozenset({"-", "*", "[x]", ".", ".."})
@@ -161,24 +160,6 @@ GEOGRAPHIES: dict[str, Geography] = {
     "urban_rural": Geography("ASBUR", "Urban/Rural", "UR2015", "Urban Rural"),
     "ward": Geography("ASBWARD", "Ward (2014)", "Ward2014", "Ward"),
 }
-
-
-def _month_end(year: int, month: int) -> dt.date:
-    return as_timestamp(pd.Timestamp(year=year, month=month, day=1) + pd.offsets.MonthEnd(0)).date()
-
-
-def _months_between(start: dt.date, end: dt.date) -> int:
-    return (end.year - start.year) * 12 + end.month - start.month + 1
-
-
-def _period_type(start: dt.date, end: dt.date) -> str:
-    """``rolling_12_months``, ``financial_year`` or ``financial_year_to_date`` for a run of whole months."""
-    months = _months_between(start, end)
-    if months == 12:
-        return "financial_year" if start.month == 4 else "rolling_12_months"
-    if start.month == 4 and months < 12:
-        return "financial_year_to_date"
-    raise PSNIValidationError(f"Unrecognised period {start} to {end}: not 12 months or a financial year to date")
 
 
 def _edition_start(end: dt.date) -> dt.date:
@@ -232,7 +213,7 @@ def list_editions(force_refresh: bool = False) -> pd.DataFrame:
         {
             "period_start": pd.to_datetime(starts),
             "period_end": pd.to_datetime([e.end for e in editions]),
-            "period_type": [_period_type(s, e.end) for s, e in zip(starts, editions, strict=True)],
+            "period_type": [period_type(s, e.end) for s, e in zip(starts, editions, strict=True)],
             "format": [e.suffix.lstrip(".") for e in editions],
             "url": [e.url for e in editions],
         }
@@ -358,11 +339,10 @@ def _area_records(areas: list[_Area], col: int) -> list[dict]:
 
 
 def _column_period(label: str, where: str) -> tuple[dt.date, dt.date]:
-    match = _COLUMN_PERIOD_RE.match(clean_label(label))
-    if match is None:
+    period = parse_period_columns(clean_label(label))
+    if period is None:
         raise PSNIValidationError(f"Unrecognised period column {label!r} in {where}")
-    m1, y1, m2, y2 = match.groups()
-    return dt.date(2000 + int(y1), month_number(m1), 1), _month_end(2000 + int(y2), month_number(m2))
+    return period
 
 
 def _district_table(wanted: str, period: str | dt.date | None, force_refresh: bool) -> pd.DataFrame:
@@ -374,7 +354,7 @@ def _district_table(wanted: str, period: str | dt.date | None, force_refresh: bo
     periods = {
         col: _column_period(sheet.iat[header + 1, col], title)
         for col in range(1, sheet.shape[1])
-        if _COLUMN_PERIOD_RE.match(clean_label(sheet.iat[header + 1, col]))
+        if parse_period_columns(clean_label(sheet.iat[header + 1, col])) is not None
     }
     if len(periods) != 2:
         raise PSNIValidationError(f"Expected two period columns in {title}, found {len(periods)}")
@@ -388,7 +368,7 @@ def _district_table(wanted: str, period: str | dt.date | None, force_refresh: bo
         frames.append(pd.DataFrame(records))
         starts += [start] * len(records)
         ends += [stop] * len(records)
-        types += [_period_type(start, stop)] * len(records)
+        types += [period_type(start, stop)] * len(records)
     return _stamp(pd.concat(frames, ignore_index=True), starts, ends, types)
 
 
@@ -493,7 +473,7 @@ def get_monthly_total(period: str | dt.date | None = None, force_refresh: bool =
         raise PSNIValidationError(f"No months in {title}")
     _check_end(starts[-1], end, title)
     df = pd.DataFrame(records)
-    ends = [_month_end(s.year, s.month) for s in starts]
+    ends = [month_end(s.year, s.month) for s in starts]
     df.insert(0, "district", _NI)
     df["is_total"] = True
     return _stamp(df, starts, ends, ["month"] * len(df))
@@ -531,7 +511,7 @@ def get_monthly_by_district(period: str | dt.date | None = None, force_refresh: 
             raise PSNIValidationError(f"No calendar year above the first month of {title}")
         months[col] = dt.date(year, month_number(month_label), 1)
     ordered = list(months.values())
-    if not ordered or any(_months_between(a, b) != 2 for a, b in zip(ordered, ordered[1:], strict=False)):
+    if not ordered or any(months_between(a, b) != 2 for a, b in zip(ordered, ordered[1:], strict=False)):
         raise PSNIValidationError(f"Months of {title} are not consecutive")
     _check_end(ordered[-1], end, title)
     areas = _areas(sheet, header, list(months), title)
@@ -541,7 +521,7 @@ def get_monthly_by_district(period: str | dt.date | None = None, force_refresh: 
         records = _area_records(areas, col)
         frames.append(pd.DataFrame(records))
         starts += [month] * len(records)
-    ends = [_month_end(s.year, s.month) for s in starts]
+    ends = [month_end(s.year, s.month) for s in starts]
     return _stamp(pd.concat(frames, ignore_index=True), starts, ends, ["month"] * len(starts))
 
 

@@ -188,7 +188,7 @@ class TestDiscovery:
     def test_editions_newest_first_xlsx_preferred_and_unparseable_links_ignored(self, site):
         editions = uof.list_editions()
         assert list(editions.period_end.dt.date) == [dt.date(2026, 9, 30), dt.date(2025, 3, 31), dt.date(2023, 3, 31)]
-        assert list(editions.period_type) == ["rolling_oct_sep", "financial_year", "financial_year"]
+        assert list(editions.period_type) == ["rolling_12_months", "financial_year", "financial_year"]
         assert list(editions.format) == ["xlsx", "ods", "xlsx"]
         assert editions.url.str.startswith("https://www.psni.police.uk/").all()
 
@@ -226,7 +226,7 @@ class TestSummary:
     def test_both_periods_with_per_row_dates_and_types(self, site):
         df = uof.get_summary()
         assert set(df.period_end.dt.date) == {dt.date(2025, 9, 30), dt.date(2026, 9, 30)}
-        assert set(df.period_type) == {"rolling_oct_sep"}
+        assert set(df.period_type) == {"rolling_12_months"}
         assert set(df.year_ending) == {2025, 2026}
         assert df.period_start.min() == pd.Timestamp("2024-10-01")
         assert len(df) == 10

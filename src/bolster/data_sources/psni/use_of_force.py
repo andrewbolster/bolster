@@ -67,7 +67,6 @@ Example:
     >>> df[df.is_total & (df.force_type == "Total")][["period_start", "period_end", "uses"]]  # doctest: +SKIP
 """
 
-import calendar
 import datetime as dt
 import logging
 import re
@@ -84,6 +83,7 @@ from bolster.utils.text import clean_label, month_number
 from bolster.utils.web import fetch_soup, make_absolute_url
 
 from ._base import PSNIDataNotFoundError, PSNIValidationError, download_file
+from ._periods import parse_period_columns, period_type
 
 logger = logging.getLogger(__name__)
 
@@ -103,7 +103,6 @@ _TITLE_PERIOD_RE = re.compile(
 )
 _FOOTNOTE_RE = re.compile(r"\s*\(\d+(?:\s*,\s*\d+)*\)\s*$")
 _NUMBER_RE = re.compile(r"^\d[\d,]*(?:\.\d+)?$")
-_COLUMN_PERIOD_RE = re.compile(r"^([A-Za-z]{3,9})\s*(\d{2})\s*-\s*([A-Za-z]{3,9})\s*(\d{2})$")
 _SUPPRESSED = frozenset({"-", "*", "[x]", ".", "..", "<1%"})
 
 _TABLE_SUMMARY = "police use of force"
@@ -138,12 +137,6 @@ def _period_from_text(text: str) -> tuple[dt.date, dt.date] | None:
         except ValueError:
             continue
     return None
-
-
-def _period_type(start: dt.date, end: dt.date) -> str:
-    if (start.month, end.month) == (4, 3):
-        return "financial_year"
-    return f"rolling_{start:%b}_{end:%b}".lower()
 
 
 def _discover(force_refresh: bool = False) -> list[_Edition]:
@@ -187,7 +180,7 @@ def list_editions(force_refresh: bool = False) -> pd.DataFrame:
         {
             "period_start": pd.to_datetime([e.start for e in editions]),
             "period_end": pd.to_datetime([e.end for e in editions]),
-            "period_type": [_period_type(e.start, e.end) for e in editions],
+            "period_type": [period_type(e.start, e.end) for e in editions],
             "format": [e.suffix.lstrip(".") for e in editions],
             "url": [e.url for e in editions],
         }
@@ -262,7 +255,7 @@ def _stamp(df: pd.DataFrame, starts: Sequence[dt.date], ends: Sequence[dt.date])
         {
             "period_start": pd.to_datetime(list(starts)),
             "period_end": pd.to_datetime(list(ends)),
-            "period_type": [_period_type(s, e) for s, e in zip(starts, ends, strict=True)],
+            "period_type": [period_type(s, e) for s, e in zip(starts, ends, strict=True)],
             "year_start": [s.year for s in starts],
             "year_ending": [e.year for e in ends],
         },
@@ -343,15 +336,8 @@ def get_summary(period: str | dt.date | None = None, force_refresh: bool = False
     """
     workbook, _, _ = _open(period, force_refresh)
     title, sheet = _find_table(workbook, _TABLE_SUMMARY)
-    columns, rows = _matrix(sheet, title, lambda name: bool(_COLUMN_PERIOD_RE.match(name)))
-    periods = {}
-    for col, name in columns.items():
-        m1, y1, m2, y2 = cast("re.Match[str]", _COLUMN_PERIOD_RE.match(name)).groups()
-        end_year, end_month = 2000 + int(y2), month_number(m2)
-        periods[col] = (
-            dt.date(2000 + int(y1), month_number(m1), 1),
-            dt.date(end_year, end_month, calendar.monthrange(end_year, end_month)[1]),
-        )
+    columns, rows = _matrix(sheet, title, lambda name: parse_period_columns(name) is not None)
+    periods = {col: cast("tuple[dt.date, dt.date]", parse_period_columns(name)) for col, name in columns.items()}
     if not periods:
         raise PSNIValidationError(f"No period columns in {title}")
     records = []
