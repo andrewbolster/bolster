@@ -102,6 +102,11 @@ def get_latest_diagnostic_waiting_times(
         year: Optional calendar year filter.  If ``None`` all years returned.
         force_refresh: Bypass the on-disk PxStat cache and re-download.
 
+    Note:
+        The ``DWT`` matrix is about 90 MB of CSV. The first download takes about 15 seconds at PxStat's normal
+        speed and over 10 minutes when PxStat serves at ~100 KB/s; later calls read the on-disk cache. The
+        trust and year filters are applied after the whole matrix has been read.
+
     Returns:
         DataFrame with columns:
 
