@@ -17,10 +17,10 @@ value (100-nanosecond intervals since 0001-01-01 00:00:00 UTC); these are
 decoded via :func:`~bolster.data_sources.translink._base.net_ticks_to_timestamp`.
 
 Example:
-    >>> deps = get_departures_by_name("Shankill, Cambria Street", n=3)
-    >>> set(deps.columns) >= {"planned_departure", "actual_departure", "service", "destination"}
+    >>> deps = get_departures_by_name("Shankill, Cambria Street", n=3)  # doctest: +SKIP
+    >>> set(deps.columns) >= {"planned_departure", "actual_departure", "service", "destination"}  # doctest: +SKIP
     True
-    >>> len(deps) >= 1
+    >>> len(deps) >= 1  # doctest: +SKIP
     True
 """
 
@@ -428,6 +428,18 @@ def _greedy_assign_vehicles(pairs: list[tuple[int, int, "pd.Timedelta"]]) -> dic
     return dep_to_vehicle
 
 
+def _with_empty_vehicle_columns(deps: pd.DataFrame, enrich_stops: bool = False) -> pd.DataFrame:
+    """Add the live-vehicle columns, all empty, so a result with no vehicle matches has the documented columns."""
+    for col in ("vehicle_id", "vehicle_lat", "vehicle_lon", "vehicle_delay_s", "current_stop", "next_stop"):
+        deps[col] = None
+    deps["vehicle_scheduled_departure"] = pd.NaT
+    deps["vehicle_predicted_departure"] = pd.NaT
+    if enrich_stops:
+        deps["current_stop_name"] = None
+        deps["next_stop_name"] = None
+    return deps
+
+
 def get_departures_with_vehicles(
     stop_name: str,
     n: int = 5,
@@ -498,7 +510,7 @@ def get_departures_with_vehicles(
     dt_aware = as_timestamp(pd.Timestamp(dt))
     deps = get_departures_by_name(stop_name, n=n + 2, dt=dt)
     if deps.empty:
-        return deps
+        return _with_empty_vehicle_columns(deps, enrich_stops)
 
     # Collect lines present in departures to reduce VMI filtering work
     dep_lines = {_extract_line(s) for s in deps["service"].unique()}
@@ -512,11 +524,7 @@ def get_departures_with_vehicles(
         # No live vehicles on any line — return departures as-is with empty vehicle cols.
         # deps was over-fetched (n+2) to absorb a stale boundary row, so restore the
         # "next N" contract here too, not just on the vehicle-matched path below.
-        for col in ("vehicle_id", "vehicle_lat", "vehicle_lon", "vehicle_delay_s", "current_stop", "next_stop"):
-            deps[col] = None
-        deps["vehicle_scheduled_departure"] = pd.NaT
-        deps["vehicle_predicted_departure"] = pd.NaT
-        return deps.head(n).reset_index(drop=True)
+        return _with_empty_vehicle_columns(deps, enrich_stops).head(n).reset_index(drop=True)
 
     vehicles = pd.concat([v for v in all_vehicles if not v.empty], ignore_index=True)
 
