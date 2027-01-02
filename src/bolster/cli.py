@@ -9481,8 +9481,8 @@ def list_sources():
 
     click.echo("\nUSAGE EXAMPLES")
     click.echo("  bolster water-quality BT1 5GS              # Water quality by postcode")
-    click.echo("  bolster nisra deaths --dimension totals    # Weekly death registrations")
-    click.echo("  bolster dva --latest --summary             # DVA test statistics summary")
+    click.echo("  bolster nisra deaths --by totals           # Weekly death registrations")
+    click.echo("  bolster dva --period latest --summary      # DVA test statistics summary")
     click.echo("  bolster rss nisra-statistics               # Browse NISRA publications")
     click.echo("  bolster ni-executive --format json         # Executive data as JSON")
     click.echo("  bolster companies-house farset             # Search for Farset companies")

@@ -29,11 +29,15 @@ src/bolster/
 │   ├── fallback.py     # resolve_url, mark_fallback: strict-by-default pinned fallbacks (allow_fallback)
 │   ├── fuzzy.py        # fuzzy_match: stdlib fuzzy ranking of candidate strings
 │   ├── htmlwidgets.py  # extract_widgets, plotly_frame: Plotly data from R htmlwidgets pages
+│   ├── periods.py      # parse_period, select_rows, available_periods: one period grammar (2025, 2025Q3, 2026-10, 2025-03-07, 2023/24)
 │   ├── rss.py          # get_nisra_statistics_feed()
 │   ├── snapshots.py    # append_snapshot, read_snapshots: local sqlite store for polled live data
 │   ├── text.py         # clean_column_name, month_number, MONTH_TOKEN_PATTERN, financial_year_label, parse_financial_year, clean_label
 │   └── web.py          # HTTP session with retry logic; publication-link discovery
-└── cli.py              # Click-based CLI
+├── cli.py              # Click CLI: groups and the few hand-written commands
+├── cli_options.py      # --format/--export/--force-refresh, emit(), note()
+├── cli_spec.py         # Dataset/Choice/Time/Release/Filter/Param: declare a dataset, get its command
+└── cli_specs/          # one module of Dataset declarations per command group
 ```
 
 ### When to create subpackages
@@ -192,6 +196,14 @@ re-scraping a publication page by hand:
 The last two are used by `dfe/further_education_outcomes.py` and
 `nisra/teacher_vacancies_absence.py`; new academic-year modules should reuse
 them instead of re-implementing the year walk.
+
+### Periods (`utils/periods.py`)
+
+One grammar for "which time": `2025`, `2025Q3`, `2026-10`, `2025-03-07`, `2023/24` (plus `all`/`latest`). A period is an
+inclusive date interval and a row matches when its own interval lies wholly inside the request, so `2025` selects
+every month or quarter of 2025. Use `parse_period`, `select_rows(df, column, period, from_=, to=)` and
+`available_periods(df, column)` rather than writing another `_parse_month` or `_normalise_year`; the CLI's
+`--period/--from/--to` and `--list periods` are built on them.
 
 ### Fuzzy matching and local snapshots (`utils/fuzzy.py`, `utils/snapshots.py`)
 
@@ -375,7 +387,7 @@ Three specialized agents for the data source development lifecycle.
 1. **Implement in phases** — commit after each phase to enable safe rollback:
    - **Phase 1**: Core module in `src/bolster/data_sources/<source>/` + `__init__.py` exports. Commit: `feat(<name>): add core module`
    - **Phase 2**: Data integrity tests in `tests/test_<source>_<name>_integrity.py`. Run `uv run pytest tests/test_<source>_<name>_integrity.py -v` — must pass. Commit: `test(<name>): add integrity tests`
-   - **Phase 3**: CLI command in `src/bolster/cli.py` + README coverage table update. Commit: `feat(<name>): add CLI command and update README`
+   - **Phase 3**: CLI `Dataset` in `src/bolster/cli_specs/<group>.py` (see docs/data_source_development.rst) + README coverage table update. Commit: `feat(<name>): add CLI command and update README`
    - **Phase 4** (if applicable): Cross-validation tests against related datasets. Commit: `test(<name>): add cross-validation`
 1. **Quality checks** — before pushing:
    - `uv run pytest tests/ -q --no-cov` — ALL tests must pass, not just new ones
@@ -484,7 +496,7 @@ class TestValidation:
 
 ### Integration
 
-- \[ \] CLI command added and documented
+- \[ \] CLI `Dataset` declared in `cli_specs/` (or a hand-written command if it is not a dataset) and documented
 - \[ \] README coverage table updated
 - \[ \] Pre-commit checks pass
 - \[ \] `data-source-candidate` issue referenced with `Closes #NNN`
