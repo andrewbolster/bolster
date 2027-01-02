@@ -65,6 +65,7 @@ import pandas as pd
 from bolster.data_sources.nisra._base import NISRADataNotFoundError, NISRAValidationError
 from bolster.data_sources.nisra._opendatani import SUPPRESSED, download_resource
 from bolster.utils.excel import read_excel
+from bolster.utils.frames import require_value
 from bolster.utils.geography import lgd_name, with_lgd_code
 from bolster.utils.text import parse_financial_year
 
@@ -139,10 +140,7 @@ def _require_year(df: pd.DataFrame, financial_year: str | None, what: str) -> pd
     if financial_year is None:
         return df
     wanted = parse_financial_year(financial_year)[0]
-    available = sorted(df["financial_year"].unique().tolist())
-    if wanted not in available:
-        raise NISRADataNotFoundError(f"{what} has no data for {wanted!r}; published: {available}")
-    return df[df["financial_year"] == wanted].reset_index(drop=True)
+    return require_value(df, "financial_year", wanted, what=what, error_cls=NISRADataNotFoundError)
 
 
 def _parse_block(raw: pd.DataFrame, first_cell: str, what: str) -> tuple[list[tuple[str, str | None, dict]], dict]:

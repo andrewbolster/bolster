@@ -35,6 +35,7 @@ import pandas as pd
 
 from bolster.data_sources.nisra._base import NISRADataNotFoundError
 from bolster.data_sources.nisra.pxstat import read_dataset
+from bolster.utils.frames import require_value
 
 #: The ``TS031`` tenure label for renting from a private landlord or letting agency.
 PRIVATE_RENTED = "Rented from: Private landlord or letting agency"
@@ -42,12 +43,7 @@ PRIVATE_RENTED = "Rented from: Private landlord or letting agency"
 
 def _require_year(df: pd.DataFrame, year: int | None, matrix: str) -> pd.DataFrame:
     """Keep one census year or raise listing the years the cube holds."""
-    if year is None:
-        return df
-    available = sorted(df["year"].unique().tolist())
-    if year not in available:
-        raise NISRADataNotFoundError(f"{matrix} has no data for {year!r}; published: {available}")
-    return df[df["year"] == year].reset_index(drop=True)
+    return require_value(df, "year", year, what=matrix, error_cls=NISRADataNotFoundError)
 
 
 def get_household_tenure_by_lgd(year: int | None = None, force_refresh: bool = False) -> pd.DataFrame:

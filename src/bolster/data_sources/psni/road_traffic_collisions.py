@@ -59,12 +59,13 @@ from typing import Literal
 
 import pandas as pd
 
-from bolster.utils.web import session
+from bolster.utils import ckan
 
 from ._base import (
     PSNIDataNotFoundError,
     PSNIValidationError,
     download_file,
+    fetch_json,
     get_lgd_code,
     get_nuts3_code,
 )
@@ -240,20 +241,14 @@ def _get_available_datasets() -> list[dict]:
         PSNIDataNotFoundError: If API request fails
     """
     try:
-        resp = session.get(
-            f"{OPENDATANI_API}/package_search",
-            params={"q": "police recorded injury road traffic collision northern ireland", "rows": 50},
-            headers={"User-Agent": "bolster/1.0"},
-            timeout=30,
+        results = ckan.search_packages(
+            "police recorded injury road traffic collision northern ireland",
+            fetch_json=fetch_json,
+            error_cls=PSNIDataNotFoundError,
         )
-        resp.raise_for_status()
-        data = resp.json()
-
-        if not data.get("success"):
-            raise PSNIDataNotFoundError("OpenDataNI API returned unsuccessful response")
 
         datasets = []
-        for pkg in data["result"]["results"]:
+        for pkg in results:
             # Extract year from title or name
             title = pkg.get("title", "")
             name = pkg.get("name", "")
