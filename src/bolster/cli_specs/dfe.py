@@ -1,6 +1,10 @@
 """Dataset specs for `bolster dfe`."""
 
-from bolster.cli_spec import Choice, Dataset
+from functools import partial
+
+from bolster.cli_spec import Choice, Dataset, Time
+from bolster.data_sources.dfe import apprenticeships_ni as ani
+from bolster.data_sources.dfe import traineeships_ni as tni
 from bolster.data_sources.dfe.further_education_outcomes import (
     get_leaver_outcomes,
     get_leavers_working_by_lgd,
@@ -52,5 +56,51 @@ SPECS = (
         ),
         help="Qualifications gained at UK Higher Education Institutions: NI Analysis.",
         source="https://www.economy-ni.gov.uk/articles/higher-education-qualifications",
+    ),
+    Dataset(
+        "apprenticeships-ni",
+        choices=(
+            Choice(
+                "table",
+                {
+                    "lgd": ani.get_occupancy_by_lgd,
+                    "assembly-area": ani.get_occupancy_by_assembly_area,
+                    "lgd-by-type": ani.get_by_lgd_and_type,
+                    "stem": ani.get_stem_by_sex,
+                    "bulletin-starts-level": ani.get_bulletin_starts_by_level,
+                    "bulletin-starts-provider": ani.get_bulletin_starts_by_provider,
+                    "bulletin-quarterly": ani.get_participants_by_quarter,
+                    "bulletin-lgd": ani.get_participants_by_lgd,
+                    "bulletin-constituency": ani.get_participants_by_constituency,
+                },
+                default="lgd",
+            ),
+        ),
+        help="Apprenticeships NI occupancy, STEM and bulletin statistics.",
+    ),
+    Dataset(
+        "traineeships-ni",
+        choices=(
+            Choice(
+                "table",
+                {
+                    "starts-college": partial(tni.get_starts_by, "college"),
+                    "starts-sex": partial(tni.get_starts_by, "sex"),
+                    "starts-age-group": partial(tni.get_starts_by, "age_group"),
+                    "starts-stem": partial(tni.get_starts_by, "stem"),
+                    "starts-deprivation": partial(tni.get_starts_by, "deprivation"),
+                    "starts-lgd": partial(tni.get_starts_by, "lgd"),
+                    "starts-programme-length": partial(tni.get_starts_by, "programme_length"),
+                    "participants-sex": partial(tni.get_participants_by, "sex"),
+                    "participants-lgd": partial(tni.get_participants_by, "lgd"),
+                    "leaving-reasons": tni.get_leaving_reasons,
+                    "performance": tni.get_performance_rates,
+                    "tables": tni.list_tables,
+                },
+                default="starts-sex",
+            ),
+        ),
+        time=Time(param="academic_year"),
+        help="Traineeships NI starts, participants, leaving reasons and performance.",
     ),
 )

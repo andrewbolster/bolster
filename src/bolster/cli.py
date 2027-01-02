@@ -19,9 +19,7 @@ from .cli_specs import register_all
 from .data_sources import cso_property_market as cso_property_market_module
 from .data_sources import daera_agricultural_census as agri_census
 from .data_sources import daera_greenhouse_gas as ghg
-from .data_sources import eurostat_housing as eurostat_housing_module
 from .data_sources import gender_pay_gap
-from .data_sources import invest_ni as invest_ni_module
 from .data_sources.boe_base_rate import get_latest_data as get_boe_base_rate
 from .data_sources.boe_base_rate import get_rate_changes as get_boe_rate_changes
 from .data_sources.cineworld import get_cinema_listings
@@ -29,14 +27,10 @@ from .data_sources.companies_house import get_companies_house_records_that_might
 from .data_sources.daera_waste import get_latest_waste_statistics, validate_waste_data
 from .data_sources.dfc import child_maintenance as dfc_child_maintenance
 from .data_sources.dfe import higher_level_apprenticeships as dfe_higher_level_apprenticeships
-from .data_sources.dfi import ev_attitudes as dfi_ev_attitudes
 from .data_sources.dfi import planning_statistics as dfi_planning_statistics
 from .data_sources.dfi import school_travel as dfi_school_travel
 from .data_sources.ecb_interest_rates import get_latest_data as get_ecb_interest_rates
 from .data_sources.ecb_interest_rates import get_rate_changes as get_ecb_rate_changes
-from .data_sources.ecb_mortgage_rates import AREAS as ECB_MORTGAGE_AREAS
-from .data_sources.ecb_mortgage_rates import get_house_purchase_rates as get_ecb_house_purchase_rates
-from .data_sources.ecb_mortgage_rates import get_house_purchase_volumes as get_ecb_house_purchase_volumes
 from .data_sources.electricity_renewables import get_latest_data as get_electricity_data
 from .data_sources.eoni import get_results as get_ni_election_results
 from .data_sources.health_ni import cancer_waiting_times as nisra_cancer
@@ -90,7 +84,6 @@ from .data_sources.nisra import registrar_general as nisra_registrar_general
 from .data_sources.nisra import respect_index as nisra_respect_index
 from .data_sources.nisra import school_enrolments as nisra_school_enrolments
 from .data_sources.nisra import school_level_enrolments as nisra_school_level_enrolments
-from .data_sources.nisra import suicide_statistics as nisra_suicide_statistics
 from .data_sources.nisra import teacher_workforce as nisra_teacher_workforce
 from .data_sources.nisra import work_quality as nisra_work_quality
 from .data_sources.nisra import workless_households as nisra_workless_households
@@ -1191,109 +1184,6 @@ _FRS_DATASETS = {
     "disability": ("get_disability_prevalence", "Disability prevalence by age group"),
     "disability-district": ("get_disability_by_district", "Disability prevalence by local government district"),
 }
-
-
-@dfc.command(name="frs")
-@click.option(
-    "--dataset",
-    type=click.Choice(sorted(_FRS_DATASETS), case_sensitive=False),
-    default="food-security-region",
-    help="Which table to retrieve (default: food-security-region)",
-)
-@click.option("--list-datasets", is_flag=True, help="List available datasets and exit")
-@click.option("--summary", is_flag=True, help="Show summary statistics only")
-@click.option("--save", help="Save data to file (specify filename)")
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["table", "csv", "json"], case_sensitive=False),
-    default="table",
-    help="Output format (default: table)",
-)
-def dfc_frs_cmd(dataset, list_datasets, summary, save, force_refresh, output_format):
-    """Family Resources Survey Report for Northern Ireland.
-
-    Annual DfC survey of household income, state support, tenure, caring
-    responsibilities, disability, and household food security. Northern
-    Ireland figures are published alongside UK comparators.
-
-    Examples:
-        List every available table::
-
-            bolster dfc frs --list-datasets
-
-        Food security by UK country and English region::
-
-            bolster dfc frs --dataset food-security-region
-
-        Housing tenure by local government district::
-
-            bolster dfc frs --dataset tenure-district --summary
-
-        Export the income breakdown::
-
-            bolster dfc frs --dataset income-sources --format csv --save income.csv
-
-    Data Notes:
-        - Machine-readable tables are published from the 2024/25 edition onwards
-        - ".." marks values suppressed for small sample sizes (returned as NaN)
-        - "-" marks negligible values (returned as 0.0)
-    """
-    from bolster.data_sources.dfc import family_resources_survey as frs
-
-    console = Console()
-
-    if list_datasets:
-        from rich.table import Table
-
-        table = Table(title="Family Resources Survey datasets")
-        table.add_column("Dataset", style="cyan")
-        table.add_column("Description")
-        for name, (_, description) in sorted(_FRS_DATASETS.items()):
-            table.add_row(name, description)
-        console.print(table)
-        return
-
-    accessor, description = _FRS_DATASETS[dataset.lower()]
-
-    try:
-        with console.status(f"[bold green]Downloading FRS {dataset}..."):
-            edition, _ = frs.find_latest_edition()
-            df = getattr(frs, accessor)(force_refresh=force_refresh)
-
-        if save:
-            if save.endswith(".json"):
-                df.to_json(save, orient="records", indent=2)
-            else:
-                df.to_csv(save, index=False)
-            console.print(f"[green]Saved {len(df)} rows to {save}[/green]")
-            return
-
-        if summary:
-            console.print(
-                Panel(
-                    f"[bold cyan]{description}[/bold cyan]\n"
-                    f"[green]Edition:[/green] {edition}\n"
-                    f"[green]Rows:[/green] {len(df):,}\n"
-                    f"[green]Columns:[/green] {', '.join(df.columns)}",
-                    title="Summary",
-                    border_style="cyan",
-                )
-            )
-            return
-
-        if output_format == "json":
-            click.echo(df.to_json(orient="records", indent=2))
-        elif output_format == "csv":
-            click.echo(df.to_csv(index=False))
-        else:
-            console.print(f"[bold blue]{description}[/bold blue] [dim](FRS {edition})[/dim]\n")
-            click.echo(df.to_string(index=False))
-
-    except Exception as e:
-        console.print(f"[red]Error: {e}[/red]")
-        raise SystemExit(1) from e
 
 
 @cli.group()
@@ -6234,48 +6124,6 @@ _SUICIDE_STATISTICS_TABLES = {
 }
 
 
-@nisra.command(name="suicide-statistics")
-@click.option(
-    "--table",
-    "table",
-    type=click.Choice(list(_SUICIDE_STATISTICS_TABLES), case_sensitive=False),
-    default="by-sex",
-    show_default=True,
-    help="Which table to read; 'notes' prints the publisher's Guidance, Notes and Correction Notice sheets",
-)
-@click.option("--year", type=int, default=None, help="Publication year (default: newest release)")
-@output_options
-@refresh_option
-def nisra_suicide_statistics_cmd(table, year, output_format, force_refresh, export):
-    r"""NISRA suicide statistics: suicides registered in Northern Ireland (annual).
-
-    \b
-    Every table of the annual workbook, as published: by sex, age, marital status,
-    district, HSC Trust, constituency, urban/rural class, deprivation quintile and
-    method, plus registration against occurrence year. Figures are by registration
-    year. A year that was not published is an error, never another year's data.
-
-    The publisher's guidance on reporting and use is shown on stderr with every
-    table and is available in full with --table notes.
-
-    Examples:
-        Registrations by sex with the three-year rolling average::
-
-            bolster nisra suicide-statistics
-
-        The publisher's own guidance and notes::
-
-            bolster nisra suicide-statistics --table notes
-
-    Source:
-        https://www.nisra.gov.uk/statistics/cause-death/suicide-deaths
-    """
-    Console(stderr=True).print(nisra_suicide_statistics.GUIDANCE_POINTER, markup=False, highlight=False)
-    fetch = getattr(nisra_suicide_statistics, _SUICIDE_STATISTICS_TABLES[table.lower()])
-    data = fetch(year=year, force_refresh=force_refresh)
-    emit(data, output_format, export)
-
-
 @nisra.command(name="baby-names")
 @click.option("--year", type=int, default=None, help="Filter by registration year")
 @click.option(
@@ -8598,54 +8446,6 @@ _PENSION_CREDIT_DATASETS = {
 }
 
 
-@dfc.command(name="pension-credit-takeup")
-@click.option(
-    "--dataset",
-    type=click.Choice([*_PENSION_CREDIT_DATASETS, "tables"], case_sensitive=False),
-    default="national",
-    show_default=True,
-    help="national: take-up by year (Tables 1-2). family-type, age, lgd, unclaimed-bands: latest year "
-    "(Tables 3-6). tables: list the workbook's tables",
-)
-@click.option("--year", type=int, help="Financial year start, such as 2023 for 2023/24 (default: every year published)")
-@output_options
-@refresh_option
-def dfc_pension_credit_takeup_cmd(dataset, year, output_format, force_refresh, export):
-    r"""Pension Credit take-up estimates for Northern Ireland (Department for Communities).
-
-    Annual estimates of the share of people entitled to Pension Credit who claim it, by caseload and by
-    expenditure. Rates are fractions, amounts are pounds per week, and only point estimates are published.
-    These are Official Statistics in Development: earlier years are revised in each edition.
-
-    \b
-    Examples:
-
-        National take-up for every year in the latest edition::
-
-            bolster dfc pension-credit-takeup
-
-        Take-up by Local Government District::
-
-            bolster dfc pension-credit-takeup --dataset lgd
-
-        The workbook's tables::
-
-            bolster dfc pension-credit-takeup --dataset tables
-
-    Source:
-        https://www.communities-ni.gov.uk/articles/pension-credit-statistics
-    """
-    from bolster.data_sources.dfc import pension_credit_takeup as pc
-
-    dataset = dataset.lower()
-    if dataset == "tables":
-        df = pc.list_tables(force_refresh=force_refresh)
-    else:
-        df = getattr(pc, _PENSION_CREDIT_DATASETS[dataset])(year=year, force_refresh=force_refresh)
-
-    emit(df, output_format, export)
-
-
 _GAMBLING_DATASETS = ("licences", "industry")
 
 
@@ -8761,147 +8561,6 @@ def education():
     Ireland (DE NI), including pupil suspension and expulsion statistics.
     """
     pass
-
-
-@dfe.command(name="apprenticeships-ni")
-@click.option(
-    "--dataset",
-    type=click.Choice(
-        [
-            "lgd",
-            "assembly-area",
-            "lgd-by-type",
-            "stem",
-            "bulletin-starts-level",
-            "bulletin-starts-provider",
-            "bulletin-quarterly",
-            "bulletin-lgd",
-            "bulletin-constituency",
-        ],
-        case_sensitive=False,
-    ),
-    default="lgd",
-    show_default=True,
-    help="lgd: occupancy by district and level. assembly-area: occupancy by Assembly Area and level. "
-    "lgd-by-type: ApprenticeshipsNI plus HLA starts and occupancy by district. stem: narrow-STEM by sex. "
-    "bulletin-*: tables from the latest Excel bulletin (starts by level or provider, quarterly participants, "
-    "participants by district or constituency).",
-)
-@output_options
-@refresh_option
-def dfe_apprenticeships_ni_cmd(dataset, output_format, force_refresh, export):
-    r"""ApprenticeshipsNI statistics from NISRA PxStat and the DfE Excel bulletin.
-
-    \b
-    Department for the Economy ApprenticeshipsNI occupancy by district,
-    Assembly Area and level, the combined ApprenticeshipsNI/HLA starts
-    and STEM-by-sex series, and starts and participants tables from the
-    latest bulletin workbook.
-
-    Examples:
-        Occupancy by district and level::
-
-            bolster dfe apprenticeships-ni
-
-        Narrow-STEM apprenticeships by sex::
-
-            bolster dfe apprenticeships-ni --dataset stem
-
-        Participants by parliamentary constituency in the latest quarter::
-
-            bolster dfe apprenticeships-ni --dataset bulletin-constituency
-
-    Source:
-        https://www.economy-ni.gov.uk/articles/apprenticeshipsni-statistics
-    """
-    from bolster.data_sources.dfe import apprenticeships_ni as ani
-
-    getters = {
-        "lgd": ani.get_occupancy_by_lgd,
-        "assembly-area": ani.get_occupancy_by_assembly_area,
-        "lgd-by-type": ani.get_by_lgd_and_type,
-        "stem": ani.get_stem_by_sex,
-    }
-    bulletin_getters = {
-        "bulletin-starts-level": ani.get_bulletin_starts_by_level,
-        "bulletin-starts-provider": ani.get_bulletin_starts_by_provider,
-        "bulletin-quarterly": ani.get_participants_by_quarter,
-        "bulletin-lgd": ani.get_participants_by_lgd,
-        "bulletin-constituency": ani.get_participants_by_constituency,
-    }
-
-    data = bulletin_getters[dataset](force_refresh=force_refresh) if dataset in bulletin_getters else getters[dataset]()
-
-    emit(data, output_format, export)
-
-
-@dfe.command(name="traineeships-ni")
-@click.option(
-    "--dataset",
-    type=click.Choice(
-        [
-            "starts-college",
-            "starts-sex",
-            "starts-age-group",
-            "starts-stem",
-            "starts-deprivation",
-            "starts-lgd",
-            "starts-programme-length",
-            "participants-sex",
-            "participants-lgd",
-            "leaving-reasons",
-            "performance",
-            "tables",
-        ],
-        case_sensitive=False,
-    ),
-    default="starts-sex",
-    show_default=True,
-    help="starts-*: starts by FE college, sex, age group, STEM, deprivation quintile, district or programme "
-    "length. participants-*: participants by sex or district. leaving-reasons: grouped reasons for leaving. "
-    "performance: final year retention, achievement and success rates. tables: list the workbook's tables.",
-)
-@click.option("--year", help="Academic year to keep, e.g. 2025/26 (an unpublished year is an error)")
-@output_options
-@refresh_option
-def dfe_traineeships_ni_cmd(dataset, year, output_format, force_refresh, export):
-    r"""Traineeships (Level 2) statistics from the DfE Excel tables.
-
-    \b
-    Department for the Economy Traineeships (Level 2) starts, participants,
-    reasons for leaving and final year performance, read from the latest
-    academic-year workbook.
-
-    Examples:
-        Starts by sex for every published academic year::
-
-            bolster dfe traineeships-ni
-
-        Starts by district in 2025/26::
-
-            bolster dfe traineeships-ni --dataset starts-lgd --year 2025/26
-
-    Source:
-        https://www.economy-ni.gov.uk/articles/traineeships-level-2-ni-statistics
-    """
-    from bolster.data_sources.dfe import traineeships_ni as tni
-
-    if dataset == "tables":
-        data = tni.list_tables(force_refresh=force_refresh)
-    elif dataset == "leaving-reasons":
-        data = tni.get_leaving_reasons(academic_year=year, force_refresh=force_refresh)
-    elif dataset == "performance":
-        data = tni.get_performance_rates(force_refresh=force_refresh)
-    elif dataset.startswith("participants-"):
-        data = tni.get_participants_by(
-            dataset.removeprefix("participants-"), academic_year=year, force_refresh=force_refresh
-        )
-    else:
-        data = tni.get_starts_by(
-            dataset.removeprefix("starts-").replace("-", "_"), academic_year=year, force_refresh=force_refresh
-        )
-
-    emit(data, output_format, export)
 
 
 @dfe.command(name="further-education-activity")
@@ -9154,70 +8813,6 @@ def dfi_school_travel_cmd(table, breakdown, question, list_questions, output_for
     emit(data, output_format, export)
 
 
-@dfi.command(name="ev-attitudes")
-@click.option(
-    "--dataset",
-    type=click.Choice(
-        [
-            "car-access",
-            "ev-ownership",
-            "purchase-likelihood",
-            "purchase-timing",
-            "encouragers",
-            "discouragers",
-            "charge-point-distance",
-        ],
-        case_sensitive=False,
-    ),
-    default="purchase-likelihood",
-    show_default=True,
-    help="car-access: own or have access to a car/van. ev-ownership: owned an electric vehicle. "
-    "purchase-likelihood: likelihood of buying one next. purchase-timing: when a purchase is likely. "
-    "encouragers / discouragers: options that would encourage / discourage a purchase. "
-    "charge-point-distance: furthest respondents would travel to a public charge point.",
-)
-@click.option("--survey-year", help="Keep one survey year, e.g. 2025/26 (error if not published)")
-@click.option("--breakdown", help="Keep one breakdown: all, age, sex, settlement, lgd, deprivation, disability, year")
-@output_options
-@refresh_option
-def dfi_ev_attitudes_cmd(dataset, survey_year, breakdown, output_format, force_refresh, export):
-    r"""Attitudes towards electric vehicles (Continuous Household Survey).
-
-    \b
-    Percentage of respondents giving each answer, with the unweighted base,
-    by age, sex, rural/urban, district, deprivation quintile and disability.
-    The workbook publishes no confidence intervals; cells suppressed for
-    disclosure are blank, never zero.
-
-    Examples:
-        Likelihood of buying an electric vehicle next::
-
-            bolster dfi ev-attitudes
-
-        Distance to a public charge point by district::
-
-            bolster dfi ev-attitudes --dataset charge-point-distance --breakdown lgd
-
-    Source:
-        https://www.infrastructure-ni.gov.uk/publications/attitudes-towards-electric-vehicles-northern-ireland-202526
-    """
-    getters = {
-        "car-access": dfi_ev_attitudes.get_car_access,
-        "ev-ownership": dfi_ev_attitudes.get_ev_ownership,
-        "purchase-likelihood": dfi_ev_attitudes.get_purchase_likelihood,
-        "purchase-timing": dfi_ev_attitudes.get_purchase_timing,
-        "encouragers": dfi_ev_attitudes.get_encouragers,
-        "discouragers": dfi_ev_attitudes.get_discouragers,
-        "charge-point-distance": dfi_ev_attitudes.get_charge_point_distance,
-    }
-
-    data = getters[dataset.lower()](survey_year=survey_year, force_refresh=force_refresh)
-    if breakdown:
-        data = data[data["breakdown"] == breakdown.lower()]
-
-    emit(data, output_format, export)
-
-
 @dfi.command(name="planning-statistics")
 @click.option(
     "--financial-year", help="Year such as 2025/26 (default: every published year); an unpublished year is an error"
@@ -9435,56 +9030,6 @@ _YOUTH_ENGAGEMENT_DATASETS = {
     "checks": "get_consistency_checks",
     "tables": "list_tables",
 }
-
-
-@justice.command(name="youth-engagement")
-@click.option(
-    "--dataset",
-    type=click.Choice(list(_YOUTH_ENGAGEMENT_DATASETS), case_sensitive=False),
-    default="referrals",
-    show_default=True,
-    help="Which table to read; checks compares totals across tables and tables lists the workbook's worksheets",
-)
-@click.option("--year", type=int, help="Start of the edition's financial year, e.g. 2025 for 2025/26 (default: latest)")
-@output_options
-@refresh_option
-def justice_youth_engagement_cmd(dataset, year, output_format, force_refresh, export):
-    r"""Youth Engagement statistics for Northern Ireland (Department of Justice).
-
-    \b
-    Annual counts of cases relating to young people aged 10 to 17 who came into
-    formal contact with the criminal justice system and were prosecuted by the
-    PPS, the referral decision, and the Youth Engagement clinic process that
-    follows. Counts are cases, not people, and exclude informal out of court
-    disposals such as Community Resolution Notices. Cases awaiting a PPS
-    decision have no outcome yet, so the latest year is incomplete.
-
-    \b
-    Examples:
-
-        Referral decisions by financial year::
-
-            bolster justice youth-engagement
-
-        Clinic outcomes by age at the date of offence::
-
-            bolster justice youth-engagement --dataset clinic-outcomes-age
-
-        Check that totals agree across the tables::
-
-            bolster justice youth-engagement --dataset checks
-
-    Source:
-        https://www.justice-ni.gov.uk/topics/statistics-and-research/youth-justice-statistics
-    """
-    from bolster.data_sources.justice import youth_engagement as ye
-
-    dataset = dataset.lower()
-    loader = getattr(ye, _YOUTH_ENGAGEMENT_DATASETS[dataset])
-    extra = {"respondent": dataset.removeprefix("survey-").replace("-", "_")} if dataset.startswith("survey-") else {}
-    data = loader(year=year, force_refresh=force_refresh, **extra)
-
-    emit(data, output_format, export)
 
 
 @justice.command(name="mortgages")
@@ -10243,44 +9788,6 @@ def uk_house_price_index_cmd(dataset, period, area_type, output_format, force_re
     emit(data, output_format, export)
 
 
-@cli.command(name="ecb-mortgage-rates")
-@click.option(
-    "--dataset",
-    type=click.Choice(["rates", "volumes"], case_sensitive=False),
-    default="rates",
-    show_default=True,
-    help="rates: new-business house-purchase rate (per cent). volumes: new-business volume (EUR million).",
-)
-@click.option(
-    "--area",
-    "areas",
-    multiple=True,
-    type=click.Choice(sorted(ECB_MORTGAGE_AREAS)),
-    help="ECB area code, repeatable (IE Ireland, U2 euro area); default both",
-)
-@click.option("--period", help="Month such as 2026-10; an unpublished month is an error")
-@output_options
-@refresh_option
-def ecb_mortgage_rates_cmd(dataset, areas, period, output_format, force_refresh, export):  # pragma: no cover
-    r"""ECB new-business house-purchase lending rates and volumes (Ireland, euro area).
-
-    \b
-    ECB MFI interest rate statistics (MIR): the annualised agreed rate on new
-    loans to households for house purchase, and the new-business volume.
-    Northern Ireland uses sterling and has no euro mortgage statistics.
-
-    Examples:
-        bolster ecb-mortgage-rates --area IE --period 2026-10
-        bolster ecb-mortgage-rates --dataset volumes
-
-    Source:
-        https://data.ecb.europa.eu/data/datasets/MIR/
-    """
-    loader = get_ecb_house_purchase_volumes if dataset == "volumes" else get_ecb_house_purchase_rates
-    data = loader(areas=list(areas) or None, period=period, force_refresh=force_refresh)
-    emit(data, output_format, export)
-
-
 @cli.command(name="cso-property-market")
 @click.option(
     "--dataset",
@@ -10345,98 +9852,6 @@ def cso_property_market_cmd(
         )
     else:
         data = module.get_new_dwelling_completions_annual(period=period, force_refresh=force_refresh)
-    emit(data, output_format, export)
-
-
-@cli.command(name="eurostat-housing")
-@click.option(
-    "--dataset",
-    type=click.Choice(["hpi", "rents", "overburden"]),
-    default="hpi",
-    show_default=True,
-    help=(
-        "hpi: house price index and rates of change (prc_hpi_q, quarterly). rents: HICP actual rental payments "
-        "(prc_hicp_minr, monthly). overburden: housing cost overburden rate (ilc_lvho07a, annual)."
-    ),
-)
-@click.option(
-    "--area",
-    "areas",
-    multiple=True,
-    type=click.Choice(sorted(eurostat_housing_module.AREAS)),
-    help="Eurostat geo code, repeatable (default all)",
-)
-@click.option("--period", help="One period (2026Q2, 2026-11, 2025); an unpublished period is an error")
-@output_options
-@refresh_option
-def eurostat_housing_cmd(dataset, areas, period, output_format, force_refresh, export):  # pragma: no cover
-    r"""Eurostat housing indicators: EU, euro area, Ireland and large member states.
-
-    \b
-    House price index (annual and quarterly change, new and existing
-    dwellings), HICP actual rentals for housing and the housing cost
-    overburden rate, each with Eurostat's observation flag (p provisional,
-    e estimated, b break in series).
-
-    Examples:
-        bolster eurostat-housing --area IE --area EU27_2020 --period 2026Q2
-        bolster eurostat-housing --dataset overburden --area IE
-
-    Source:
-        https://ec.europa.eu/eurostat/web/main/data/database
-    """
-    module = eurostat_housing_module
-    loader = {
-        "hpi": module.get_house_price_index,
-        "rents": module.get_rental_hicp,
-        "overburden": module.get_housing_cost_overburden,
-    }[dataset]
-    data = loader(areas=list(areas) or None, period=period, force_refresh=force_refresh)
-    emit(data, output_format, export)
-
-
-@cli.command(name="invest-ni")
-@click.option(
-    "--dataset",
-    type=click.Choice(["lgd", "sector", "published-offers", "published-by-lgd"], case_sensitive=False),
-    default="lgd",
-    show_default=True,
-    help="lgd/sector: ODS total tables incl. undisclosed offers. published-*: the disclosed offers in the XLSX detail.",
-)
-@click.option(
-    "--group-by",
-    type=click.Choice(["type_of_support", "sector", "ownership", "business_size"], case_sensitive=False),
-    help="Extra breakdown (only with --dataset published-by-lgd)",
-)
-@click.option("--financial-year", help="Year such as 2025/26; an unpublished year is an error")
-@output_options
-@refresh_option
-def invest_ni_cmd(dataset, group_by, financial_year, output_format, force_refresh, export):  # pragma: no cover
-    r"""Invest NI offers of financial assistance by district and financial year.
-
-    \b
-    Offers approved 2021/22 to 2025/26: number of offers, assistance offered,
-    investment promoted and jobs to be created. An offer is not a payment.
-    The total tables include offers that are not disclosed; the detail file
-    holds only the disclosed ones, so its sums are lower.
-
-    Examples:
-        bolster invest-ni --financial-year 2025/26
-        bolster invest-ni --dataset published-by-lgd --group-by sector
-
-    Source:
-        https://www.opendatani.gov.uk/@invest-northern-ireland/invest-ni-open-data-latest-5year
-    """
-    if dataset == "lgd":
-        data = invest_ni_module.get_offers_by_lgd(financial_year=financial_year, force_refresh=force_refresh)
-    elif dataset == "sector":
-        data = invest_ni_module.get_offers_by_sector(financial_year=financial_year, force_refresh=force_refresh)
-    elif dataset == "published-offers":
-        data = invest_ni_module.get_published_offers(financial_year=financial_year, force_refresh=force_refresh)
-    else:
-        data = invest_ni_module.get_published_offers_by_lgd(
-            group_by=group_by, financial_year=financial_year, force_refresh=force_refresh
-        )
     emit(data, output_format, export)
 
 

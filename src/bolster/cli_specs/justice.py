@@ -1,6 +1,9 @@
 """Dataset specs for `bolster justice`."""
 
-from bolster.cli_spec import Choice, Dataset, Time
+from functools import partial
+
+from bolster.cli_spec import Choice, Dataset, Time, accessors
+from bolster.data_sources.justice import youth_engagement as ye
 from bolster.data_sources.justice.reoffending import (
     get_reoffending_by_age_gender,
     get_reoffending_by_disposal,
@@ -55,5 +58,38 @@ SPECS = (
         time=Time(param="year"),
         help="Youth Justice Agency annual workload statistics for NI.",
         source="https://www.justice-ni.gov.uk/publications/youth-justice-agency-annual-workload-statistics-2025-26",
+    ),
+    Dataset(
+        "youth-engagement",
+        choices=(
+            Choice(
+                "table",
+                {
+                    **accessors(
+                        ye,
+                        {
+                            "referrals": "get_referral_outcomes",
+                            "referrals-gender": "get_referral_outcomes_by_gender",
+                            "referrals-age": "get_referral_outcomes_by_age",
+                            "other-outcome-reasons": "get_other_outcome_reasons",
+                            "clinic-outcomes": "get_clinic_outcomes",
+                            "clinic-outcomes-gender": "get_clinic_outcomes_by_gender",
+                            "clinic-outcomes-age": "get_clinic_outcomes_by_age",
+                            "removal-reasons": "get_removal_reasons",
+                            "stage-durations": "get_stage_durations",
+                            "legal-representation": "get_legal_representation",
+                            "victim-involvement": "get_victim_involvement",
+                            "checks": "get_consistency_checks",
+                            "tables": "list_tables",
+                        },
+                    ),
+                    "survey-young-person": partial(ye.get_clinic_survey, respondent="young_person"),
+                    "survey-parent-carer": partial(ye.get_clinic_survey, respondent="parent_carer"),
+                },
+                default="referrals",
+            ),
+        ),
+        time=Time(param="year"),
+        help="Youth Justice Agency youth engagement clinics and referrals.",
     ),
 )

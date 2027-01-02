@@ -1,6 +1,6 @@
 """Dataset specs for `bolster nisra`."""
 
-from bolster.cli_spec import Choice, Dataset, Time
+from bolster.cli_spec import Choice, Dataset, Time, accessors
 from bolster.data_sources.health_ni.diagnostic_waiting_times import get_latest_diagnostic_waiting_times
 from bolster.data_sources.health_ni.direct_payments import get_by_client_group, get_by_trust
 from bolster.data_sources.health_ni.health_visiting_reviews import (
@@ -15,6 +15,7 @@ from bolster.data_sources.health_ni.hospital_activity import (
     get_independent_sector_activity,
     get_theatre_usage,
 )
+from bolster.data_sources.nisra import suicide_statistics
 from bolster.data_sources.nisra.births import get_latest_births
 from bolster.data_sources.nisra.business_register import get_latest_data
 from bolster.data_sources.nisra.census_tenure import get_household_tenure_by_lgd, get_household_tenure_history
@@ -423,5 +424,41 @@ SPECS = (
         ),
         time=Time(param="year"),
         help="NISRA Individual Wellbeing Statistics.",
+    ),
+    Dataset(
+        "suicide-statistics",
+        choices=(
+            Choice(
+                "table",
+                accessors(
+                    suicide_statistics,
+                    {
+                        "by-sex": "get_suicides_by_sex",
+                        "by-sex-and-age": "get_suicides_by_sex_and_age",
+                        "by-marital-status": "get_suicides_by_marital_status",
+                        "rates": "get_suicide_rates",
+                        "by-occurrence-year": "get_suicides_by_occurrence_year",
+                        "median-days-to-register": "get_median_days_to_register",
+                        "by-lgd": "get_suicides_by_lgd",
+                        "by-hsc-trust": "get_suicides_by_hsc_trust",
+                        "hsc-trust-rates": "get_hsc_trust_rates",
+                        "by-constituency": "get_suicides_by_constituency",
+                        "by-urban-rural": "get_suicides_by_urban_rural",
+                        "by-deprivation": "get_suicides_by_deprivation",
+                        "rates-by-deprivation": "get_suicide_rates_by_deprivation",
+                        "by-method-and-sex": "get_suicides_by_method_and_sex",
+                        "by-method-and-age": "get_suicides_by_method_and_age",
+                        "by-method-and-hsc-trust": "get_suicides_by_method_and_hsc_trust",
+                        "occurring": "get_suicides_by_occurrence",
+                        "rates-registration-and-occurrence": "get_rates_by_registration_and_occurrence",
+                        "notes": "get_publisher_notes",
+                    },
+                ),
+                default="by-sex",
+            ),
+        ),
+        time=Time(param="year"),
+        notice=suicide_statistics.GUIDANCE_POINTER,
+        help="NISRA suicide statistics for Northern Ireland.",
     ),
 )

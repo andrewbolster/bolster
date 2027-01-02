@@ -29,8 +29,9 @@ from typing import TYPE_CHECKING, Any
 
 import click
 import pandas as pd
+from rich.markup import escape
 
-from .cli_options import ROLE_OUTPUT, ToolingOption, emit, output_options, refresh_option
+from .cli_options import ROLE_OUTPUT, ToolingOption, emit, note, output_options, refresh_option
 from .utils.periods import ALL, LATEST, PeriodError, available_periods, parse_period, select_rows
 
 if TYPE_CHECKING:
@@ -125,7 +126,10 @@ class Filter:
 
 @dataclass(frozen=True)
 class Dataset:
-    """Everything the CLI needs to know about one dataset."""
+    """Everything the CLI needs to know about one dataset.
+
+    ``notice`` is shown on stderr every time the command runs (safe-reporting guidance, provisional-data warnings).
+    """
 
     name: str
     loader: Callable[..., Any] | None = None
@@ -139,6 +143,7 @@ class Dataset:
     post: Callable[[Any, Mapping[str, Any]], Any] | None = None
     help: str | None = None
     notes: str | None = None
+    notice: str | None = None
     source: str | None = None
     options: tuple[click.Parameter, ...] = ()
     hidden: bool = False
@@ -153,6 +158,11 @@ class Dataset:
 
 
 # --------------------------------------------------------------------------------------------- introspection
+
+
+def accessors(module: types.ModuleType, names: Mapping[str, str]) -> dict[str, Callable[..., Any]]:
+    """Map selector values to the functions of ``module`` that serve them: ``{"by-sex": "get_suicides_by_sex"}``."""
+    return {value: getattr(module, attr) for value, attr in names.items()}
 
 
 def _hints(fn: Callable[..., Any]) -> dict[str, Any]:
@@ -174,6 +184,11 @@ def _click_type(ann: Any) -> tuple[Any, bool, bool]:
     """Return ``(click type, is_flag, multiple)`` for a loader annotation."""
     ann = _unwrap(ann)
     origin = typing.get_origin(ann)
+    if origin in (typing.Union, types.UnionType):
+        members = [a for a in typing.get_args(ann) if a is not type(None)]
+        sequence = next((a for a in members if typing.get_origin(a) in (list, tuple, set, frozenset)), None)
+        if sequence is not None:
+            return _click_type(sequence)
     if origin is typing.Literal:
         return click.Choice([str(a) for a in typing.get_args(ann)], case_sensitive=False), False, False
     if origin in (list, tuple, set, frozenset, collections.abc.Sequence):
@@ -470,7 +485,7 @@ def _coerce(value: Any, ann: Any) -> Any:
 def _call(fn: Callable[..., Any], values: Mapping[str, Any], force_refresh: bool) -> Any:
     accepted = inspect.signature(fn).parameters
     hints = _hints(fn)
-    args = {k: _coerce(v, hints.get(k)) for k, v in values.items() if k in accepted and v is not None}
+    args = {k: _coerce(v, hints.get(k)) for k, v in values.items() if k in accepted and v is not None and v != ()}
     if "force_refresh" in accepted:
         args["force_refresh"] = force_refresh
     return fn(**args)
@@ -566,6 +581,8 @@ def build_command(ds: Dataset) -> click.Command:
 
     def callback(output_format: str, export: str | None, force_refresh: bool, **kw: Any) -> None:
         ctx = click.get_current_context()
+        if ds.notice:
+            note(escape(ds.notice))
         what = kw.pop("list_what", None)
         summary = kw.pop("summary", False)
         if what is not None:

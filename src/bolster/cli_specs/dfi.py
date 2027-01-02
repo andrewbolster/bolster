@@ -1,6 +1,7 @@
 """Dataset specs for `bolster dfi`."""
 
-from bolster.cli_spec import Choice, Dataset
+from bolster.cli_spec import Choice, Dataset, Filter, Time
+from bolster.data_sources.dfi import ev_attitudes as dfi_ev_attitudes
 from bolster.data_sources.dfi.mais3_road_casualties import (
     get_admissions_by_road_user_and_severity,
     get_admissions_by_severity,
@@ -39,5 +40,26 @@ SPECS = (
         ),
         help="Clinically seriously injured (MAIS 3+) road casualties.",
         source="https://www.infrastructure-ni.gov.uk/articles/clinically-serious-injured-mais-3-road-casualties-northern-ireland",
+    ),
+    Dataset(
+        "ev-attitudes",
+        choices=(
+            Choice(
+                "table",
+                {
+                    "car-access": dfi_ev_attitudes.get_car_access,
+                    "ev-ownership": dfi_ev_attitudes.get_ev_ownership,
+                    "purchase-likelihood": dfi_ev_attitudes.get_purchase_likelihood,
+                    "purchase-timing": dfi_ev_attitudes.get_purchase_timing,
+                    "encouragers": dfi_ev_attitudes.get_encouragers,
+                    "discouragers": dfi_ev_attitudes.get_discouragers,
+                    "charge-point-distance": dfi_ev_attitudes.get_charge_point_distance,
+                },
+                default="purchase-likelihood",
+            ),
+        ),
+        time=Time(param="survey_year"),
+        filters=(Filter("breakdown", "breakdown"),),
+        help="DfI Electric Vehicle Attitudes survey.",
     ),
 )

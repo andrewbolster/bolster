@@ -254,3 +254,27 @@ def test_a_param_selector_without_a_default_does_not_filter():
 def test_a_function_selector_without_a_default_uses_the_first_value():
     ds = Dataset("x", choices=(Choice("table", {"sector": sector_a, "gas": gas_b}),))
     assert run(ds, "--format", "csv").output.splitlines()[0] == "sector,n"
+
+
+def test_an_unset_repeatable_option_is_not_passed_to_the_loader():
+    seen = {}
+
+    def loader(areas: list[str] | None = None, force_refresh: bool = False) -> pd.DataFrame:
+        seen["areas"] = areas
+        return pd.DataFrame({"a": [1]})
+
+    run(Dataset("m", loader), "--format", "csv")
+    assert seen["areas"] is None
+    run(Dataset("m", loader), "--areas", "IE", "--areas", "U2", "--format", "csv")
+    assert list(seen["areas"]) == ["IE", "U2"]
+
+
+def test_accessors_and_notice():
+    import types
+
+    mod = types.SimpleNamespace(get_a=sector_a, get_b=gas_b)
+    from bolster.cli_spec import accessors
+
+    assert accessors(mod, {"a": "get_a"}) == {"a": sector_a}  # ty: ignore[invalid-argument-type]
+    r = CliRunner().invoke(build_command(Dataset("n", plain, notice="Be careful [x]")), ["--format", "csv"])
+    assert "Be careful [x]" in r.output and r.exit_code == 0

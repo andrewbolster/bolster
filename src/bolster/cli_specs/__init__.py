@@ -7,6 +7,7 @@ import click
 from bolster.cli_spec import register
 
 GROUPS = {
+    "dfc": "dfc",
     "cli": "general",
     "daera": "daera",
     "dfe": "dfe",
