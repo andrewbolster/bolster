@@ -434,7 +434,7 @@ def _workbook_url(force_refresh: bool = False) -> str:
     try:
         soup = fetch_soup(_HUB_URL, force_refresh=force_refresh)
         editions = {}
-        for link in soup.find_all("a", href=True):
+        for link in soup.select("a[href]"):
             href = str(link["href"])
             if match := _PUBLICATION_RE.search(href.rstrip("/")):
                 editions[int(match.group(1))] = href
