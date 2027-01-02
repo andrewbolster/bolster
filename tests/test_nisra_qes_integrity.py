@@ -6,6 +6,7 @@ job series using real data from NISRA publications.
 
 import datetime
 
+import pandas as pd
 import pytest
 
 from bolster.data_sources.nisra import quarterly_employment_survey as qes
@@ -50,10 +51,9 @@ class TestQESIntegrity:
         # Q1 2005 to Q4 2025 = 84 quarters
         assert len(latest_qes) >= 80
 
-    def test_four_quarters_per_complete_year(self, latest_qes):
-        complete_years = latest_qes.groupby("year")["quarter"].count()
-        complete = complete_years[complete_years.index < datetime.datetime.now().year]
-        assert (complete == 4).all(), f"Missing quarters: {complete[complete != 4]}"
+    def test_quarters_are_contiguous(self, latest_qes):
+        q = pd.PeriodIndex(latest_qes["date"], freq="Q")
+        assert list(q) == list(pd.period_range(q[0], q[-1], freq="Q")), "Missing or duplicated quarters"
 
     def test_chronological_order(self, latest_qes):
         assert latest_qes["date"].is_monotonic_increasing

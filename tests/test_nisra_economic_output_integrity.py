@@ -6,6 +6,7 @@ Index of Services quarterly series using real data from NISRA publications.
 
 import datetime
 
+import pandas as pd
 import pytest
 
 from bolster.data_sources.nisra import index_of_production as iop
@@ -37,11 +38,9 @@ class TestIndexOfProductionIntegrity:
         # Q1 2005 to Q4 2025 = 84 quarters (update as new quarters land)
         assert len(latest_iop) >= 80
 
-    def test_four_quarters_per_year(self, latest_iop):
-        # Every complete year should have exactly 4 quarters
-        complete_years = latest_iop.groupby("year")["quarter"].count()
-        complete = complete_years[complete_years.index < datetime.datetime.now().year]
-        assert (complete == 4).all(), f"Missing quarters: {complete[complete != 4]}"
+    def test_quarters_are_contiguous(self, latest_iop):
+        q = pd.PeriodIndex(latest_iop["date"], freq="Q")
+        assert list(q) == list(pd.period_range(q[0], q[-1], freq="Q")), "Missing or duplicated quarters"
 
     def test_chronological_order(self, latest_iop):
         assert latest_iop["date"].is_monotonic_increasing
@@ -127,10 +126,9 @@ class TestIndexOfServicesIntegrity:
         current_year = datetime.datetime.now().year
         assert latest_ios["year"].max() >= current_year - 1
 
-    def test_four_quarters_per_year(self, latest_ios):
-        complete_years = latest_ios.groupby("year")["quarter"].count()
-        complete = complete_years[complete_years.index < datetime.datetime.now().year]
-        assert (complete == 4).all(), f"Missing quarters: {complete[complete != 4]}"
+    def test_quarters_are_contiguous(self, latest_ios):
+        q = pd.PeriodIndex(latest_ios["date"], freq="Q")
+        assert list(q) == list(pd.period_range(q[0], q[-1], freq="Q")), "Missing or duplicated quarters"
 
     def test_chronological_order(self, latest_ios):
         assert latest_ios["date"].is_monotonic_increasing
