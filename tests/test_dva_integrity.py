@@ -4,8 +4,7 @@ These tests validate the structure and consistency of DVA test statistics data.
 They use real data from the DVA monthly publications to ensure parsing is correct.
 """
 
-from datetime import datetime
-
+import pandas as pd
 import pytest
 
 from bolster.data_sources import dva
@@ -27,6 +26,11 @@ def driver_tests_data():
 def theory_tests_data():
     """Fetch theory tests data once for all tests."""
     return dva.get_latest_theory_tests(force_refresh=False)
+
+
+def _last_full_year(df):
+    """Most recent year for which December has been published."""
+    return df.loc[df["month"] == "December", "year"].max()
 
 
 class TestVehicleTestsIntegrity:
@@ -63,7 +67,8 @@ class TestVehicleTestsIntegrity:
     def test_vehicle_tests_year_range(self, vehicle_tests_data):
         """Verify that data covers expected year range (2014-present)."""
         assert vehicle_tests_data["year"].min() == 2014, "Data should start from 2014"
-        assert vehicle_tests_data["year"].max() >= datetime.now().year, "Data should include current year"
+        latest = vehicle_tests_data["date"].max()
+        assert latest >= pd.Timestamp.now() - pd.DateOffset(months=4), f"Data is stale, latest is {latest}"
 
 
 class TestDriverTestsIntegrity:
@@ -118,7 +123,7 @@ class TestHelperFunctions:
     @pytest.mark.network
     def test_get_tests_by_year(self, vehicle_tests_data):
         """Verify get_tests_by_year returns correct data."""
-        last_full_year = datetime.now().year - 1
+        last_full_year = _last_full_year(vehicle_tests_data)
         df_year = dva.get_tests_by_year(vehicle_tests_data, last_full_year)
         assert len(df_year) == 12, f"Should have 12 months for {last_full_year}"
         assert (df_year["year"] == last_full_year).all(), f"All rows should be from {last_full_year}"
@@ -126,7 +131,7 @@ class TestHelperFunctions:
     @pytest.mark.network
     def test_get_tests_by_month(self, vehicle_tests_data):
         """Verify get_tests_by_month returns correct data."""
-        last_full_year = datetime.now().year - 1
+        last_full_year = _last_full_year(vehicle_tests_data)
         df_jan = dva.get_tests_by_month(vehicle_tests_data, "January", last_full_year)
         assert len(df_jan) == 1, "Should have exactly 1 row"
         assert df_jan.iloc[0]["month"] == "January", "Month should be January"
@@ -143,7 +148,7 @@ class TestHelperFunctions:
     @pytest.mark.network
     def test_get_summary_statistics(self, vehicle_tests_data):
         """Verify summary statistics calculation."""
-        last_full_year = datetime.now().year - 1
+        last_full_year = _last_full_year(vehicle_tests_data)
         stats = dva.get_summary_statistics(vehicle_tests_data, start_year=last_full_year, end_year=last_full_year)
         assert "total_tests" in stats, "Should have total_tests"
         assert "monthly_mean" in stats, "Should have monthly_mean"
