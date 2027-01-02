@@ -24,4 +24,5 @@ def register_all(root: click.Group) -> None:
     """Add every declared dataset to its command group (``general`` goes on the root group)."""
     for group, module in GROUPS.items():
         target = root if group == "cli" else root.commands[group]
+        assert isinstance(target, click.Group), group
         register(target, *importlib.import_module(f".{module}", __name__).SPECS)
