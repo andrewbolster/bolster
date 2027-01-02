@@ -13919,8 +13919,17 @@ def dfe_apprenticeships_ni_cmd(dataset, output_format, force_refresh, save):
             "starts-programme-length",
             "participants-sex",
             "participants-lgd",
+            "participants-dependants",
+            "participants-disability",
+            "participants-ethnicity",
+            "participants-marital-status",
+            "participants-religion-brought-up",
+            "participants-religious-belief",
+            "participants-sexual-orientation",
             "leaving-reasons",
             "performance",
+            "performance-vocational",
+            "performance-essential-skills",
             "tables",
         ],
         case_sensitive=False,
@@ -13928,8 +13937,9 @@ def dfe_apprenticeships_ni_cmd(dataset, output_format, force_refresh, save):
     default="starts-sex",
     show_default=True,
     help="starts-*: starts by FE college, sex, age group, STEM, deprivation quintile, district or programme "
-    "length. participants-*: participants by sex or district. leaving-reasons: grouped reasons for leaving. "
-    "performance: final year retention, achievement and success rates. tables: list the workbook's tables.",
+    "length. participants-*: participants by sex, district or equality group. leaving-reasons: grouped reasons "
+    "for leaving. performance*: final year retention, achievement and success rates. tables: list the "
+    "workbook's tables.",
 )
 @click.option("--year", help="Academic year to keep, e.g. 2025/26 (an unpublished year is an error)")
 @click.option(
@@ -13973,9 +13983,15 @@ def dfe_traineeships_ni_cmd(dataset, year, output_format, force_refresh, save):
                 data = tni.get_leaving_reasons(academic_year=year, force_refresh=force_refresh)
             elif dataset == "performance":
                 data = tni.get_performance_rates(force_refresh=force_refresh)
+            elif dataset == "performance-vocational":
+                data = tni.get_vocational_performance_rates(force_refresh=force_refresh)
+            elif dataset == "performance-essential-skills":
+                data = tni.get_essential_skills_performance(force_refresh=force_refresh)
             elif dataset.startswith("participants-"):
                 data = tni.get_participants_by(
-                    dataset.removeprefix("participants-"), academic_year=year, force_refresh=force_refresh
+                    dataset.removeprefix("participants-").replace("-", "_"),
+                    academic_year=year,
+                    force_refresh=force_refresh,
                 )
             else:
                 data = tni.get_starts_by(

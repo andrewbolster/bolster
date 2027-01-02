@@ -5,23 +5,24 @@ delivered by the six Further Education colleges. The department publishes one wo
 year (33 sheets). The data is not in NISRA PxStat, so the workbook is the source; its link is discovered from
 the publication hub page and never guessed.
 
-Eleven of the workbook's tables are read, each located by its title rather than its sheet name:
+Twenty-one of the workbook's tables are read, each located by its title rather than its sheet name:
 
 ``Starts`` (A tables, five academic years)
     by FE college, sex, age group, STEM indicator, deprivation quintile, Local Government District and
     expected programme length.
 ``Participants`` (B tables, four academic years)
-    by sex and by Local Government District.
+    by sex and by Local Government District, and (S tables, five academic years) by dependants, disability,
+    ethnicity, marital status, religion brought up in, religious belief and sexual orientation.
 ``Leavers`` (B9)
     grouped reasons for leaving the programme.
 ``Performance`` (C1)
-    retention, achievement and success rates of final year students on the Traineeship qualification.
+    retention, achievement and success rates of final year students on the Traineeship qualification, its
+    vocational main component (C2) and Essential Skills literacy and numeracy by level (C3, C4).
 
 Not read: framework (A4, B4; 38 framework names that change between years), parliamentary constituency (A8,
 B8; the 2025/26 columns use revised boundaries and the workbook gives no constituency codes), participants by
-age, STEM and deprivation (B3, B5, B6; the same cuts as the starts tables), participants by college and year on
-programme (B1; 2025/26 only), vocational and Essential Skills performance (C2-C4) and the equality tables
-(S1-S7).
+age, STEM and deprivation (B3, B5, B6; the same cuts as the starts tables) and participants by college and year
+on programme (B1; 2025/26 only).
 
 Update Frequency: Annual (December, for the academic year that has just ended).
 Geographic Coverage: Northern Ireland; the district table covers NI-domiciled students only.
@@ -154,6 +155,18 @@ _PARTICIPANTS: dict[str, tuple[str, str, Callable[[str, str], dict[str, str]]]] 
         "Local Government District",
         _identify_lgd,
     ),
+    **{
+        dimension: (title, header, _identify_label(dimension))
+        for dimension, title, header in (
+            ("dependants", "traineeship participants by dependents", "Dependants"),
+            ("disability", "self-reported disability status of traineeship participants", "Disability Status"),
+            ("ethnicity", "ethnicity of traineeship participants", "Ethnicity"),
+            ("marital_status", "marital status of traineeship participants", "Marital Status"),
+            ("religion_brought_up", "religion brought up of traineeship participants", "Religion Brought Up In"),
+            ("religious_belief", "religious belief of traineeship participants", "Religious Belief"),
+            ("sexual_orientation", "sexual orientation of traineeship participants", "Sexual Orientation"),
+        )
+    },
 }
 _LEAVERS_TITLE = "grouped reasons for leaving the traineeship programme"
 _PERFORMANCE_TITLE = "performance rates for traineeship qualification of final year traineeship students"
@@ -167,6 +180,27 @@ _PERFORMANCE_COLUMNS = {
     "Retention Rate (%)": "retention_rate_pct",
     "Achievement Rate (%)": "achievement_rate_pct",
     "Success Rate (%)": "success_rate_pct",
+}
+
+_VOCATIONAL_TITLE = "performance rates for vocational qualification (main component) of final year traineeship students"
+_VOCATIONAL_COLUMNS = {
+    "Final Year Students (No.)": "final_year_students",
+    "Final Year Completers (No.)": "final_year_completers",
+    "Final Year Full Achievement (No.)": "final_year_full_achievement",
+    "Final Year Partial Achievement (No.)": "final_year_partial_achievement",
+    "Retention Rate (%)": "retention_rate_pct",
+    "Achievement Rate (%)": "achievement_rate_pct",
+    "Success Rate (%)": "success_rate_pct",
+}
+_ESSENTIAL_SKILLS_TITLE = "performance rates of final year essential skills {} traineeship enrolments by level"
+_ESSENTIAL_SKILLS_COLUMNS = {
+    "Final year Enrolments (No.)": "final_year_enrolments",
+    "Final year Completions (No.)": "final_year_completions",
+    "Qualifications - Full (No.)": "full_qualifications",
+    "Qualifications - Partial (No.)": "partial_qualifications",
+    "Retention rate (%)": "retention_rate_pct",
+    "Achievement rate (%)": "achievement_rate_pct",
+    "Success rate (%)": "success_rate_pct",
 }
 
 #: Dimensions accepted by :func:`get_starts_by`.
@@ -248,6 +282,9 @@ def _read_table(workbook: pd.ExcelFile, title: str) -> tuple[str, pd.DataFrame]:
         normalise=_normalise_title,
         error_cls=DfEDataNotFoundError,
         workbook_name="Traineeships",
+        # "None" is a published religion category, not a blank cell
+        keep_default_na=False,
+        na_values=[""],
     )
 
 
@@ -410,12 +447,14 @@ def get_starts_by(by: str, academic_year: str | None = None, force_refresh: bool
 
 
 def get_participants_by(by: str, academic_year: str | None = None, force_refresh: bool = False) -> pd.DataFrame:
-    """Traineeship participants (students enrolled during the year) by sex or district, latest workbook.
+    """Traineeship participants (students enrolled during the year) by one dimension, latest workbook.
 
-    Four academic years are published (the starts tables have five).
+    Sex and district cover four academic years; the equality dimensions cover five.
 
     Args:
-        by: One of :data:`PARTICIPANTS_DIMENSIONS`: ``sex`` or ``lgd`` (NI domiciles only).
+        by: One of :data:`PARTICIPANTS_DIMENSIONS`: ``sex``, ``lgd`` (NI domiciles only), ``dependants``,
+            ``disability``, ``ethnicity``, ``marital_status``, ``religion_brought_up``, ``religious_belief`` or
+            ``sexual_orientation``. The category column of an equality dimension is named after it.
         academic_year: Return only this year; an unpublished year raises.
         force_refresh: Bypass the page and download caches.
 
@@ -490,26 +529,94 @@ def get_performance_rates(force_refresh: bool = False) -> pd.DataFrame:
             publication's year.
     """
     workbook, edition = _open(force_refresh)
-    found, sheet = _read_table(workbook, _PERFORMANCE_TITLE)
+    return _performance_table(workbook, edition, _PERFORMANCE_TITLE, _PERFORMANCE_COLUMNS)
+
+
+def get_vocational_performance_rates(force_refresh: bool = False) -> pd.DataFrame:
+    """Performance of final year Traineeship students on the vocational qualification (main component).
+
+    Args:
+        force_refresh: Bypass the page and download caches.
+
+    Returns:
+        As :func:`get_performance_rates`, with ``final_year_full_achievement`` and
+        ``final_year_partial_achievement`` in place of the diploma, certificate, award and component counts.
+
+    Raises:
+        DfEDataNotFoundError: If the workbook or table cannot be found.
+        DfEValidationError: If the table layout or a value is not as expected, or its year is not the
+            publication's year.
+    """
+    workbook, edition = _open(force_refresh)
+    return _performance_table(workbook, edition, _VOCATIONAL_TITLE, _VOCATIONAL_COLUMNS)
+
+
+def _performance_table(workbook: pd.ExcelFile, edition: str, title: str, columns: dict[str, str]) -> pd.DataFrame:
+    """A single-year table whose one data row is labelled with the academic year."""
+    found, sheet = _read_table(workbook, title)
     where = f"table {found!r}"
     header, labels = _header(sheet, "Academic Year", where)
-    if sorted(labels.values()) != sorted(_PERFORMANCE_COLUMNS):
-        raise DfEValidationError(f"{where} has columns {list(labels.values())}, expected {list(_PERFORMANCE_COLUMNS)}")
     records = []
     for index, label in _body_rows(sheet, header):
         if label != edition:
             raise DfEValidationError(f"{where} is for {label!r}, but the publication is for {edition}")
         records.append(
-            {
-                "academic_year": label,
-                "year_start": int(label[:4]),
-                **{
-                    _PERFORMANCE_COLUMNS[name]: _count(sheet.iat[index, col], f"{where}, {name}")
-                    for col, name in labels.items()
-                },
-            }
+            {"academic_year": label, "year_start": int(label[:4]), **_rates(sheet, index, labels, columns, where)}
         )
     return _validated(pd.DataFrame(records), ["academic_year"], where)
+
+
+def _rates(
+    sheet: pd.DataFrame, index: int, labels: dict[int, str], columns: dict[str, str], where: str
+) -> dict[str, float]:
+    """The values of one row, keyed by output column name.
+
+    Raises:
+        DfEValidationError: If the table's columns are not exactly ``columns``.
+    """
+    if sorted(labels.values()) != sorted(columns):
+        raise DfEValidationError(f"{where} has columns {list(labels.values())}, expected {list(columns)}")
+    return {columns[name]: _count(sheet.iat[index, col], f"{where}, {name}") for col, name in labels.items()}
+
+
+def get_essential_skills_performance(force_refresh: bool = False) -> pd.DataFrame:
+    """Performance of final year Traineeship enrolments in Essential Skills literacy and numeracy, by level.
+
+    Counts are of enrolments, not students. The workbook carries the latest academic year only.
+
+    Args:
+        force_refresh: Bypass the page and download caches.
+
+    Returns:
+        DataFrame with ``academic_year``, ``year_start``, ``subject`` (``literacy`` or ``numeracy``),
+        ``level`` (``Entry Level``, ``Level 1``, ``Level 2`` and the table's ``Total``),
+        ``final_year_enrolments``, ``final_year_completions``, ``full_qualifications``,
+        ``partial_qualifications`` and ``retention_rate_pct``, ``achievement_rate_pct``, ``success_rate_pct``.
+
+    Raises:
+        DfEDataNotFoundError: If the workbook or a table cannot be found.
+        DfEValidationError: If a table layout or a value is not as expected, or its title is not for the
+            publication's year.
+    """
+    workbook, edition = _open(force_refresh)
+    records = []
+    for subject in ("literacy", "numeracy"):
+        found, sheet = _read_table(workbook, _ESSENTIAL_SKILLS_TITLE.format(subject))
+        where = f"table {found!r}"
+        if edition not in found:
+            raise DfEValidationError(f"{where} is not for the publication's year {edition}")
+        header, labels = _header(sheet, "Level", where)
+        for index, level in _body_rows(sheet, header):
+            records.append(
+                {
+                    "academic_year": edition,
+                    "year_start": int(edition[:4]),
+                    "subject": subject,
+                    "level": level,
+                    **_rates(sheet, index, labels, _ESSENTIAL_SKILLS_COLUMNS, where),
+                }
+            )
+    return _validated(pd.DataFrame(records), ["subject", "level"], "the Essential Skills tables")
 
 
 def validate_data(df: pd.DataFrame, key: list[str] | None = None) -> bool:
