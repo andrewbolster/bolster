@@ -6850,23 +6850,6 @@ def nisra_smoking_cessation_cmd(dataset, output_format, export, force_refresh):
         raise click.Abort() from e
 
 
-def _emit_ypbas_frame(data, output_format, save, label, console):
-    """Print or save a YPBAS frame (shared by the two ``ypbas-*`` commands)."""
-    console.print(f"[green]{label} retrieved successfully[/green]")
-    console.print(f"[cyan]Rows: {len(data)}[/cyan]")
-    if save:
-        if output_format == "json" or save.endswith(".json"):
-            data.to_json(save, orient="records", date_format="iso", indent=2)
-        else:
-            data.to_csv(save, index=False)
-        console.print(f"[green]Saved to: {save}[/green]")
-        return
-    if output_format == "json":
-        click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-    else:
-        click.echo(data.to_csv(index=False), nl=False)
-
-
 @nisra.command(name="ypbas-gambling")
 @click.option(
     "--table",
@@ -6877,16 +6860,9 @@ def _emit_ypbas_frame(data, output_format, save, label, console):
 @click.option("--all-tables", is_flag=True, help="Read all 15 tables, including the 2022 vs 2025 comparison sheets.")
 @click.option("--list-tables", "list_only", is_flag=True, help="List the workbook's tables and titles and exit.")
 @click.option("--survey-year", type=int, default=None, help="Survey year; only 2025 is published (others raise).")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--save", help="Save data to file (specify filename)")
-@click.option("--force-refresh", is_flag=True, help="Bypass the page and download caches")
-def nisra_ypbas_gambling_cmd(tables, all_tables, list_only, survey_year, output_format, save, force_refresh):
+@output_options
+@refresh_option
+def nisra_ypbas_gambling_cmd(tables, all_tables, list_only, survey_year, output_format, export, force_refresh):
     r"""Young Persons' Behaviour and Attitudes Survey 2025: gambling module (Department of Health).
 
     \b
@@ -6921,7 +6897,7 @@ def nisra_ypbas_gambling_cmd(tables, all_tables, list_only, survey_year, output_
                 data = yg.get_tables(list(tables), survey_year, force_refresh)
             else:
                 data = yg.get_participation(survey_year, force_refresh)
-        _emit_ypbas_frame(data, output_format, save, "YPBAS gambling data", console)
+        emit(data, output_format, export, title="YPBAS gambling data")
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
         console.print("\n[yellow]Troubleshooting:[/yellow]")
@@ -6941,16 +6917,9 @@ def nisra_ypbas_gambling_cmd(tables, all_tables, list_only, survey_year, output_
 @click.option("--table", "tables", multiple=True, help="Table id to read, repeatable (overrides --theme; not 29).")
 @click.option("--list-tables", "list_only", is_flag=True, help="List the workbook's tables and titles and exit.")
 @click.option("--survey-year", type=int, default=None, help="Survey year; only 2025 is published (others raise).")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--save", help="Save data to file (specify filename)")
-@click.option("--force-refresh", is_flag=True, help="Bypass the page and download caches")
-def nisra_ypbas_substance_use_cmd(theme, tables, list_only, survey_year, output_format, save, force_refresh):
+@output_options
+@refresh_option
+def nisra_ypbas_substance_use_cmd(theme, tables, list_only, survey_year, output_format, export, force_refresh):
     r"""Young Persons' Behaviour and Attitudes Survey 2025: smoking, e-cigarettes, alcohol, drugs (Dept of Health).
 
     \b
@@ -6987,7 +6956,7 @@ def nisra_ypbas_substance_use_cmd(theme, tables, list_only, survey_year, output_
                 data = ys.get_trends(survey_year, force_refresh)
             else:
                 data = ys.get_theme(theme, survey_year, force_refresh)
-        _emit_ypbas_frame(data, output_format, save, "YPBAS substance use data", console)
+        emit(data, output_format, export, title="YPBAS substance use data")
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
         console.print("\n[yellow]Troubleshooting:[/yellow]")
@@ -9036,16 +9005,9 @@ def nisra_property_vacancy_cmd(source, period, output_format, force_refresh, exp
     help="by-lgd: households by tenure and district (TS031, 2011 and 2021). history: NI by tenure 1981-2021 (TS001).",
 )
 @click.option("--year", type=int, help="Census year (by-lgd only); an unpublished year is an error")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_census_tenure_cmd(dataset, year, output_format, force_refresh, save):  # pragma: no cover
+@output_options
+@refresh_option
+def nisra_census_tenure_cmd(dataset, year, output_format, force_refresh, export):  # pragma: no cover
     r"""Census household tenure, including private renting, by district.
 
     \b
@@ -9066,7 +9028,7 @@ def nisra_census_tenure_cmd(dataset, year, output_format, force_refresh, save): 
                 data = nisra_census_tenure.get_household_tenure_history(force_refresh=force_refresh)
             else:
                 data = nisra_census_tenure.get_household_tenure_by_lgd(year=year, force_refresh=force_refresh)
-        _emit_frame(data, output_format, save, console)
+        emit(data, output_format, export)
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}", style="red")
         raise click.Abort() from e
@@ -9147,16 +9109,9 @@ def nisra_property_sales_cmd(dataset, period, year, output_format, force_refresh
     "households in housing stress (count). suitable: % satisfied with their home (CHS, with 95% CI).",
 )
 @click.option("--period", help="Period as published, e.g. 2025/26 or '2021/22 - 2023/24'; unpublished is an error")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_housing_indicators_cmd(dataset, period, output_format, force_refresh, save):  # pragma: no cover
+@output_options
+@refresh_option
+def nisra_housing_indicators_cmd(dataset, period, output_format, force_refresh, export):  # pragma: no cover
     r"""District housing affordability and pressure indicators (PfG, via PxStat).
 
     \b
@@ -9182,7 +9137,7 @@ def nisra_housing_indicators_cmd(dataset, period, output_format, force_refresh, 
     try:
         with console.status(f"[bold green]Downloading housing indicators ({dataset})..."):
             data = loaders[dataset](period=period, force_refresh=force_refresh)
-        _emit_frame(data, output_format, save, console)
+        emit(data, output_format, export)
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}", style="red")
         raise click.Abort() from e
@@ -9190,22 +9145,15 @@ def nisra_housing_indicators_cmd(dataset, period, output_format, force_refresh, 
 
 @nisra.command(name="household-income")
 @click.option("--year", type=int, help="Calendar year; an unpublished year is an error")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_household_income_cmd(year, output_format, force_refresh, save):  # pragma: no cover
+@output_options
+@refresh_option
+def nisra_household_income_cmd(year, output_format, force_refresh, export):  # pragma: no cover
     """Gross disposable household income per head (GBP, current prices) for NI and the UK nations."""
     console = Console()
     try:
         with console.status("[bold green]Downloading GDHI per head..."):
             data = nisra_household_income.get_gdhi_per_head(year=year, force_refresh=force_refresh)
-        _emit_frame(data, output_format, save, console)
+        emit(data, output_format, export)
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}", style="red")
         raise click.Abort() from e
@@ -9220,16 +9168,9 @@ def nisra_household_income_cmd(year, output_format, force_refresh, save):  # pra
     help="cases: received and disposed. orders: final orders by type.",
 )
 @click.option("--year", type=int, help="Calendar year; an unpublished year is an error")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_mortgage_cases_cmd(dataset, year, output_format, force_refresh, save):  # pragma: no cover
+@output_options
+@refresh_option
+def nisra_mortgage_cases_cmd(dataset, year, output_format, force_refresh, export):  # pragma: no cover
     """Annual High Court mortgage cases and final orders by district (NICTS)."""
     console = Console()
     loader = (
@@ -9240,7 +9181,7 @@ def nisra_mortgage_cases_cmd(dataset, year, output_format, force_refresh, save):
     try:
         with console.status(f"[bold green]Downloading mortgage {dataset}..."):
             data = loader(year=year, force_refresh=force_refresh)
-        _emit_frame(data, output_format, save, console)
+        emit(data, output_format, export)
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}", style="red")
         raise click.Abort() from e
@@ -10916,62 +10857,6 @@ def nisra_disease_prevalence_cmd(register, output_format, force_refresh, save, l
         raise click.Abort() from e
 
 
-def _emit_hsc_frame(console, data, output_format, save, title):
-    """Save or render an HSC frame, formatting dates and numerics generically."""
-    from rich.table import Table as RichTable
-
-    if save:
-        try:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-        except PermissionError:
-            console.print(f"[red]Error: Permission denied writing to {save}[/red]")
-            return
-        except Exception as e:
-            console.print(f"[red]Error saving file: {e}[/red]")
-            return
-
-    if output_format == "json":
-        click.echo(data.to_json(orient="records", indent=2))
-        return
-    if output_format == "csv":
-        click.echo(data.to_csv(index=False), nl=False)
-        return
-
-    rich_table = RichTable(title=title)
-    numeric = [column for column in data.columns if pd.api.types.is_numeric_dtype(data[column])]
-    for column in data.columns:
-        rich_table.add_column(
-            column.replace("_", " ").title(),
-            justify="right" if column in numeric else "left",
-            style="green" if column in numeric else "cyan",
-        )
-
-    for _, row in data.head(200).iterrows():
-        cells = []
-        for column in data.columns:
-            value = row[column]
-            if pd.isna(value):
-                cells.append("-")
-            elif isinstance(value, pd.Timestamp):
-                cells.append(value.date().isoformat())
-            elif column in numeric:
-                # Rates and shares would collapse to 0.1 at one decimal place; the
-                # pay-band view mixes them with absolute WTE in a single column
-                cells.append(f"{value:,.3f}" if 0 < abs(value) < 1 else f"{value:,.1f}")
-            else:
-                cells.append(str(value))
-        rich_table.add_row(*cells)
-
-    console.print(rich_table)
-    if len(data) > 200:
-        console.print(f"[dim](showing first 200 of {len(data):,} rows — use --save to export all)[/dim]")
-
-
 @nisra.command(name="hsc-workforce")
 @click.option(
     "--view",
@@ -10991,16 +10876,9 @@ def _emit_hsc_frame(console, data, output_format, save, title):
     show_default=True,
     help="Turnover series (--view turnover only)",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["table", "csv", "json"], case_sensitive=False),
-    default="table",
-    help="Output format (default: table)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_hsc_workforce_cmd(view, period, sub, measure, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def nisra_hsc_workforce_cmd(view, period, sub, measure, output_format, force_refresh, export):
     r"""NI HSC Workforce Statistics (Department of Health).
 
     \b
@@ -11062,7 +10940,7 @@ def nisra_hsc_workforce_cmd(view, period, sub, measure, output_format, force_ref
         console.print("[green]HSC workforce data retrieved successfully[/green]")
         console.print(f"[cyan]Rows: {len(data):,}[/cyan]")
 
-        _emit_hsc_frame(console, data, output_format, save, f"HSC Workforce ({view})")
+        emit(data, output_format, export, title=f"HSC Workforce ({view})")
 
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
@@ -11091,16 +10969,9 @@ def nisra_hsc_workforce_cmd(view, period, sub, measure, output_format, force_ref
     show_default=True,
     help="Doctor grade (--view doctors only)",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["table", "csv", "json"], case_sensitive=False),
-    default="table",
-    help="Output format (default: table)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_hsc_recruitment_cmd(view, period, sub, grade, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def nisra_hsc_recruitment_cmd(view, period, sub, grade, output_format, force_refresh, export):
     r"""NI HSC Active Recruitment Statistics (Department of Health).
 
     \b
@@ -11127,7 +10998,7 @@ def nisra_hsc_recruitment_cmd(view, period, sub, grade, output_format, force_ref
 
         Export the profession breakdown::
 
-            bolster nisra hsc-recruitment --view profession --format csv --save vacancies.csv
+            bolster nisra hsc-recruitment --view profession --format csv --export vacancies.csv
 
     Source:
         https://www.health-ni.gov.uk/articles/staff-vacancies
@@ -11162,7 +11033,7 @@ def nisra_hsc_recruitment_cmd(view, period, sub, grade, output_format, force_ref
         console.print("[green]HSC vacancy data retrieved successfully[/green]")
         console.print(f"[cyan]Rows: {len(data):,}[/cyan]")
 
-        _emit_hsc_frame(console, data, output_format, save, f"HSC Vacancies ({view})")
+        emit(data, output_format, export, title=f"HSC Vacancies ({view})")
 
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
@@ -11208,16 +11079,9 @@ def nisra_hsc_recruitment_cmd(view, period, sub, grade, output_format, force_ref
     show_default=True,
     help="Geography level; use 'none' for topics with a single NI-wide/UK-wide breakdown",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["table", "csv", "json"], case_sensitive=False),
-    default="table",
-    help="Output format (default: table)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_gms_cmd(view, cadence, topic, level, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def nisra_gms_cmd(view, cadence, topic, level, output_format, force_refresh, export):
     r"""NI General Medical Services (GMS) Statistics (BSO/FPS).
 
     \b
@@ -11298,7 +11162,7 @@ def nisra_gms_cmd(view, cadence, topic, level, output_format, force_refresh, sav
         console.print("[green]GMS data retrieved successfully[/green]")
         console.print(f"[cyan]Rows: {len(data):,}[/cyan]")
 
-        _emit_hsc_frame(console, data, output_format, save, f"GMS ({view})")
+        emit(data, output_format, export, title=f"GMS ({view})")
 
     except click.UsageError:
         raise
@@ -11336,16 +11200,9 @@ def nisra_gms_cmd(view, cadence, topic, level, output_format, force_refresh, sav
     help="Breakdown: quarterly activity takes trust, lgd or age_sex; quarterly practices trust or lgd; "
     "annual views trust, lgd, assembly_area or dea",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["table", "csv", "json"], case_sensitive=False),
-    default="table",
-    help="Output format (default: table)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download of the quarterly workbook even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_ophthalmic_cmd(view, measure, level, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def nisra_ophthalmic_cmd(view, measure, level, output_format, force_refresh, export):
     r"""NI General Ophthalmic Services (GOS) Statistics (BSO/FPS).
 
     \b
@@ -11409,7 +11266,7 @@ def nisra_ophthalmic_cmd(view, measure, level, output_format, force_refresh, sav
         console.print("[green]Ophthalmic services data retrieved successfully[/green]")
         console.print(f"[cyan]Rows: {len(data):,}[/cyan]")
 
-        _emit_hsc_frame(console, data, output_format, save, f"Ophthalmic services ({view})")
+        emit(data, output_format, export, title=f"Ophthalmic services ({view})")
 
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
@@ -11463,16 +11320,9 @@ def nisra_ophthalmic_cmd(view, measure, level, output_format, force_refresh, sav
     show_default=True,
     help="Annual series to compare with its Northern Ireland total (--view unallocated only)",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["table", "csv", "json"], case_sensitive=False),
-    default="table",
-    help="Output format (default: table)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download of the quarterly workbook even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_dental_cmd(view, measure, level, series, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def nisra_dental_cmd(view, measure, level, series, output_format, force_refresh, export):
     r"""NI General Dental Services (GDS) Statistics (BSO/FPS).
 
     \b
@@ -11539,7 +11389,7 @@ def nisra_dental_cmd(view, measure, level, series, output_format, force_refresh,
         console.print("[green]Dental services data retrieved successfully[/green]")
         console.print(f"[cyan]Rows: {len(data):,}[/cyan]")
 
-        _emit_hsc_frame(console, data, output_format, save, f"Dental services ({view})")
+        emit(data, output_format, export, title=f"Dental services ({view})")
 
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
@@ -11551,22 +11401,15 @@ def nisra_dental_cmd(view, measure, level, series, output_format, force_refresh,
 
 
 @nisra.command(name="quarterly-employment-survey")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["table", "csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
+@output_options
 @click.option(
     "--adjusted/--unadjusted",
     default=True,
     help="Use seasonally adjusted series (default: adjusted)",
 )
 @click.option("--year", type=int, default=None, help="Filter by year")
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_qes_cmd(output_format, adjusted, year, force_refresh, save):
+@refresh_option
+def nisra_qes_cmd(output_format, adjusted, year, force_refresh, export):
     r"""NISRA Quarterly Employment Survey (QES).
 
     \b
@@ -11580,7 +11423,7 @@ def nisra_qes_cmd(output_format, adjusted, year, force_refresh, save):
 
         Unadjusted series saved as JSON::
 
-            bolster nisra quarterly-employment-survey --unadjusted --format json --save qes.json
+            bolster nisra quarterly-employment-survey --unadjusted --format json --export qes.json
 
         Filter to 2024::
 
@@ -11604,16 +11447,7 @@ def nisra_qes_cmd(output_format, adjusted, year, force_refresh, save):
 
         console.print(f"[cyan]📊 {len(data):,} records[/cyan]")
 
-        if save:
-            if output_format == "json":
-                data.to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]✅ Saved to {save}[/green]")
-        elif output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False))
+        emit(data, output_format, export)
 
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
@@ -14237,16 +14071,9 @@ def dfi_mais3_cmd(table, output_format, force_refresh, export):
     type=click.Choice(["stats-category", "housing-type", "classification", "application-type"], case_sensitive=False),
     help="Split each council and year further (stats-category: Residential is the housing category)",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Bypass the cache and re-download")
-@click.option("--save", help="Save data to file (specify filename)")
-def dfi_planning_statistics_cmd(financial_year, by, output_format, force_refresh, save):  # pragma: no cover
+@output_options
+@refresh_option
+def dfi_planning_statistics_cmd(financial_year, by, output_format, force_refresh, export):  # pragma: no cover
     r"""Planning applications received, decided, approved and withdrawn by council.
 
     \b
@@ -14274,7 +14101,7 @@ def dfi_planning_statistics_cmd(financial_year, by, output_format, force_refresh
             data = dfi_planning_statistics.get_activity_by_council(
                 financial_year=financial_year, by=by.replace("-", "_") if by else None, force_refresh=force_refresh
             )
-        _emit_frame(data, output_format, save, console)
+        emit(data, output_format, export)
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}", style="red")
         console.print("   - A year the publisher does not issue is an error, not a fallback")
@@ -15680,21 +15507,6 @@ def ons_cpi_cmd(series_code, resolution, year, output_format, force_refresh, exp
         raise click.Abort() from e
 
 
-def _emit_frame(data, output_format, save, console):  # pragma: no cover
-    """Print a frame as CSV or JSON, or save it to ``save``."""
-    if save:
-        if output_format == "json" or save.endswith(".json"):
-            data.to_json(save, orient="records", indent=2, date_format="iso")
-        else:
-            data.to_csv(save, index=False)
-        console.print(f"[green]Saved {len(data)} rows to {save}[/green]")
-        return
-    if output_format == "json":
-        click.echo(data.to_json(orient="records", indent=2, date_format="iso"))
-    else:
-        click.echo(data.to_csv(index=False), nl=False)
-
-
 @cli.command(name="ons-private-rents")
 @click.option(
     "--dataset",
@@ -15717,17 +15529,10 @@ def _emit_frame(data, output_format, save, console):  # pragma: no cover
     show_default=True,
     help="Bedroom or dwelling-type breakdown (monthly only); every = all breakdowns",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Bypass cache and re-download.")
-@click.option("--save", help="Save data to file (specify filename)")
+@output_options
+@refresh_option
 def ons_private_rents_cmd(
-    dataset, period, area_type, breakdown, output_format, force_refresh, save
+    dataset, period, area_type, breakdown, output_format, force_refresh, export
 ):  # pragma: no cover
     r"""ONS Price Index of Private Rents (UK, nations, regions, local areas).
 
@@ -15759,7 +15564,7 @@ def ons_private_rents_cmd(
                 data = get_ons_historical_rents(period=period, force_refresh=force_refresh)
             else:
                 data = get_ons_long_run_rents(force_refresh=force_refresh)
-        _emit_frame(data, output_format, save, console)
+        emit(data, output_format, export)
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}", style="red")
         console.print("   - A month the publisher does not issue is an error, not a fallback")
@@ -15780,16 +15585,9 @@ def ons_private_rents_cmd(
     type=click.Choice(["uk", "great_britain", "country", "english_region"]),
     help="Keep one kind of area (countries-regions only)",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Bypass cache and re-download.")
-@click.option("--save", help="Save data to file (specify filename)")
-def uk_house_price_index_cmd(dataset, period, area_type, output_format, force_refresh, save):  # pragma: no cover
+@output_options
+@refresh_option
+def uk_house_price_index_cmd(dataset, period, area_type, output_format, force_refresh, export):  # pragma: no cover
     r"""ONS UK House Price Index by country and region, with NI districts.
 
     \b
@@ -15811,7 +15609,7 @@ def uk_house_price_index_cmd(dataset, period, area_type, output_format, force_re
                 data = get_uk_hpi_ni_districts(force_refresh=force_refresh)
             else:
                 data = get_uk_house_price_index(period=period, area_type=area_type, force_refresh=force_refresh)
-        _emit_frame(data, output_format, save, console)
+        emit(data, output_format, export)
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}", style="red")
         console.print("   - A month the publisher does not issue is an error, not a fallback")
@@ -15828,16 +15626,9 @@ def uk_house_price_index_cmd(dataset, period, area_type, output_format, force_re
 )
 @click.option("--period", help="Month such as 2026-10; an unpublished month is an error")
 @click.option("--start-year", type=int, default=2000, show_default=True, help="First calendar year to request")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Bypass cache and re-download.")
-@click.option("--save", help="Save data to file (specify filename)")
-def boe_mortgage_market_cmd(dataset, period, start_year, output_format, force_refresh, save):  # pragma: no cover
+@output_options
+@refresh_option
+def boe_mortgage_market_cmd(dataset, period, start_year, output_format, force_refresh, export):  # pragma: no cover
     r"""Bank of England quoted mortgage rates and mortgage approvals (UK).
 
     \b
@@ -15857,7 +15648,7 @@ def boe_mortgage_market_cmd(dataset, period, start_year, output_format, force_re
         with console.status("[bold green]Downloading Bank of England mortgage data..."):
             loader = get_boe_mortgage_approvals if dataset == "approvals" else get_boe_quoted_mortgage_rates
             data = loader(period=period, start_year=start_year, force_refresh=force_refresh)
-        _emit_frame(data, output_format, save, console)
+        emit(data, output_format, export)
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}", style="red")
         console.print("   - A month the publisher does not issue is an error, not a fallback")
@@ -15880,16 +15671,9 @@ def boe_mortgage_market_cmd(dataset, period, start_year, output_format, force_re
     help="ECB area code, repeatable (IE Ireland, U2 euro area); default both",
 )
 @click.option("--period", help="Month such as 2026-10; an unpublished month is an error")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Bypass cache and re-download.")
-@click.option("--save", help="Save data to file (specify filename)")
-def ecb_mortgage_rates_cmd(dataset, areas, period, output_format, force_refresh, save):  # pragma: no cover
+@output_options
+@refresh_option
+def ecb_mortgage_rates_cmd(dataset, areas, period, output_format, force_refresh, export):  # pragma: no cover
     r"""ECB new-business house-purchase lending rates and volumes (Ireland, euro area).
 
     \b
@@ -15909,7 +15693,7 @@ def ecb_mortgage_rates_cmd(dataset, areas, period, output_format, force_refresh,
         with console.status("[bold green]Downloading ECB MIR data..."):
             loader = get_ecb_house_purchase_volumes if dataset == "volumes" else get_ecb_house_purchase_rates
             data = loader(areas=list(areas) or None, period=period, force_refresh=force_refresh)
-        _emit_frame(data, output_format, save, console)
+        emit(data, output_format, export)
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}", style="red")
         console.print("   - A month the publisher does not issue is an error, not a fallback")
@@ -15940,17 +15724,10 @@ def ecb_mortgage_rates_cmd(dataset, areas, period, output_format, force_refresh,
     help="RTB rent frequency",
 )
 @click.option("--period", help="One period (2026-10, 2026Q3, 2025); an unpublished period is an error")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Bypass cache and re-download.")
-@click.option("--save", help="Save data to file (specify filename)")
+@output_options
+@refresh_option
 def cso_property_market_cmd(
-    dataset, area, base, frequency, period, output_format, force_refresh, save
+    dataset, area, base, frequency, period, output_format, force_refresh, export
 ):  # pragma: no cover
     r"""Ireland (Republic) house prices, RTB rents and new dwelling completions (CSO).
 
@@ -15990,7 +15767,7 @@ def cso_property_market_cmd(
                 )
             else:
                 data = module.get_new_dwelling_completions_annual(period=period, force_refresh=force_refresh)
-        _emit_frame(data, output_format, save, console)
+        emit(data, output_format, export)
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}", style="red")
         console.print("   - A period the publisher does not issue is an error, not a fallback")
@@ -16016,16 +15793,9 @@ def cso_property_market_cmd(
     help="Eurostat geo code, repeatable (default all)",
 )
 @click.option("--period", help="One period (2026Q2, 2026-11, 2025); an unpublished period is an error")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Bypass cache and re-download.")
-@click.option("--save", help="Save data to file (specify filename)")
-def eurostat_housing_cmd(dataset, areas, period, output_format, force_refresh, save):  # pragma: no cover
+@output_options
+@refresh_option
+def eurostat_housing_cmd(dataset, areas, period, output_format, force_refresh, export):  # pragma: no cover
     r"""Eurostat housing indicators: EU, euro area, Ireland and large member states.
 
     \b
@@ -16051,7 +15821,7 @@ def eurostat_housing_cmd(dataset, areas, period, output_format, force_refresh, s
     try:
         with console.status("[bold green]Downloading Eurostat data..."):
             data = loader(areas=list(areas) or None, period=period, force_refresh=force_refresh)
-        _emit_frame(data, output_format, save, console)
+        emit(data, output_format, export)
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}", style="red")
         console.print("   - A period the publisher does not issue is an error, not a fallback")
@@ -16069,17 +15839,10 @@ def eurostat_housing_cmd(dataset, areas, period, output_format, force_refresh, s
     type=click.Choice(sorted(HMRC_PROPERTY_TYPES)),
     help="residential or non_residential (default both)",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Bypass cache and re-download.")
-@click.option("--save", help="Save data to file (specify filename)")
+@output_options
+@refresh_option
 def hmrc_property_transactions_cmd(
-    period, area_code, property_type, output_format, force_refresh, save
+    period, area_code, property_type, output_format, force_refresh, export
 ):  # pragma: no cover
     r"""HMRC monthly property transactions of GBP 40,000 or more (UK and nations).
 
@@ -16101,7 +15864,7 @@ def hmrc_property_transactions_cmd(
             data = get_hmrc_property_transactions(
                 period=period, area_code=area_code, property_type=property_type, force_refresh=force_refresh
             )
-        _emit_frame(data, output_format, save, console)
+        emit(data, output_format, export)
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}", style="red")
         console.print("   - A month the publisher does not issue is an error, not a fallback")
@@ -16122,16 +15885,9 @@ def hmrc_property_transactions_cmd(
     help="Extra breakdown (only with --dataset published-by-lgd)",
 )
 @click.option("--financial-year", help="Year such as 2025/26; an unpublished year is an error")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Bypass cache and re-download.")
-@click.option("--save", help="Save data to file (specify filename)")
-def invest_ni_cmd(dataset, group_by, financial_year, output_format, force_refresh, save):  # pragma: no cover
+@output_options
+@refresh_option
+def invest_ni_cmd(dataset, group_by, financial_year, output_format, force_refresh, export):  # pragma: no cover
     r"""Invest NI offers of financial assistance by district and financial year.
 
     \b
@@ -16160,7 +15916,7 @@ def invest_ni_cmd(dataset, group_by, financial_year, output_format, force_refres
                 data = invest_ni_module.get_published_offers_by_lgd(
                     group_by=group_by, financial_year=financial_year, force_refresh=force_refresh
                 )
-        _emit_frame(data, output_format, save, console)
+        emit(data, output_format, export)
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}", style="red")
         console.print("   - A year the publisher does not issue is an error, not a fallback")

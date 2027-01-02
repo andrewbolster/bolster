@@ -126,3 +126,16 @@ def test_table_cells_drop_midnight_and_pluralise():
     out = CliRunner().invoke(c).output
     assert "2024-01-01" in out and "00:00:00" not in out
     assert "1 row" in out and "1 rows" not in out
+
+
+def test_table_is_capped_but_csv_is_not():
+    big = pd.DataFrame({"x": range(250)})
+
+    @click.command()
+    @click.option("--fmt", default="table")
+    def c(fmt):
+        emit(big, fmt)
+
+    table = CliRunner().invoke(c).output
+    assert "showing the first 200 of 250 rows" in table
+    assert len(CliRunner().invoke(c, ["--fmt", "csv"]).output.splitlines()) == 251

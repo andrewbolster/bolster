@@ -28,6 +28,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
 FORMATS = ("table", "csv", "json")
+TABLE_MAX_ROWS = 200
 ROLE_OUTPUT = "output"
 ROLE_CACHE = "cache"
 
@@ -134,14 +135,18 @@ def _wide_console() -> Console:
 
 
 def _render_table(df: pd.DataFrame, console: Console, title: str | None = None) -> None:
+    shown = df.head(TABLE_MAX_ROWS)
     table = Table(title=title, title_justify="left", header_style="bold", row_styles=["", "dim"])
-    for i, col in enumerate(df.columns):
-        numeric = pd.api.types.is_numeric_dtype(df[col])
+    for i, col in enumerate(shown.columns):
+        numeric = pd.api.types.is_numeric_dtype(shown[col])
         table.add_column(str(col), justify="right" if numeric else "left", overflow="fold", no_wrap=i == 0)
-    for row in df.itertuples(index=False):
+    for row in shown.itertuples(index=False):
         table.add_row(*(_cell(v) for v in row))
     console.print(table)
-    console.print(f"[dim]{len(df):,} row{'' if len(df) == 1 else 's'}[/dim]")
+    count = f"{len(df):,} row{'' if len(df) == 1 else 's'}"
+    if len(df) > TABLE_MAX_ROWS:
+        count = f"showing the first {TABLE_MAX_ROWS} of {count}; use --format csv or --export for all"
+    console.print(f"[dim]{count}[/dim]")
 
 
 def _export(frames: Mapping[str, pd.DataFrame] | pd.DataFrame, path: str, output_format: str) -> list[str]:
