@@ -34,14 +34,21 @@ from urllib.error import HTTPError
 import pandas as pd
 
 from bolster import backoff
+from bolster.utils import ckan
 from bolster.utils.web import session
 
 logger = logging.getLogger(__name__)
 
 _NIWATER_DATASET_ID = "38a9a8f1-9346-41a2-8e5f-944d87d9caf2"
-_CKAN_API_BASE = "https://admin.opendatani.gov.uk/api/3/action"
 
 _niwater_resources_cache: list | None = None
+
+
+def _fetch_json(url: str):
+    """GET ``url`` through the shared session and return the parsed JSON (the fetcher :mod:`bolster.utils.ckan` takes)."""
+    r = session.get(url)
+    r.raise_for_status()
+    return r.json()
 
 
 def _get_niwater_resources() -> list:
@@ -49,9 +56,7 @@ def _get_niwater_resources() -> list:
     global _niwater_resources_cache
     if _niwater_resources_cache is not None:
         return _niwater_resources_cache
-    r = session.get(f"{_CKAN_API_BASE}/package_show", params={"id": _NIWATER_DATASET_ID})
-    r.raise_for_status()
-    _niwater_resources_cache = r.json()["result"]["resources"]
+    _niwater_resources_cache = ckan.list_resources(_NIWATER_DATASET_ID, fetch_json=_fetch_json, error_cls=RuntimeError)
     return _niwater_resources_cache
 
 
