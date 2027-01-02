@@ -1,5 +1,9 @@
 # Changelog
 
+## \[0.15.1\] - 2027-01-02
+
+- fix: stop the calendar year rollover breaking loaders and tests (#2581)
+
 ## \[0.15.0\] - 2026-12-23
 
 - feat!: nisra.births.get_latest_births() returns the registration DataFrame by default (#2561)
