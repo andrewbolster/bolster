@@ -274,7 +274,7 @@ class TestDiscovery:
 
     def test_unrecognised_period_length(self):
         with pytest.raises(PSNIValidationError, match="Unrecognised period"):
-            asb._period_type(dt.date(2026, 1, 1), dt.date(2026, 3, 31))
+            asb.period_type(dt.date(2026, 1, 1), dt.date(2026, 3, 31))
 
 
 class TestDistrictTables:
