@@ -1,5 +1,9 @@
 # Changelog
 
+## \[0.16.0\] - 2027-01-02
+
+- feat: read the remaining traineeships performance and equality tables (#2586)
+
 ## \[0.15.2\] - 2027-01-02
 
 - refactor: share the OpenDataNI (CKAN) lookups and the filter-to-one-value-or-raise block (#2570)
