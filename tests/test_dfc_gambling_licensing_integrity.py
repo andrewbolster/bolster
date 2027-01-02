@@ -784,7 +784,7 @@ class TestCli:
 
         from bolster.cli import cli
 
-        return CliRunner().invoke(cli, ["dfc", "gambling", *args])
+        return CliRunner().invoke(cli, ["dfc", "gambling", "--format", "csv", *args])
 
     def test_help_lists_the_options(self):
         result = self._invoke("--help")

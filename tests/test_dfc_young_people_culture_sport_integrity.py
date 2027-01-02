@@ -1139,7 +1139,7 @@ class TestCli:
         from bolster.cli import cli
 
         def invoke(*args):
-            return CliRunner().invoke(cli, ["dfc", "young-people", *args])
+            return CliRunner().invoke(cli, ["dfc", "young-people", "--format", "csv", *args])
 
         return invoke
 

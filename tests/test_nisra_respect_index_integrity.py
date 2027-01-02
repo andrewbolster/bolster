@@ -469,7 +469,7 @@ class TestCli:
 
     def _run(self, frame, *args):
         with patch("bolster.cli.nisra_respect_index.get_latest_data", return_value=frame) as get:
-            result = CliRunner().invoke(cli, ["nisra", "respect-index", *args])
+            result = CliRunner().invoke(cli, ["nisra", "respect-index", "--format", "csv", *args])
         return result, get
 
     def test_filters_by_group_type_and_year(self, frame):
