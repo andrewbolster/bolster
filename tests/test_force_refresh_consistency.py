@@ -140,7 +140,6 @@ class _Stop(Exception):
         ("nisra.research_development", "get_latest_data", ()),
         ("nisra.racial_equality_indicators", "get_latest_racial_equality_indicators", ()),
         ("health_ni.diagnostic_waiting_times", "get_latest_diagnostic_waiting_times", ()),
-        ("health_ni.cancer_waiting_times", "get_latest_cancer_waiting_times", ()),
         ("psni.hate_crime", "get_latest_hate_crime", ()),
     ],
 )

@@ -64,3 +64,18 @@ def test_unpublished_year_raises(workbook):
 def test_missing_sheet_raises(workbook):
     with pytest.raises(cwt.NISRAValidationError, match="Table 2"):
         cwt.get_latest_31_day_by_trust()
+
+
+@pytest.mark.parametrize("force_refresh", [True, False])
+def test_force_refresh_reaches_the_download(workbook, monkeypatch, force_refresh):
+    original = cwt.download_file
+    seen = []
+
+    def download(url, **kwargs):
+        seen.append(kwargs["force_refresh"])
+        return original(url, **kwargs)
+
+    monkeypatch.setattr(cwt, "download_file", download)
+    cwt.get_latest_cancer_waiting_times(target="14-day", force_refresh=force_refresh)
+
+    assert seen == [force_refresh]
