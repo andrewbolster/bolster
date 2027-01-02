@@ -239,6 +239,7 @@ def read_table_by_title(
     normalise: Callable[[object], str],
     error_cls: type[Exception],
     workbook_name: str,
+    **parse_kwargs: Any,
 ) -> tuple[str, pd.DataFrame]:
     """The published title and raw cells of the one sheet whose normalised title is ``wanted``.
 
@@ -249,6 +250,8 @@ def read_table_by_title(
         normalise: Reduces a published title to the form ``wanted`` is written in.
         error_cls: Raised when no sheet, or more than one sheet, matches.
         workbook_name: How the workbook is named in the error messages.
+        **parse_kwargs: Passed to :func:`parse_sheet`, e.g. ``keep_default_na=False`` for a table whose
+            categories include ``None``.
 
     Returns:
         ``(published title, sheet read with header=None)``.
@@ -264,7 +267,7 @@ def read_table_by_title(
     if len(matches) > 1:
         raise error_cls(f"Table title {wanted!r} matches several sheets: {list(matches)}")
     sheet, found = next(iter(matches.items()))
-    return found, parse_sheet(workbook, sheet, header=None)
+    return found, parse_sheet(workbook, sheet, header=None, **parse_kwargs)
 
 
 def parse_count(

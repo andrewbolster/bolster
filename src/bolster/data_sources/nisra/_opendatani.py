@@ -15,11 +15,22 @@ from pathlib import Path
 import pandas as pd
 
 from bolster.data_sources.nisra._base import NISRADataNotFoundError, NISRAValidationError, download_file
+from bolster.utils import ckan
+from bolster.utils.frames import require_value
 
-CKAN_PACKAGE_SHOW = "https://admin.opendatani.gov.uk/api/3/action/package_show"
+CKAN_PACKAGE_SHOW = ckan.CKAN_PACKAGE_SHOW
 
 #: Cell texts that mean "no published value"; they become NaN, never zero.
 SUPPRESSED = frozenset({"", "-", "..", "x", "*", "[x]", "n/a", "na", "[c]", "c"})
+
+
+def _fetch_json(force_refresh: bool):
+    """A ``fetch_json`` for :mod:`bolster.utils.ckan` that goes through this package's cached ``download_file``."""
+
+    def fetch(url: str):
+        return json.loads(download_file(url, force_refresh=force_refresh).read_text(encoding="utf-8"))
+
+    return fetch
 
 
 def list_resources(package_id: str, force_refresh: bool = False) -> list[dict]:
@@ -28,14 +39,7 @@ def list_resources(package_id: str, force_refresh: bool = False) -> list[dict]:
     Raises:
         NISRADataNotFoundError: If the package cannot be fetched or the API reports failure.
     """
-    path = download_file(f"{CKAN_PACKAGE_SHOW}?id={package_id}", force_refresh=force_refresh)
-    try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
-    except ValueError as exc:
-        raise NISRADataNotFoundError(f"OpenDataNI returned unreadable metadata for package {package_id!r}") from exc
-    if not payload.get("success"):
-        raise NISRADataNotFoundError(f"OpenDataNI package {package_id!r} not available: {payload.get('error')}")
-    return payload["result"]["resources"]
+    return ckan.list_resources(package_id, fetch_json=_fetch_json(force_refresh), error_cls=NISRADataNotFoundError)
 
 
 def find_resource(
@@ -48,21 +52,9 @@ def find_resource(
     Raises:
         NISRAValidationError: If zero or several resources match (the message lists every name).
     """
-    include = [fragment.lower() for fragment in include]
-    exclude = [fragment.lower() for fragment in exclude]
-    resources = list_resources(package_id, force_refresh)
-    hits = [
-        r
-        for r in resources
-        if all(f in r["name"].lower() for f in include) and not any(f in r["name"].lower() for f in exclude)
-    ]
-    if len(hits) != 1:
-        names = [r["name"] for r in resources]
-        raise NISRAValidationError(
-            f"Expected one resource in {package_id!r} matching {include} without {exclude}, found {len(hits)}; "
-            f"resources: {names}"
-        )
-    return hits[0]
+    return ckan.match_resource(
+        list_resources(package_id, force_refresh), package_id, include, exclude, error_cls=NISRAValidationError
+    )
 
 
 def download_resource(
@@ -124,9 +116,4 @@ def clean_numbers(values: pd.Series, what: str) -> pd.Series:
 
 def require_period(df: pd.DataFrame, period: str | None, what: str) -> pd.DataFrame:
     """Keep one ``period`` (such as ``"2025Q3"``) or raise listing the published periods."""
-    if period is None:
-        return df
-    available = sorted(df["period"].unique().tolist())
-    if period not in available:
-        raise NISRADataNotFoundError(f"{what} has no data for {period!r}; published: {available}")
-    return df[df["period"] == period].reset_index(drop=True)
+    return require_value(df, "period", period, what=what, error_cls=NISRADataNotFoundError)
