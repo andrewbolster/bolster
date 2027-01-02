@@ -34,32 +34,12 @@ ROLE_OUTPUT = "output"
 ROLE_CACHE = "cache"
 
 
-_status: Any = None
-
-
 def note(message: str, style: str | None = None, err: bool = True) -> None:  # noqa: ARG001
     """Print a human message to stderr so it never mixes with piped csv/json.
 
     ``err`` exists so calls converted from ``click.echo(..., err=True)`` keep working; notes always go to stderr.
     """
-    _stop_status()
     Console(stderr=True, soft_wrap=True).print(message, style=style)
-
-
-def _start_status(text: str) -> None:
-    """Show a spinner on stderr while a command fetches data (terminals only)."""
-    global _status
-    console = Console(stderr=True)
-    if console.is_terminal:
-        _status = console.status(f"[bold green]{text}")
-        _status.start()
-
-
-def _stop_status() -> None:
-    global _status
-    if _status is not None:
-        _status.stop()
-        _status = None
 
 
 class ToolingOption(click.Option):
@@ -106,19 +86,15 @@ def output_options(func: Callable) -> Callable:
     def wrapper(*args: Any, save_deprecated: str | None = None, **kwargs: Any) -> Any:
         if save_deprecated is not None and kwargs.get("export") is None:
             kwargs["export"] = save_deprecated
-        _start_status("Fetching data...")
         try:
             return func(*args, **kwargs)
         except (click.ClickException, click.exceptions.Exit, click.Abort):
             raise
         except Exception as e:
-            _stop_status()
             note(f"[bold red]Error:[/bold red] {escape(str(e))}")
             if kwargs.get("force_refresh") is False:
                 note("[dim]Try again with --force-refresh to bypass the cache.[/dim]")
             raise click.Abort() from e
-        finally:
-            _stop_status()
 
     decorators = (
         click.option(
@@ -222,7 +198,6 @@ def emit(
     ``data`` is one DataFrame or a ``{name: DataFrame}`` mapping. Tables go through rich; csv and json go to stdout
     untouched so they can be piped. Status messages go to stderr so they never corrupt piped data.
     """
-    _stop_status()
     fmt = (output_format or "table").lower()
     status = Console(stderr=True, soft_wrap=True)
     if export:
