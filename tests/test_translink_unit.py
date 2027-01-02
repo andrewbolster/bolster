@@ -1300,3 +1300,78 @@ class TestGetDeparturesWithVehiclesNoVehiclesStillCapsAtN:
         result = departures.get_departures_with_vehicles("Fake Stop", n=n, dt=dt)
 
         assert len(result) == n
+
+
+# ---------------------------------------------------------------------------
+# A feed or schedule with nothing in it keeps its documented columns
+# ---------------------------------------------------------------------------
+
+
+class TestEmptyResultsKeepTheirSchema:
+    """Overnight and on bank holidays the VMI feed has no vehicles; callers must not have to special-case that."""
+
+    def test_empty_feed_has_the_same_columns_and_dtypes_as_a_populated_one(self):
+        populated = _parse_vmi([_make_vmi_record()])
+        empty = _parse_vmi([])
+
+        def kind(dtype):
+            """Text, datetime, or the exact dtype: pandas versions differ on object/str and on datetime units."""
+            if pd.api.types.is_datetime64_any_dtype(dtype):
+                return "datetime"
+            if pd.api.types.is_object_dtype(dtype) or pd.api.types.is_string_dtype(dtype):
+                return "text"
+            return str(dtype)
+
+        assert empty.empty
+        assert list(empty.columns) == list(populated.columns)
+        assert {c: kind(t) for c, t in empty.dtypes.items()} == {c: kind(t) for c, t in populated.dtypes.items()}
+
+    def test_empty_feed_with_enrich_stops_has_the_stop_name_columns(self):
+        populated = _parse_vmi([_make_vmi_record()], enrich_stops=True)
+        empty = _parse_vmi([], enrich_stops=True)
+
+        assert list(empty.columns) == list(populated.columns)
+        assert {"current_stop_name", "next_stop_name"} <= set(empty.columns)
+
+    def test_filtering_an_empty_feed_by_line_or_operator_does_not_raise(self, monkeypatch):
+        from bolster.data_sources.translink import vehicles
+
+        monkeypatch.setattr(vehicles, "_fetch_vmi", lambda: [])
+
+        assert vehicles.get_live_vehicles().empty
+        assert vehicles.get_live_vehicles(line="11E").empty
+        assert vehicles.get_live_vehicles(operator="MET").empty
+        assert vehicles.get_live_vehicles(line="11E", operator="MET", enrich_stops=True).empty
+
+    def test_an_empty_feed_validates(self, monkeypatch):
+        from bolster.data_sources.translink import vehicles
+
+        monkeypatch.setattr(vehicles, "_fetch_vmi", lambda: [])
+
+        assert validate_vehicles(vehicles.get_live_vehicles()) is True
+
+    @pytest.mark.parametrize("enrich_stops", [False, True])
+    def test_no_departures_still_gives_the_vehicle_columns(self, monkeypatch, enrich_stops):
+        from bolster.data_sources.translink import departures
+
+        empty_deps = pd.DataFrame({"planned_departure": pd.Series(dtype="datetime64[ns, UTC]"), "service": []})
+        monkeypatch.setattr(departures, "get_departures_by_name", lambda stop_name, n, dt: empty_deps)
+
+        result = departures.get_departures_with_vehicles("Quiet Stop", n=3, enrich_stops=enrich_stops)
+
+        assert result.empty
+        expected = {
+            "planned_departure",
+            "service",
+            "vehicle_id",
+            "vehicle_lat",
+            "vehicle_lon",
+            "vehicle_delay_s",
+            "current_stop",
+            "next_stop",
+            "vehicle_scheduled_departure",
+            "vehicle_predicted_departure",
+        }
+        if enrich_stops:
+            expected |= {"current_stop_name", "next_stop_name"}
+        assert expected <= set(result.columns)
