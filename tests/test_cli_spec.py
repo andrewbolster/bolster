@@ -235,3 +235,22 @@ def test_list_option_is_tagged_and_help_shows_the_choices():
     cmd = build_command(Dataset("x", weekly, time=Time("week_ending")))
     out = CliRunner().invoke(cmd, ["--help"]).output
     assert "[periods]" in out and "@default" not in out
+
+
+def test_a_param_selector_without_a_default_does_not_filter():
+    seen = {}
+
+    def loader(kind: str | None = None, force_refresh: bool = False) -> pd.DataFrame:
+        seen["kind"] = kind
+        return pd.DataFrame({"k": [kind]})
+
+    ds = Dataset("k", loader, choices=(Choice("kind", ["a", "b"]),))
+    run(ds, "--format", "csv")
+    assert seen["kind"] is None
+    run(ds, "--kind", "b", "--format", "csv")
+    assert seen["kind"] == "b"
+
+
+def test_a_function_selector_without_a_default_uses_the_first_value():
+    ds = Dataset("x", choices=(Choice("table", {"sector": sector_a, "gas": gas_b}),))
+    assert run(ds, "--format", "csv").output.splitlines()[0] == "sector,n"

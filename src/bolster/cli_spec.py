@@ -36,6 +36,24 @@ from .utils.periods import ALL, LATEST, PeriodError, available_periods, parse_pe
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
 
+AUTO = "auto"
+_TIME_NAMES = (
+    "year",
+    "period",
+    "date",
+    "week_ending",
+    "month",
+    "quarter",
+    "financial_year",
+    "academic_year",
+    "reference_date",
+    "release_date",
+    "time_period",
+    "reference_period",
+    "survey_year",
+    "release_year",
+    "report_year",
+)
 ROLE_SELECTOR = "selector"
 ROLE_PERIOD = "period"
 _DEFAULT_LIST = "@default"
@@ -71,9 +89,13 @@ class Choice:
 
 @dataclass(frozen=True)
 class Time:
-    """The data period.  ``column`` is filtered in the result; ``param`` instead hands the text to the loader."""
+    """The data period.
 
-    column: str | None = None
+    ``column`` is filtered in the result (``"auto"`` picks a conventionally named or datetime column);
+    ``param`` instead hands the value to the loader.
+    """
+
+    column: str | None = AUTO
     param: str | None = None
     kinds: tuple[str, ...] = ("year", "quarter", "month", "date", "span")
     default: str = ALL
@@ -271,8 +293,8 @@ def _option_params(ds: Dataset) -> tuple[list[click.Parameter], dict[str, set[st
             ToolingOption(
                 [_kebab(c.option), c.option.replace("-", "_")],
                 type=click.Choice(names, case_sensitive=False),
-                default=c.default if c.default is not None else (names[0] if names else None),
-                show_default=True,
+                default=c.default if c.default is not None else (names[0] if names and c.functions else None),
+                show_default=c.default is not None or bool(c.functions),
                 help=c.help or _choice_help(ds, c, names),
                 role=ROLE_SELECTOR,
             )
@@ -360,6 +382,17 @@ def _list_targets(ds: Dataset) -> dict[str, Callable[..., Any] | None]:
     return what
 
 
+def _time_column(df: pd.DataFrame, t: Time) -> str | None:
+    """The column holding the period in ``df``: the declared one, or the first conventionally named one."""
+    if t.column not in (None, AUTO):
+        return t.column if t.column in df.columns else None
+    lowered = {str(c).lower(): c for c in df.columns}
+    for name in _TIME_NAMES:
+        if name in lowered:
+            return lowered[name]
+    return next((c for c in df.columns if str(df[c].dtype).startswith("datetime")), None)
+
+
 def _as_frame(value: Any) -> pd.DataFrame:
     if isinstance(value, pd.DataFrame):
         return value
@@ -427,9 +460,17 @@ def _release_value(text: str, r: Release) -> Any:
     return int(p.label) if p.kind == "year" else p.label
 
 
+def _coerce(value: Any, ann: Any) -> Any:
+    """Loaders that take ``year: int`` get an int when the user typed a plain year."""
+    if isinstance(value, str) and value.isdigit() and _unwrap(ann) is int:
+        return int(value)
+    return value
+
+
 def _call(fn: Callable[..., Any], values: Mapping[str, Any], force_refresh: bool) -> Any:
     accepted = inspect.signature(fn).parameters
-    args = {k: v for k, v in values.items() if k in accepted and v is not None}
+    hints = _hints(fn)
+    args = {k: _coerce(v, hints.get(k)) for k, v in values.items() if k in accepted and v is not None}
     if "force_refresh" in accepted:
         args["force_refresh"] = force_refresh
     return fn(**args)
@@ -495,11 +536,11 @@ def _list(ds: Dataset, what: str, kw: Mapping[str, Any], force_refresh: bool, ct
         what = next(iter(targets))
     if what == "periods":
         data = _fetch(ds, kw, force_refresh, ctx)
-        col = ds.time.column if ds.time else None
         frames = data.values() if isinstance(data, collections.abc.Mapping) else [data]
         labels: list[str] = []
         for df in frames:
-            if col and col in getattr(df, "columns", []):
+            col = _time_column(df, ds.time) if ds.time and isinstance(df, pd.DataFrame) else None
+            if col:
                 labels += available_periods(df, col, span_start_month=ds.time.span_start_month if ds.time else 4)
         return pd.DataFrame({"period": sorted(set(labels))})
     fn = targets.get(what)
@@ -532,32 +573,25 @@ def build_command(ds: Dataset) -> click.Command:
             return
         try:
             data = _fetch(ds, kw, force_refresh, ctx)
-            if time and (col := time.column) and not time.param:
+            if time and not time.param and time.column:
                 period, lo, hi = kw.get("period"), kw.get("from_period"), kw.get("to_period")
-                frames = _frames(data)
-                present = [
-                    f
-                    for f in (frames.values() if isinstance(frames, collections.abc.Mapping) else [frames])
-                    if col in f.columns
-                ]
-                if present:
-                    data = _map_frames(
-                        frames,
-                        lambda df: (
-                            select_rows(
-                                df,
-                                col,
-                                period,
-                                from_=lo,
-                                to=hi,
-                                kinds=time.kinds,
-                                span_start_month=time.span_start_month,
-                                default=time.default,
-                            )
-                            if col in df.columns
-                            else df
-                        ),
+
+                def _keep(df: pd.DataFrame) -> pd.DataFrame:
+                    col = _time_column(df, time)
+                    if col is None:
+                        return df
+                    return select_rows(
+                        df,
+                        col,
+                        period,
+                        from_=lo,
+                        to=hi,
+                        kinds=time.kinds,
+                        span_start_month=time.span_start_month,
+                        default=time.default,
                     )
+
+                data = _map_frames(_frames(data), _keep)
         except PeriodError as e:
             raise click.UsageError(str(e)) from e
         for f in ds.filters:

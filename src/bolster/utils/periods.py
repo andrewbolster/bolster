@@ -159,6 +159,8 @@ def select_rows(
     """
     if period is not None and (from_ is not None or to is not None):
         raise PeriodError("use either --period or --from/--to, not both")
+    if period is None and from_ is None and to is None and default.strip().lower() == ALL:
+        return df
     rows = _row_periods(df, column, span_start_month)
     kinds = tuple(kinds) if kinds is not None else None
     if from_ is not None or to is not None:
