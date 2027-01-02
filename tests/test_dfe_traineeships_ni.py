@@ -75,7 +75,29 @@ def _tables():
             t.format("B9", "Grouped Reasons for Leaving the Traineeship Programme"), "Reason for Leaving", ["Other"]
         ),
         "C1": _performance_rows(),
+        "C2": _single_year(
+            "C2: Performance Rates for Vocational Qualification (main component) of Final Year Traineeship Students",
+            ["Academic Year", *tni._VOCATIONAL_COLUMNS],
+            [[_EDITION, 2950, 2430, 2145, 200, 82, 97, 80]],
+        ),
+        **{
+            key: _single_year(
+                f"{key}: Performance Rates of Final Year Essential Skills {subject} Traineeship Enrolments by Level",
+                ["Level", *tni._ESSENTIAL_SKILLS_COLUMNS],
+                [["Level 1", 330, 265, 200, 0, 81, 77, 62], ["Total", 330, 265, 200, 0, 81, 77, 62]],
+            )
+            for key, subject in (("C3", "Literacy"), ("C4", "Numeracy"))
+        },
+        "S5": _yearly(
+            t.format("S5", "Religion Brought Up of Traineeship Participants"),
+            "Religion Brought Up In",
+            ["Catholic", "None", "Unknown"],
+        ),
     }
+
+
+def _single_year(title, header, rows):
+    return [[f"Table {title}, Academic Year 2025/26 [notes 1]"], ["This worksheet contains 1 table."], header, *rows]
 
 
 _PERFORMANCE_HEADER = [
@@ -336,11 +358,31 @@ class TestParticipantsLeaversPerformance:
             _run(serve, tni.get_performance_rates, overrides={"Table_C1": rows})
 
 
+class TestEqualityAndOtherPerformance:
+    def test_none_is_a_category_not_a_blank(self, serve):
+        df = _run(serve, lambda: tni.get_participants_by("religion_brought_up", academic_year="2025/26"))
+        assert df["religion_brought_up"].tolist() == ["Catholic", "None", "Unknown", "Total"]
+
+    def test_vocational_performance(self, serve):
+        row = _run(serve, tni.get_vocational_performance_rates).iloc[0]
+        assert (row["final_year_full_achievement"], row["success_rate_pct"]) == (2145.0, 80.0)
+
+    def test_essential_skills_by_subject_and_level(self, serve):
+        df = _run(serve, tni.get_essential_skills_performance)
+        assert df[["subject", "level"]].to_numpy().tolist() == [
+            ["literacy", "Level 1"],
+            ["literacy", "Total"],
+            ["numeracy", "Level 1"],
+            ["numeracy", "Total"],
+        ]
+        assert df["final_year_enrolments"].tolist() == [330.0] * 4
+
+
 class TestListTables:
     def test_lists_only_table_sheets(self, serve):
         df = _run(serve, tni.list_tables)
         assert list(df.columns) == ["sheet", "title"]
-        assert len(df) == 11
+        assert len(df) == len(_tables())
         assert df["title"].str.startswith("Table ").all()
 
     def test_no_tables_raises(self, serve):
