@@ -45,6 +45,7 @@ import pandas as pd
 
 from bolster.data_sources.nisra._base import NISRADataNotFoundError, NISRAValidationError
 from bolster.data_sources.nisra.pxstat import read_dataset
+from bolster.utils.frames import require_value
 
 logger = logging.getLogger(__name__)
 
@@ -90,10 +91,6 @@ def get_gdhi_per_head(year: int | None = None, force_refresh: bool = False) -> p
     missing = {UK_NAME, NI_NAME} - set(df["region"])
     if missing:
         raise NISRAValidationError(f"GDHIPH no longer holds {sorted(missing)}; has {sorted(df['region'].unique())}")
-    if year is not None:
-        available = sorted(df["year"].unique().tolist())
-        if year not in available:
-            raise NISRADataNotFoundError(f"GDHIPH has no data for {year!r}; published: {available}")
-        df = df[df["year"] == year]
+    df = require_value(df, "year", year, what="GDHIPH", error_cls=NISRADataNotFoundError)
     df = df.assign(is_total=df["region"] == UK_NAME, is_ni=df["region"] == NI_NAME)
     return df.sort_values(["year", "region_code"]).reset_index(drop=True)
