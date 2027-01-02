@@ -120,6 +120,11 @@ def get_variant_projections(
         end_year: Last projection year to include.
         force_refresh: Bypass the on-disk PxStat cache and re-download.
 
+    Note:
+        The ``PPMY02T03`` matrix is about 20 MB of CSV: a few seconds at PxStat's normal speed and several
+        minutes when PxStat serves at ~100 KB/s. Later calls read the on-disk cache. The variant and year
+        filters are applied after the whole matrix has been read.
+
     Returns:
         DataFrame with columns:
             ``year``, ``age_group``, ``sex``, ``variant``, ``population``

@@ -112,8 +112,8 @@ class GenderPayGapDataNotFoundError(GenderPayGapError):
 def get_available_years() -> list[int]:
     """Return the list of reporting years with published data.
 
-    Data is published annually. The first year is 2017; data for the current
-    year is available once the April reporting deadline has passed.
+    Data is published annually. The first year is 2017; a reporting year is
+    available once its filing deadline (5 April of the following year) has passed.
 
     Returns:
         List of years (integers) for which data is available, e.g. [2017, ..., 2024].
@@ -123,10 +123,10 @@ def get_available_years() -> list[int]:
         >>> len(years) > 0
         True
     """
-    current_year = pd.Timestamp.now().year
-    # Data for year Y is typically published in April of year Y+1
-    # Be conservative: include up to the previous year
-    return list(range(FIRST_YEAR, current_year))
+    now = pd.Timestamp.now()
+    # Year Y is only complete after the filing deadline of 5 April Y+1
+    latest = now.year - 1 if (now.month, now.day) > (4, 5) else now.year - 2
+    return list(range(FIRST_YEAR, latest + 1))
 
 
 def get_data(
