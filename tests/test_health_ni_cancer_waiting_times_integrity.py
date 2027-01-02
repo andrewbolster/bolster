@@ -1,8 +1,8 @@
 """Data integrity tests for NISRA cancer waiting times statistics.
 
 These tests validate that the data is internally consistent across different
-time periods and dimensions.  Data is fetched from the NISRA PxStat API
-(no mocks) and should work with any dataset (latest or historical).
+time periods and dimensions.  Data is fetched from the Department of Health
+workbook (no mocks) and should work with any dataset (latest or historical).
 
 Key validations:
 - Performance rates between 0 and 1
@@ -62,19 +62,11 @@ class Test31DayByTrustIntegrity:
         min_year = latest_data["year"].min()
         assert min_year <= 2008, f"Expected data from 2008, earliest is {min_year}"
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason="PxStat cancer waiting times matrices stop at 2023-12; DoH publishes newer data as a workbook",
-    )
     def test_recent_data_available(self, latest_data):
-        """Test that recent data is available (within last 3 years).
-
-        The PxStat API may lag behind the published Excel files by up to
-        2-3 years for some matrices; we allow a 3-year window.
-        """
+        """Test that data reaches the last year (quarterly release, about 3 months lag)."""
         max_year = latest_data["year"].max()
         current_year = datetime.datetime.now().year
-        assert max_year >= current_year - 3, f"Latest data ({max_year}) is more than 3 years old"
+        assert max_year >= current_year - 1, f"Latest data is from {max_year}"
 
     def test_validation_function(self, latest_data):
         """Test that the validation function passes."""

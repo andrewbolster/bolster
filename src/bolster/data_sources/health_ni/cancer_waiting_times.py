@@ -8,11 +8,15 @@ Cancer Waiting Time Targets:
     - 31-day: Treatment started within 31 days of decision to treat
     - 62-day: Treatment started within 62 days of urgent GP referral
 
-Data Coverage:
-    - 31-day and 62-day by HSC Trust: April 2008 - Present (monthly)
-    - 31-day and 62-day by Tumour Site: December 2008 - Present (monthly)
-    - 14-day Breast by HSC Trust: April 2008 - Present (monthly)
-    - Breast Cancer Referrals: April 2016 - Present (monthly)
+Data Coverage (monthly):
+    - 31-day and 62-day by HSC Trust: from April 2008
+    - 31-day and 62-day by Tumour Site: from December 2008
+    - 14-day Breast by HSC Trust: April 2008 to March 2025. Later months are
+      published for the regional breast service only, with ``trust`` set to
+      "Northern Ireland" or "Northern Ireland excl. Southern and Western"
+    - Breast Cancer Referrals: from April 2016
+
+    Months without validated data (encompass rollout) are NaN.
 
 HSC Trusts:
     - Belfast, Northern, South Eastern, Southern, Western
@@ -21,18 +25,13 @@ Tumour Sites:
     - Brain/Central Nervous System, Breast Cancer, Gynaecological Cancers,
     - Haematological Cancers, Head/Neck Cancer, Lower Gastrointestinal Cancer,
     - Lung Cancer, Other, Sarcomas, Skin Cancers, Upper Gastrointestinal Cancer,
-    - Urological Cancer
+    - Urological Cancer, Leukaemia, Penile, Thyroid
 
 Original data source:
     https://www.health-ni.gov.uk/articles/cancer-waiting-times
 
-Data is fetched from the NISRA PxStat API using the following matrices:
-    - CWT31HSCT: 31-day waiting times by HSC Trust
-    - CWT62HSCT: 62-day waiting times by HSC Trust
-    - CWTBCHSCT: 14-day breast cancer waiting times by HSC Trust
-    - BCREFHSCT: Breast cancer referrals by HSC Trust
-    - CWT31TUMOUR: 31-day waiting times by tumour site
-    - CWT62TUMOUR: 62-day waiting times by tumour site
+Data is read from the latest quarterly Excel workbook published by the
+Department of Health, found through the page above.
 
 Example:
     >>> from bolster.data_sources.health_ni import cancer_waiting_times as cwt
@@ -49,155 +48,76 @@ import logging
 
 import pandas as pd
 
-from bolster.data_sources.nisra.pxstat import read_dataset
-from bolster.utils.timestamps import as_timestamp
+from bolster.utils.excel import ExcelFile, parse_sheet
+
+from ._base import NISRADataNotFoundError, NISRAValidationError, download_file, find_latest_xlsx
 
 logger = logging.getLogger(__name__)
 
-# PxStat matrix codes
-_MATRIX_31_TRUST = "CWT31HSCT"
-_MATRIX_62_TRUST = "CWT62HSCT"
-_MATRIX_14_BREAST = "CWTBCHSCT"
-_MATRIX_BREAST_REF = "BCREFHSCT"
-_MATRIX_31_TUMOUR = "CWT31TUMOUR"
-_MATRIX_62_TUMOUR = "CWT62TUMOUR"
+ARTICLE_URL = "https://www.health-ni.gov.uk/articles/cancer-waiting-times"
+_PUBLICATION_KEYWORD = "waiting-time-statistics-cancer"
 
-# STATISTIC values in the API
-_STAT_TOTAL = "ALL"
-_STAT_WITHIN_31 = "WITHIN31DAYS"
-_STAT_OVER_31 = "OVER31DAYS"
-_STAT_WITHIN_62 = "WITHIN62DAYS"
-_STAT_OVER_62 = "OVER62DAYS"
-_STAT_WITHIN_14 = "WITHIN14DAYS"
-_STAT_OVER_14 = "OVER14DAYS"
-_STAT_ROUTINE = "ROUTINE"
-_STAT_URGENT = "URGENT"
-
-# NI-wide aggregate code — exclude from trust/tumour-level outputs
-_NI_CODE = "N92000002"
+# Labels the workbook uses for a category it also lists under another spelling
+_CATEGORY_ALIASES = {"Leuk": "Leukaemia"}
 
 
-def _parse_tlist_month(tlist: str) -> pd.Timestamp:
-    """Parse a TLIST(M1) value like '2008M04' into a pandas Timestamp.
+def _read_tables(sheets: list[str], columns: dict[str, str], category: str, force_refresh: bool) -> pd.DataFrame:
+    """Read monthly tables from the latest workbook.
+
+    Rows sharing a month and category are added together.
 
     Args:
-        tlist: String in the format 'YYYYMmm' (e.g. '2008M04').
+        sheets: Worksheet names, all with the same layout.
+        columns: Workbook count column to output column name.
+        category: Output name for the second column (trust or tumour site).
+        force_refresh: Bypass the cache and re-download the workbook.
 
     Returns:
-        pandas Timestamp for the first day of that month.
+        DataFrame with columns: date, year, month, ``category`` and the counts.
+
+    Raises:
+        NISRADataNotFoundError: If the workbook cannot be found or downloaded.
+        NISRAValidationError: If a sheet or column is missing.
     """
-    year, month = tlist.split("M")
-    return as_timestamp(pd.Timestamp(year=int(year), month=int(month), day=1))
+    url = find_latest_xlsx(ARTICLE_URL, keyword=_PUBLICATION_KEYWORD)
+    path = download_file(url, force_refresh=force_refresh)
 
+    frames = []
+    with ExcelFile(path) as workbook:
+        for sheet in sheets:
+            if sheet not in workbook.sheet_names:
+                raise NISRAValidationError(f"No sheet {sheet!r} in {url}")
+            raw = parse_sheet(workbook, sheet)
+            date_col, category_col = raw.columns[:2]
+            if missing := set(columns) - set(raw.columns):
+                raise NISRAValidationError(f"Missing columns {sorted(missing)} on {sheet!r} in {url}")
+            frame = raw.dropna(subset=[date_col, category_col])
+            counts = frame[list(columns)].apply(pd.to_numeric, errors="coerce").rename(columns=columns)
+            counts.insert(0, "date", pd.to_datetime(frame[date_col]).dt.to_period("M").dt.to_timestamp())
+            names = frame[category_col].astype(str).str.strip()
+            counts.insert(1, category, names.replace(_CATEGORY_ALIASES))
+            frames.append(counts)
 
-def _pivot_hsct(matrix: str, stat_within: str, stat_over: str, force_refresh: bool = False) -> pd.DataFrame:
-    """Fetch an HSCT wait-time matrix and pivot STATISTIC rows to columns.
-
-    Args:
-        matrix: PxStat matrix code.
-        stat_within: STATISTIC value for the within-target count.
-        stat_over: STATISTIC value for the over-target count.
-        force_refresh: Bypass the cache and re-download the PxStat data.
-
-    Returns:
-        DataFrame with columns: date, year, month, trust, within_target,
-        over_target, total, performance_rate.  Northern Ireland aggregate
-        rows are excluded.
-    """
-    raw = read_dataset(matrix, force_refresh=force_refresh)
-
-    # Exclude NI-wide aggregate; keep individual trusts only
-    raw = raw[raw["HSCT"] != _NI_CODE].copy()
-
-    trust_col = "Health and Social Care Trust"
-    month_col = "TLIST(M1)"
-
-    pivot = raw.pivot_table(
-        index=[month_col, trust_col],
-        columns="STATISTIC",
-        values="VALUE",
-        aggfunc="first",
-    ).reset_index()
-
-    pivot.columns.name = None
-    pivot = pivot.rename(
-        columns={
-            month_col: "tlist",
-            trust_col: "trust",
-            _STAT_TOTAL: "total",
-            stat_within: "within_target",
-            stat_over: "over_target",
-        }
+    data = (
+        pd.concat(frames)
+        .groupby(["date", category], as_index=False)
+        .agg({name: lambda s: s.sum(skipna=False) for name in columns.values()})
     )
-
-    pivot["date"] = pivot["tlist"].apply(_parse_tlist_month)
-    pivot["year"] = pivot["date"].dt.year
-    pivot["month"] = pivot["date"].dt.strftime("%B")
-    pivot["within_target"] = pd.to_numeric(pivot["within_target"], errors="coerce")
-    pivot["over_target"] = pd.to_numeric(pivot["over_target"], errors="coerce")
-    pivot["total"] = pd.to_numeric(pivot["total"], errors="coerce")
-    pivot["performance_rate"] = pivot["within_target"] / pivot["total"]
-
-    return (
-        pivot[["date", "year", "month", "trust", "within_target", "over_target", "total", "performance_rate"]]
-        .sort_values(["date", "trust"])
-        .reset_index(drop=True)
-    )
+    data.insert(1, "year", data["date"].dt.year)
+    data.insert(2, "month", data["date"].dt.strftime("%B"))
+    return data.sort_values(["date", category]).reset_index(drop=True)
 
 
-def _pivot_tumour(matrix: str, stat_within: str, stat_over: str, force_refresh: bool = False) -> pd.DataFrame:
-    """Fetch a tumour-site wait-time matrix and pivot STATISTIC rows to columns.
-
-    Args:
-        matrix: PxStat matrix code.
-        stat_within: STATISTIC value for the within-target count.
-        stat_over: STATISTIC value for the over-target count.
-        force_refresh: Bypass the cache and re-download the PxStat data.
-
-    Returns:
-        DataFrame with columns: date, year, month, tumour_site, within_target,
-        over_target, total, performance_rate.  'All tumour sites' aggregate rows
-        are excluded.
-    """
-    raw = read_dataset(matrix, force_refresh=force_refresh)
-
-    site_col = "Site of Tumour"
-    month_col = "TLIST(M1)"
-
-    # Exclude the "All tumour sites" aggregate
-    raw = raw[raw["TUMOURSITE"] != "ALL"].copy()
-
-    pivot = raw.pivot_table(
-        index=[month_col, site_col],
-        columns="STATISTIC",
-        values="VALUE",
-        aggfunc="first",
-    ).reset_index()
-
-    pivot.columns.name = None
-    pivot = pivot.rename(
-        columns={
-            month_col: "tlist",
-            site_col: "tumour_site",
-            _STAT_TOTAL: "total",
-            stat_within: "within_target",
-            stat_over: "over_target",
-        }
-    )
-
-    pivot["date"] = pivot["tlist"].apply(_parse_tlist_month)
-    pivot["year"] = pivot["date"].dt.year
-    pivot["month"] = pivot["date"].dt.strftime("%B")
-    pivot["within_target"] = pd.to_numeric(pivot["within_target"], errors="coerce")
-    pivot["over_target"] = pd.to_numeric(pivot["over_target"], errors="coerce")
-    pivot["total"] = pd.to_numeric(pivot["total"], errors="coerce")
-    pivot["performance_rate"] = pivot["within_target"] / pivot["total"]
-
-    return (
-        pivot[["date", "year", "month", "tumour_site", "within_target", "over_target", "total", "performance_rate"]]
-        .sort_values(["date", "tumour_site"])
-        .reset_index(drop=True)
-    )
+def _performance(sheets: list[str], verb: str, days: int, category: str, force_refresh: bool) -> pd.DataFrame:
+    """Read within/over/total counts and add ``performance_rate``."""
+    columns = {
+        f"Patients {verb} Within {days} Days": "within_target",
+        f"Patients {verb} Over {days} Days": "over_target",
+        f"Total Patients {verb}": "total",
+    }
+    data = _read_tables(sheets, columns, category, force_refresh)
+    data["performance_rate"] = data["within_target"] / data["total"]
+    return data
 
 
 # ---------------------------------------------------------------------------
@@ -209,33 +129,33 @@ def get_latest_31_day_by_trust(force_refresh: bool = False) -> pd.DataFrame:
     """Get 31-day waiting times by HSC Trust.
 
     Args:
-        force_refresh: Bypass the on-disk PxStat cache and re-download.
+        force_refresh: Bypass the on-disk cache and re-download.
 
     Returns:
         DataFrame with columns: date, year, month, trust, within_target,
         over_target, total, performance_rate.
     """
-    return _pivot_hsct(_MATRIX_31_TRUST, _STAT_WITHIN_31, _STAT_OVER_31, force_refresh=force_refresh)
+    return _performance(["Table 2"], "Treated", 31, "trust", force_refresh)
 
 
 def get_latest_31_day_by_tumour(force_refresh: bool = False) -> pd.DataFrame:
     """Get 31-day waiting times by Tumour Site.
 
     Args:
-        force_refresh: Bypass the on-disk PxStat cache and re-download.
+        force_refresh: Bypass the on-disk cache and re-download.
 
     Returns:
         DataFrame with columns: date, year, month, tumour_site, within_target,
         over_target, total, performance_rate.
     """
-    return _pivot_tumour(_MATRIX_31_TUMOUR, _STAT_WITHIN_31, _STAT_OVER_31, force_refresh=force_refresh)
+    return _performance(["Table 3"], "Treated", 31, "tumour_site", force_refresh)
 
 
 def get_latest_62_day_by_trust(force_refresh: bool = False) -> pd.DataFrame:
     """Get 62-day waiting times by HSC Trust.
 
     Args:
-        force_refresh: Bypass the on-disk PxStat cache and re-download.
+        force_refresh: Bypass the on-disk cache and re-download.
 
     Returns:
         DataFrame with columns: date, year, month, trust, within_target,
@@ -245,82 +165,50 @@ def get_latest_62_day_by_trust(force_refresh: bool = False) -> pd.DataFrame:
         62-day data may contain fractional patient counts due to shared care
         arrangements between trusts.
     """
-    return _pivot_hsct(_MATRIX_62_TRUST, _STAT_WITHIN_62, _STAT_OVER_62, force_refresh=force_refresh)
+    return _performance(["Table 4"], "Treated", 62, "trust", force_refresh)
 
 
 def get_latest_62_day_by_tumour(force_refresh: bool = False) -> pd.DataFrame:
     """Get 62-day waiting times by Tumour Site.
 
     Args:
-        force_refresh: Bypass the on-disk PxStat cache and re-download.
+        force_refresh: Bypass the on-disk cache and re-download.
 
     Returns:
         DataFrame with columns: date, year, month, tumour_site, within_target,
         over_target, total, performance_rate.
     """
-    return _pivot_tumour(_MATRIX_62_TUMOUR, _STAT_WITHIN_62, _STAT_OVER_62, force_refresh=force_refresh)
+    return _performance(["Table 5"], "Treated", 62, "tumour_site", force_refresh)
 
 
 def get_latest_14_day_breast(force_refresh: bool = False) -> pd.DataFrame:
     """Get 14-day breast cancer waiting times by HSC Trust.
 
     Args:
-        force_refresh: Bypass the on-disk PxStat cache and re-download.
+        force_refresh: Bypass the on-disk cache and re-download.
 
     Returns:
         DataFrame with columns: date, year, month, trust, within_target,
-        over_target, total, performance_rate.
+        over_target, total, performance_rate. From April 2025 ``trust`` holds a
+        regional label rather than an HSC Trust.
     """
-    return _pivot_hsct(_MATRIX_14_BREAST, _STAT_WITHIN_14, _STAT_OVER_14, force_refresh=force_refresh)
+    return _performance(["Table 6", "Table 7"], "Seen", 14, "trust", force_refresh)
 
 
 def get_latest_breast_referrals(force_refresh: bool = False) -> pd.DataFrame:
     """Get breast cancer referrals by HSC Trust.
 
     Args:
-        force_refresh: Bypass the on-disk PxStat cache and re-download.
+        force_refresh: Bypass the on-disk cache and re-download.
 
     Returns:
         DataFrame with columns: date, year, month, trust, total_referrals,
         urgent_referrals, urgent_rate.
     """
-    raw = read_dataset(_MATRIX_BREAST_REF, force_refresh=force_refresh)
-
-    # Exclude NI-wide aggregate
-    raw = raw[raw["HSCT"] != _NI_CODE].copy()
-
-    trust_col = "Health and Social Care Trust"
-    month_col = "TLIST(M1)"
-
-    pivot = raw.pivot_table(
-        index=[month_col, trust_col],
-        columns="STATISTIC",
-        values="VALUE",
-        aggfunc="first",
-    ).reset_index()
-
-    pivot.columns.name = None
-    pivot = pivot.rename(
-        columns={
-            month_col: "tlist",
-            trust_col: "trust",
-            _STAT_TOTAL: "total_referrals",
-            _STAT_URGENT: "urgent_referrals",
-        }
-    )
-
-    pivot["date"] = pivot["tlist"].apply(_parse_tlist_month)
-    pivot["year"] = pivot["date"].dt.year
-    pivot["month"] = pivot["date"].dt.strftime("%B")
-    pivot["total_referrals"] = pd.to_numeric(pivot["total_referrals"], errors="coerce")
-    pivot["urgent_referrals"] = pd.to_numeric(pivot["urgent_referrals"], errors="coerce")
-    pivot["urgent_rate"] = pivot["urgent_referrals"] / pivot["total_referrals"]
-
-    return (
-        pivot[["date", "year", "month", "trust", "total_referrals", "urgent_referrals", "urgent_rate"]]
-        .sort_values(["date", "trust"])
-        .reset_index(drop=True)
-    )
+    columns = {"Total New Referrals": "total_referrals", "Urgent Referrals": "urgent_referrals"}
+    data = _read_tables(["Table 8"], columns, "trust", force_refresh)
+    data["urgent_rate"] = data["urgent_referrals"] / data["total_referrals"]
+    return data
 
 
 # ---------------------------------------------------------------------------
@@ -344,13 +232,14 @@ def get_latest_cancer_waiting_times(
         year: Optional year filter.  If None all years are returned.
         summary: If True return an annual performance summary aggregated
             across all groups instead of the full monthly series.
-        force_refresh: Bypass the on-disk PxStat cache and re-download.
+        force_refresh: Bypass the on-disk cache and re-download.
 
     Returns:
         DataFrame with wait-time performance data.
 
     Raises:
         ValueError: If an unsupported target / dimension combination is given.
+        NISRADataNotFoundError: If there is no data for ``year``.
     """
     if target == "31-day" and dimension == "trust":
         df = get_latest_31_day_by_trust(force_refresh=force_refresh)
@@ -366,6 +255,9 @@ def get_latest_cancer_waiting_times(
         raise ValueError(f"Unsupported combination: target={target!r}, dimension={dimension!r}")
 
     if year is not None:
+        available = sorted(df["year"].unique().tolist())
+        if year not in available:
+            raise NISRADataNotFoundError(f"No {target} data for {year}; available: {available[0]}-{available[-1]}")
         df = df[df["year"] == year].reset_index(drop=True)
 
     if summary:

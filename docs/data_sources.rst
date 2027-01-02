@@ -1361,7 +1361,7 @@ Cancer Waiting Times
 ~~~~~~~~~~~~~~~~~~~~
 
 14-day, 31-day, and 62-day cancer referral-to-treatment waiting times by tumour
-type and HSC Trust.  Data via PxStat.
+type and HSC Trust.  Data from the Department of Health quarterly workbook.
 
 .. code-block:: python
 
