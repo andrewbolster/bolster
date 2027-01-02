@@ -9,6 +9,7 @@ import json
 import numpy as np
 import pandas as pd
 import pytest
+from bs4 import BeautifulSoup
 from click.testing import CliRunner
 
 from bolster.cli import cli
@@ -410,3 +411,39 @@ class TestBerdBreakdown:
     def test_unknown_breakdown_raises(self):
         with pytest.raises(ValueError, match="by must be one of"):
             rd.get_berd_breakdown("colour")
+
+
+class TestWorkbookDiscovery:
+    """Finding the reference workbook from the publication pages."""
+
+    @staticmethod
+    def _pages(monkeypatch, html, files):
+        monkeypatch.setattr(rd, "fetch_soup", lambda *args, **kwargs: BeautifulSoup(html, "html.parser"))
+        monkeypatch.setattr(rd, "scrape_file_links", lambda *args, **kwargs: [{"url": url} for url in files])
+
+    _HUB = '<a href="/publications/northern-ireland-research-development-survey-2025">2025</a>'
+
+    def test_picks_the_reference_tables_not_the_back_series(self, monkeypatch):
+        wanted = "https://example.invalid/R%26D%202025%20Excel_0.xlsx"
+        self._pages(monkeypatch, self._HUB, ["https://example.invalid/back-series.xlsx", wanted])
+
+        assert rd._workbook_url() == wanted
+
+    @pytest.mark.parametrize(
+        ("html", "match"),
+        [("<a href='/other'>x</a>", "No R&D survey publication"), (_HUB, "No 'R&D 2025 Excel' workbook")],
+    )
+    def test_missing_link_raises(self, monkeypatch, html, match):
+        self._pages(monkeypatch, html, [])
+
+        with pytest.raises(rd.NISRADataNotFoundError, match=match):
+            rd._workbook_url()
+
+    def test_fetch_failure_raises(self, monkeypatch):
+        def fail(*args, **kwargs):
+            raise OSError("offline")
+
+        monkeypatch.setattr(rd, "fetch_soup", fail)
+
+        with pytest.raises(rd.NISRADataNotFoundError, match="offline"):
+            rd._workbook_url()
