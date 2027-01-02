@@ -10,135 +10,78 @@ from typing import Any
 import click
 import pandas as pd
 from rich.console import Console
-from rich.markup import escape
 from rich.panel import Panel
 from rich.text import Text
 
 from . import __version__
+from .cli_options import emit, note, output_options, refresh_option
+from .cli_specs import register_all
 from .data_sources import cso_property_market as cso_property_market_module
 from .data_sources import daera_agricultural_census as agri_census
-from .data_sources import daera_air_quality as aq
 from .data_sources import daera_greenhouse_gas as ghg
-from .data_sources import dva, education_suspensions, gender_pay_gap
-from .data_sources import eurostat_housing as eurostat_housing_module
-from .data_sources import invest_ni as invest_ni_module
-from .data_sources.boe_base_rate import get_latest_data as get_boe_base_rate
-from .data_sources.boe_base_rate import get_rate_changes as get_boe_rate_changes
-from .data_sources.boe_mortgage_market import get_mortgage_approvals as get_boe_mortgage_approvals
-from .data_sources.boe_mortgage_market import get_quoted_mortgage_rates as get_boe_quoted_mortgage_rates
+from .data_sources import gender_pay_gap
 from .data_sources.cineworld import get_cinema_listings
 from .data_sources.companies_house import get_companies_house_records_that_might_be_in_farset, query_basic_company_data
 from .data_sources.daera_waste import get_latest_waste_statistics, validate_waste_data
 from .data_sources.dfc import child_maintenance as dfc_child_maintenance
-from .data_sources.dfe import higher_education_enrolments as dfe_higher_education_enrolments
-from .data_sources.dfe import higher_education_qualifications as dfe_higher_education_qualifications
-from .data_sources.dfe import higher_level_apprenticeships as dfe_higher_level_apprenticeships
-from .data_sources.dfi import ev_attitudes as dfi_ev_attitudes
-from .data_sources.dfi import mais3_road_casualties as dfi_mais3
 from .data_sources.dfi import planning_statistics as dfi_planning_statistics
 from .data_sources.dfi import school_travel as dfi_school_travel
 from .data_sources.ecb_interest_rates import get_latest_data as get_ecb_interest_rates
 from .data_sources.ecb_interest_rates import get_rate_changes as get_ecb_rate_changes
-from .data_sources.ecb_mortgage_rates import AREAS as ECB_MORTGAGE_AREAS
-from .data_sources.ecb_mortgage_rates import get_house_purchase_rates as get_ecb_house_purchase_rates
-from .data_sources.ecb_mortgage_rates import get_house_purchase_volumes as get_ecb_house_purchase_volumes
 from .data_sources.electricity_renewables import get_latest_data as get_electricity_data
 from .data_sources.eoni import get_results as get_ni_election_results
 from .data_sources.health_ni import cancer_waiting_times as nisra_cancer
 from .data_sources.health_ni import dental_services as nisra_dental
-from .data_sources.health_ni import diagnostic_waiting_times as nisra_diagnostic
 from .data_sources.health_ni import disease_prevalence as nisra_disease_prevalence
 from .data_sources.health_ni import emergency_care_waiting_times as nisra_emergency
 from .data_sources.health_ni import gms as nisra_gms
 from .data_sources.health_ni import hsc_recruitment as nisra_hsc_recruitment
 from .data_sources.health_ni import hsc_workforce as nisra_hsc_workforce
 from .data_sources.health_ni import ophthalmic_services as nisra_ophthalmic
-from .data_sources.hmrc_property_transactions import SHEETS as HMRC_PROPERTY_TYPES
-from .data_sources.hmrc_property_transactions import get_property_transactions as get_hmrc_property_transactions
 from .data_sources.justice import first_time_entrants as justice_first_time_entrants
-from .data_sources.justice import legal_aid as justice_legal_aid
 from .data_sources.justice import mortgages as justice_mortgages
 from .data_sources.justice import nicts_quarterly as justice_nicts_quarterly
-from .data_sources.justice import pbni_caseload as justice_pbni
 from .data_sources.justice import pps_statistical_bulletin as justice_pps_statistical_bulletin
 from .data_sources.justice import pps_thematic_bulletins as justice_pps_thematic_bulletins
 from .data_sources.justice import prosecutions_convictions as justice_prosecutions
-from .data_sources.justice import reoffending as justice_reoffending
 from .data_sources.justice import safe_community_survey as justice_safe_community_survey
-from .data_sources.justice import yja_workload as justice_yja_workload
 from .data_sources.metoffice import get_uk_precipitation
 from .data_sources.ni_house_price_index import build as get_ni_house_prices
 from .data_sources.ni_water import get_postcode_to_water_supply_zone, get_water_quality_by_zone
 from .data_sources.niassembly import members as niassembly_members
 from .data_sources.niassembly import questions as niassembly_questions
 from .data_sources.niassembly import votes as niassembly_votes
-from .data_sources.nisra import annual_business_inquiry as nisra_annual_business_inquiry
-from .data_sources.nisra import armed_forces_veterans as nisra_armed_forces_veterans
 from .data_sources.nisra import ashe as nisra_ashe
 from .data_sources.nisra import baby_names as nisra_baby_names
-from .data_sources.nisra import births as nisra_births
-from .data_sources.nisra import business_register as nisra_business_register
 from .data_sources.nisra import census_health as nisra_census_health
-from .data_sources.nisra import census_tenure as nisra_census_tenure
 from .data_sources.nisra import composite_index as nisra_composite
 from .data_sources.nisra import construction_output as nisra_construction
-from .data_sources.nisra import deaths as nisra_deaths
 from .data_sources.nisra import deprivation as nisra_deprivation
-from .data_sources.nisra import drug_related_deaths as nisra_drug_related_deaths
-from .data_sources.nisra import gender_based_violence as nisra_gbv
-from .data_sources.nisra import highest_qualification as nisra_highest_qualification
 from .data_sources.nisra import homelessness as nisra_homelessness
-from .data_sources.nisra import household_income as nisra_household_income
-from .data_sources.nisra import housing_bulletin as nisra_housing_bulletin
-from .data_sources.nisra import housing_indicators as nisra_housing_indicators
-from .data_sources.nisra import housing_statistics as nisra_housing_statistics
-from .data_sources.nisra import housing_stock as nisra_housing_stock
 from .data_sources.nisra import index_of_production as nisra_iop
 from .data_sources.nisra import index_of_services as nisra_ios
-from .data_sources.nisra import labour_market as nisra_labour_market
 from .data_sources.nisra import life_expectancy as nisra_life_expectancy
 from .data_sources.nisra import marriages as nisra_marriages
 from .data_sources.nisra import material_footprint as nisra_material_footprint
 from .data_sources.nisra import migration as nisra_migration
-from .data_sources.nisra import mortgage_cases as nisra_mortgage_cases
 from .data_sources.nisra import neet as nisra_neet
 from .data_sources.nisra import new_dwellings as nisra_new_dwellings
 from .data_sources.nisra import planning_statistics as nisra_planning
-from .data_sources.nisra import population as nisra_population
-from .data_sources.nisra import population_projections as nisra_projections
-from .data_sources.nisra import property_sales as nisra_property_sales
-from .data_sources.nisra import property_vacancy as nisra_property_vacancy
 from .data_sources.nisra import public_confidence as nisra_public_confidence
 from .data_sources.nisra import pxstat as nisra_pxstat
-from .data_sources.nisra import racial_equality_indicators as nisra_racial_equality
 from .data_sources.nisra import registrar_general as nisra_registrar_general
-from .data_sources.nisra import respect_index as nisra_respect_index
-from .data_sources.nisra import school_enrolments as nisra_school_enrolments
-from .data_sources.nisra import school_leavers as nisra_school_leavers
 from .data_sources.nisra import school_level_enrolments as nisra_school_level_enrolments
-from .data_sources.nisra import suicide_statistics as nisra_suicide_statistics
 from .data_sources.nisra import teacher_workforce as nisra_teacher_workforce
-from .data_sources.nisra import wellbeing as nisra_wellbeing
-from .data_sources.nisra import work_quality as nisra_work_quality
-from .data_sources.nisra import workless_households as nisra_workless_households
 from .data_sources.nisra.tourism import occupancy as nisra_occupancy
 from .data_sources.nisra.tourism import visitor_statistics as nisra_visitors
 from .data_sources.ons_cpi import SERIES as ONS_CPI_SERIES
 from .data_sources.ons_cpi import get_latest_data as get_ons_cpi_latest
 from .data_sources.ons_cpi import get_series as get_ons_cpi_series
-from .data_sources.ons_private_rents import BREAKDOWNS as ONS_RENT_BREAKDOWNS
-from .data_sources.ons_private_rents import get_historical_rents as get_ons_historical_rents
-from .data_sources.ons_private_rents import get_long_run_rents as get_ons_long_run_rents
-from .data_sources.ons_private_rents import get_private_rents as get_ons_private_rents
-from .data_sources.translink.departures import get_departures_by_name, get_departures_with_vehicles, get_direct_journeys
+from .data_sources.translink.departures import get_departures_by_name, get_departures_with_vehicles
 from .data_sources.translink.lateness import default_db_path as translink_default_db_path
 from .data_sources.translink.lateness import lateness_by_journey, lateness_by_line, lateness_by_stop
 from .data_sources.translink.lateness import poll_once as translink_poll_once
 from .data_sources.translink.lateness import read_snapshots as read_translink_snapshots
-from .data_sources.translink.stops import find_stop_fuzzy
-from .data_sources.translink.vehicles import get_live_vehicles
-from .data_sources.uk_house_price_index import get_house_price_index as get_uk_house_price_index
-from .data_sources.uk_house_price_index import get_ni_district_prices as get_uk_hpi_ni_districts
 from .data_sources.wikipedia import get_ni_executive_basic_table
 from .utils.rss import filter_entries, get_nisra_statistics_feed, parse_rss_feed
 
@@ -561,191 +504,6 @@ def ni_house_prices(output_format, save):
         click.echo(f"Error retrieving house price data: {e}")
 
 
-@cli.command(name="dva")
-@click.option("--latest", is_flag=True, default=True, help="Get the most recent DVA data available")
-@click.option(
-    "--test-type",
-    type=click.Choice(["vehicle", "driver", "theory", "all"], case_sensitive=False),
-    default="all",
-    help="Type of test statistics to retrieve (default: all)",
-)
-@click.option("--year", type=int, help="Filter data by year")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["json", "csv"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-@click.option("--summary", is_flag=True, help="Show summary dashboard only")
-def dva_cmd(latest, test_type, year, output_format, force_refresh, save, summary):
-    """DVA (Driver & Vehicle Agency) Monthly Test Statistics.
-
-    Retrieves monthly test statistics from the NI Driver & Vehicle Agency including:
-
-    - Vehicle tests (MOT-style tests)
-    - Driver tests (practical driving tests)
-    - Theory tests
-
-    Data available from April 2014 to present.
-
-    Examples:
-        bolster dva --latest                          # All test types
-        bolster dva --latest --test-type vehicle      # Just vehicle tests
-        bolster dva --latest --year 2024              # Filter by year
-        bolster dva --latest --summary                # Quick summary dashboard
-        bolster dva --latest --format json --save tests.json
-
-    Source:
-        https://www.infrastructure-ni.gov.uk/publications/type/statistics
-    """
-    console = Console()
-
-    try:
-        if summary:
-            # Show summary dashboard
-            console.print("\n[bold]DVA Test Statistics Summary[/bold]")
-            console.print("━" * 50)
-
-            all_data = dva.get_latest_all_tests(force_refresh=force_refresh)
-
-            # Get latest month info
-            vehicle_df = all_data["vehicle"]
-            driver_df = all_data["driver"]
-            theory_df = all_data["theory"]
-
-            latest_row = vehicle_df.iloc[-1]
-            latest_month = f"{latest_row['month']} {latest_row['year']}"
-
-            console.print(f"\n[cyan]Latest Data: {latest_month}[/cyan]\n")
-
-            # Calculate stats for each test type
-            console.print(f"{'Test Type':<10} {'This Month':>12} {'MoM':>8} {'QoQ':>8} {'YoY':>8}")
-            console.print("─" * 50)
-
-            for label, df in [("Vehicle", vehicle_df), ("Driver", driver_df), ("Theory", theory_df)]:
-                current = df.iloc[-1]["tests_conducted"]
-
-                # Month-on-month change
-                if len(df) >= 2:
-                    prev_month = df.iloc[-2]["tests_conducted"]
-                    mom_change = ((current - prev_month) / prev_month) * 100
-                    mom_str = f"{mom_change:+.1f}%"
-                else:
-                    mom_str = "N/A"
-
-                # Quarter-on-quarter change (3 months ago)
-                if len(df) >= 4:
-                    prev_quarter = df.iloc[-4]["tests_conducted"]
-                    qoq_change = ((current - prev_quarter) / prev_quarter) * 100
-                    qoq_str = f"{qoq_change:+.1f}%"
-                else:
-                    qoq_str = "N/A"
-
-                # YoY change (same month last year)
-                last_year = df[(df["year"] == latest_row["year"] - 1) & (df["month"] == latest_row["month"])]
-                if not last_year.empty:
-                    yoy_change = (
-                        (current - last_year.iloc[0]["tests_conducted"]) / last_year.iloc[0]["tests_conducted"]
-                    ) * 100
-                    yoy_str = f"{yoy_change:+.1f}%"
-                else:
-                    yoy_str = "N/A"
-
-                console.print(f"{label:<10} {current:>12,} {mom_str:>8} {qoq_str:>8} {yoy_str:>8}")
-
-            # YTD total
-            current_year = latest_row["year"]
-            ytd_total = sum(df[df["year"] == current_year]["tests_conducted"].sum() for df in all_data.values())
-            console.print(f"\n[dim]{current_year} YTD Total: {ytd_total:,} tests[/dim]")
-
-            return
-
-        # Regular data retrieval
-        console.print(f"[cyan]Fetching DVA {test_type} test statistics...[/cyan]")
-
-        if test_type == "all":
-            data = dva.get_latest_all_tests(force_refresh=force_refresh)
-            if year:
-                data = {k: dva.get_tests_by_year(v, year) for k, v in data.items()}
-        else:
-            if test_type == "vehicle":
-                data = dva.get_latest_vehicle_tests(force_refresh=force_refresh)
-            elif test_type == "driver":
-                data = dva.get_latest_driver_tests(force_refresh=force_refresh)
-            else:  # theory
-                data = dva.get_latest_theory_tests(force_refresh=force_refresh)
-
-            if year:
-                data = dva.get_tests_by_year(data, year)
-
-        # Check for empty data
-        if isinstance(data, dict):
-            if all(df.empty for df in data.values()):
-                console.print("[yellow]⚠️  No data found for the specified filters[/yellow]")
-                return
-        else:
-            if data.empty:
-                console.print("[yellow]⚠️  No data found for the specified filters[/yellow]")
-                return
-
-        # Display success
-        if isinstance(data, dict):
-            total_records = sum(len(df) for df in data.values())
-            console.print(f"[green]✅ Retrieved {total_records} records[/green]")
-            for name, df in data.items():
-                console.print(f"   • {name}: {len(df)} months")
-        else:
-            console.print(f"[green]✅ Retrieved {len(data)} months of {test_type} test data[/green]")
-
-        # Save to file
-        if save:
-            try:
-                if isinstance(data, dict):
-                    for name, df in data.items():
-                        filename = (
-                            f"{save.rsplit('.', 1)[0]}_{name}.{save.rsplit('.', 1)[-1] if '.' in save else 'csv'}"
-                        )
-                        if output_format == "json" or filename.endswith(".json"):
-                            df.to_json(filename, orient="records", date_format="iso", indent=2)
-                        else:
-                            df.to_csv(filename, index=False)
-                        console.print(f"[green]💾 Saved {name} to: {filename}[/green]")
-                else:
-                    if output_format == "json" or save.endswith(".json"):
-                        data.to_json(save, orient="records", date_format="iso", indent=2)
-                    else:
-                        data.to_csv(save, index=False)
-                    console.print(f"[green]💾 Data saved to: {save}[/green]")
-                return
-            except Exception as e:
-                console.print(f"[red]❌ Error saving file: {e}[/red]")
-                return
-
-        # Output to console
-        if isinstance(data, dict):
-            for name, df in data.items():
-                console.print(f"\n[bold]{name.upper()} TESTS:[/bold]")
-                if output_format == "json":
-                    click.echo(df.to_json(orient="records", date_format="iso", indent=2))
-                else:
-                    click.echo(df.to_csv(index=False), nl=False)
-        else:
-            if output_format == "json":
-                click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-            else:
-                click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]❌ Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]💡 Troubleshooting:[/yellow]")
-        console.print("   • Check your internet connection")
-        console.print("   • Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
-
-
 @cli.command(name="gender-pay-gap")
 @click.option(
     "--year",
@@ -765,16 +523,9 @@ def dva_cmd(latest, test_type, year, output_format, force_refresh, save, summary
     default=None,
     help="Filter to employers whose postcode starts with this prefix (e.g. 'BT' for NI, 'EH' for Edinburgh). Returns all UK employers if omitted.",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["json", "csv"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--save", help="Save data to file (specify filename)")
+@output_options
 @click.option("--summary", is_flag=True, help="Show summary statistics only")
-def gender_pay_gap_cmd(year, all_years, postcode_prefix, output_format, save, summary):  # pragma: no cover
+def gender_pay_gap_cmd(year, all_years, postcode_prefix, output_format, export, summary):  # pragma: no cover
     """UK Gender Pay Gap Reporting Data.
 
     All UK employers with 250+ employees are required to report their gender
@@ -788,7 +539,7 @@ def gender_pay_gap_cmd(year, all_years, postcode_prefix, output_format, save, su
         bolster gender-pay-gap --year 2024                    # All UK employers, 2024
         bolster gender-pay-gap --all-years --postcode-prefix BT  # NI trend data
         bolster gender-pay-gap --postcode-prefix BT --summary    # NI summary stats
-        bolster gender-pay-gap --year 2024 --format json --save gpg_2024.json
+        bolster gender-pay-gap --year 2024 --format json --export gpg_2024.json
 
     Source:
         https://gender-pay-gap.service.gov.uk/viewing/download
@@ -810,7 +561,7 @@ def gender_pay_gap_cmd(year, all_years, postcode_prefix, output_format, save, su
             df = gender_pay_gap.get_data(year=target_year, postcode_prefix=postcode_prefix)
 
         if df.empty:
-            console.print("[yellow]⚠️  No data found for the specified filters[/yellow]")
+            note("[yellow]⚠️  No data found for the specified filters[/yellow]")
             return
 
         if summary:
@@ -841,34 +592,15 @@ def gender_pay_gap_cmd(year, all_years, postcode_prefix, output_format, save, su
 
             return
 
-        console.print(f"[green]✅ Retrieved {len(df):,} employer records[/green]")
-
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    df.to_json(save, orient="records", date_format="iso", indent=2)
-                else:
-                    df.to_csv(save, index=False)
-                console.print(f"[green]💾 Data saved to: {save}[/green]")
-            except Exception as e:
-                console.print(f"[red]❌ Error saving file: {e}[/red]")
-            return
-
-        if output_format == "json":
-            click.echo(df.to_json(orient="records", date_format="iso", indent=2))
-        else:
-            click.echo(df.to_csv(index=False), nl=False)
+        emit(df, output_format, export)
 
     except gender_pay_gap.GenderPayGapDataNotFoundError as e:
-        console.print(f"[bold red]❌ Year not available:[/bold red] {e}")
-        available = gender_pay_gap.get_available_years()
-        console.print(f"[yellow]Available years: {min(available)}–{max(available)}[/yellow]")
+        note(f"[bold red]❌ Year not available:[/bold red] {e}")
+        gender_pay_gap.get_available_years()
         raise click.Abort() from e
     except Exception as e:
-        console.print(f"[bold red]❌ Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]💡 Troubleshooting:[/yellow]")
-        console.print("   • Check your internet connection")
-        console.print("   • Try --year with a specific year (e.g. --year 2023)")
+        note(f"[bold red]❌ Error:[/bold red] {str(e)}", style="red")
+        note("   • Try --year with a specific year (e.g. --year 2023)")
         raise click.Abort() from e
 
 
@@ -1404,100 +1136,6 @@ def daera_agricultural_census_cmd(force_refresh, geography, statistic, year, det
         raise SystemExit(1) from e
 
 
-@daera.command(name="air-quality")
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option(
-    "--pollutant",
-    type=click.Choice(["no2", "pm10", "pm25", "all"]),
-    default="all",
-    help="Which pollutant to display (default: all)",
-)
-@click.option("--report-year", type=int, help="Report edition to read (default: latest)")
-@click.option("--year", type=int, help="Filter to a single reporting year")
-@click.option("--summary", is_flag=True, help="Show summary statistics only")
-@click.option("--save", help="Save data to file (specify filename)")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["table", "csv", "json"]),
-    default="table",
-    help="Output format",
-)
-def daera_air_quality_cmd(force_refresh, pollutant, report_year, year, summary, save, output_format):
-    """NI Air Quality statistics.
-
-    Downloads the latest DAERA environmental statistics report workbook and
-    returns annual mean pollutant concentrations (NO2, PM10, PM2.5) by
-    monitoring site type (urban background, urban traffic, rural).
-
-    Examples:
-        bolster daera air-quality                       # All pollutants
-        bolster daera air-quality --pollutant no2        # Nitrogen dioxide only
-        bolster daera air-quality --year 2024            # Single year
-        bolster daera air-quality --summary              # Summary only
-        bolster daera air-quality --save air-quality.csv # Save to CSV
-    """
-    console = Console()
-
-    accessors = {
-        "no2": aq.get_no2,
-        "pm10": aq.get_pm10,
-        "pm25": aq.get_pm25,
-        "all": aq.get_all_pollutants,
-    }
-
-    try:
-        with console.status("[bold green]Downloading DAERA air quality statistics..."):
-            df = accessors[pollutant](year=report_year, force_refresh=force_refresh)
-
-        if year is not None:
-            df = df[df["year"] == year]
-            if df.empty:
-                console.print(f"[yellow]No data found for year {year}[/yellow]")
-                return
-
-        if save:
-            if save.endswith(".json"):
-                df.to_json(save, orient="records", indent=2)
-            else:
-                df.to_csv(save, index=False)
-            console.print(f"[green]Saved {len(df)} rows to {save}[/green]")
-            return
-
-        if summary:
-            value_column = "value_ugm3" if pollutant == "all" else next(c for c in df.columns if c.endswith("_ugm3"))
-            latest_year = int(df["year"].max())
-            console.print(
-                Panel(
-                    f"[bold cyan]NI Air Quality Statistics[/bold cyan]\n"
-                    f"[green]Pollutant:[/green] {pollutant}\n"
-                    f"[green]Rows:[/green] {len(df):,}\n"
-                    f"[green]Reporting years:[/green] {int(df['year'].min())} - {latest_year}\n"
-                    f"[green]Site types:[/green] {', '.join(sorted(df['site_type'].unique()))}\n"
-                    f"[green]Latest mean concentration:[/green] "
-                    f"{df[df['year'] == latest_year][value_column].mean():.2f} µg/m3",
-                    title="Summary",
-                    border_style="cyan",
-                )
-            )
-            return
-
-        if output_format == "json":
-            click.echo(df.to_json(orient="records", indent=2))
-        elif output_format == "csv":
-            click.echo(df.to_csv(index=False))
-        else:
-            out = df
-            if len(out) > 50:
-                console.print(f"[dim]Showing first 50 of {len(out):,} rows[/dim]")
-                out = out.head(50)
-            click.echo(out.to_string(index=False))
-
-    except Exception as e:
-        console.print(f"[red]Error: {e}[/red]")
-        raise SystemExit(1) from e
-
-
 @cli.group()
 def dfc():
     """NI Department for Communities statistics.
@@ -1525,109 +1163,6 @@ _FRS_DATASETS = {
     "disability": ("get_disability_prevalence", "Disability prevalence by age group"),
     "disability-district": ("get_disability_by_district", "Disability prevalence by local government district"),
 }
-
-
-@dfc.command(name="frs")
-@click.option(
-    "--dataset",
-    type=click.Choice(sorted(_FRS_DATASETS), case_sensitive=False),
-    default="food-security-region",
-    help="Which table to retrieve (default: food-security-region)",
-)
-@click.option("--list-datasets", is_flag=True, help="List available datasets and exit")
-@click.option("--summary", is_flag=True, help="Show summary statistics only")
-@click.option("--save", help="Save data to file (specify filename)")
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["table", "csv", "json"], case_sensitive=False),
-    default="table",
-    help="Output format (default: table)",
-)
-def dfc_frs_cmd(dataset, list_datasets, summary, save, force_refresh, output_format):
-    """Family Resources Survey Report for Northern Ireland.
-
-    Annual DfC survey of household income, state support, tenure, caring
-    responsibilities, disability, and household food security. Northern
-    Ireland figures are published alongside UK comparators.
-
-    Examples:
-        List every available table::
-
-            bolster dfc frs --list-datasets
-
-        Food security by UK country and English region::
-
-            bolster dfc frs --dataset food-security-region
-
-        Housing tenure by local government district::
-
-            bolster dfc frs --dataset tenure-district --summary
-
-        Export the income breakdown::
-
-            bolster dfc frs --dataset income-sources --format csv --save income.csv
-
-    Data Notes:
-        - Machine-readable tables are published from the 2024/25 edition onwards
-        - ".." marks values suppressed for small sample sizes (returned as NaN)
-        - "-" marks negligible values (returned as 0.0)
-    """
-    from bolster.data_sources.dfc import family_resources_survey as frs
-
-    console = Console()
-
-    if list_datasets:
-        from rich.table import Table
-
-        table = Table(title="Family Resources Survey datasets")
-        table.add_column("Dataset", style="cyan")
-        table.add_column("Description")
-        for name, (_, description) in sorted(_FRS_DATASETS.items()):
-            table.add_row(name, description)
-        console.print(table)
-        return
-
-    accessor, description = _FRS_DATASETS[dataset.lower()]
-
-    try:
-        with console.status(f"[bold green]Downloading FRS {dataset}..."):
-            edition, _ = frs.find_latest_edition()
-            df = getattr(frs, accessor)(force_refresh=force_refresh)
-
-        if save:
-            if save.endswith(".json"):
-                df.to_json(save, orient="records", indent=2)
-            else:
-                df.to_csv(save, index=False)
-            console.print(f"[green]Saved {len(df)} rows to {save}[/green]")
-            return
-
-        if summary:
-            console.print(
-                Panel(
-                    f"[bold cyan]{description}[/bold cyan]\n"
-                    f"[green]Edition:[/green] {edition}\n"
-                    f"[green]Rows:[/green] {len(df):,}\n"
-                    f"[green]Columns:[/green] {', '.join(df.columns)}",
-                    title="Summary",
-                    border_style="cyan",
-                )
-            )
-            return
-
-        if output_format == "json":
-            click.echo(df.to_json(orient="records", indent=2))
-        elif output_format == "csv":
-            click.echo(df.to_csv(index=False))
-        else:
-            console.print(f"[bold blue]{description}[/bold blue] [dim](FRS {edition})[/dim]\n")
-            click.echo(df.to_string(index=False))
-
-    except Exception as e:
-        console.print(f"[red]Error: {e}[/red]")
-        raise SystemExit(1) from e
 
 
 @cli.group()
@@ -2151,278 +1686,6 @@ def nisra_feed(limit: int, title_filter: str, days: int, check_coverage: bool):
         )
 
 
-@nisra.command(name="deaths")
-@click.option(
-    "--dimension",
-    type=click.Choice(["totals", "demographics", "geography", "place", "all"], case_sensitive=False),
-    default="all",
-    help="Which dimension to retrieve (default: all)",
-)
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_deaths_cmd(dimension, output_format, force_refresh, save):
-    """NISRA Weekly Deaths Statistics.
-
-    Retrieves weekly death registrations in Northern Ireland with breakdowns by:
-    - Totals (COVID-19 deaths, flu/pneumonia deaths, excess deaths)
-    - Demographics (age, sex)
-    - Geography (Local Government Districts)
-    - Place of death (hospital, home, care home, etc.)
-
-    Examples:
-    ---------
-    Get COVID-19 and flu/pneumonia deaths::
-
-        bolster nisra deaths --dimension totals
-
-    Get latest demographics breakdown as CSV::
-
-        bolster nisra deaths --dimension demographics
-
-    Get all dimensions as JSON::
-
-        bolster nisra deaths --dimension all --format json
-
-    Save totals data to analyze COVID trends::
-
-        bolster nisra deaths --dimension totals --save deaths_totals.csv
-
-    Force refresh cached data::
-
-        bolster nisra deaths --force-refresh
-
-    Notes:
-    ------
-    - Based on registration date, not death occurrence date
-    - Most deaths registered within 5 days in Northern Ireland
-    - Weekly files are provisional and subject to revision
-    - Dimensions are NOT cross-tabulated in source data
-    - COVID-19/flu deaths are NOT broken down by age/sex in source
-    - Excess deaths calculated using multiple methodologies
-
-    Dimensions
-    ----------
-    totals
-        Weekly totals with COVID-19, flu/pneumonia, excess deaths
-    demographics
-        Age and sex breakdown (Total/Male/Female × age ranges)
-    geography
-        Local Government Districts (11 LGDs)
-    place
-        Place of death (Hospital, Home, Care Home, Hospice, Other)
-    all
-        All dimensions (returns separate tables)
-
-    Source
-    ------
-    https://www.nisra.gov.uk/statistics/death-statistics/weekly-death-registrations-northern-ireland
-    """
-    console = Console()
-
-    try:
-        with console.status("[bold green]Downloading latest NISRA deaths data..."):
-            data = nisra_deaths.get_latest_deaths(dimension=dimension, force_refresh=force_refresh)
-
-        # Handle the result based on whether it's a single DataFrame or dict of DataFrames
-        if isinstance(data, dict):
-            console.print("[green]✅ Retrieved all dimensions successfully[/green]")
-            total_records = sum(len(df) for df in data.values())
-            console.print(f"[cyan]📊 Total records: {total_records}[/cyan]")
-
-            for dim_name, df in data.items():
-                console.print(f"   • {dim_name}: {len(df)} records")
-                if not df.empty:
-                    week_range = f"{df['week_ending'].min().date()} to {df['week_ending'].max().date()}"
-                    console.print(f"     [dim]Weeks: {week_range}[/dim]")
-        else:
-            console.print(f"[green]✅ Retrieved {dimension} dimension successfully[/green]")
-            console.print(f"[cyan]📊 Total records: {len(data)}[/cyan]")
-            if not data.empty:
-                week_range = f"{data['week_ending'].min().date()} to {data['week_ending'].max().date()}"
-                console.print(f"[dim]Weeks: {week_range}[/dim]")
-
-        # Handle file saving
-        if save:
-            try:
-                if isinstance(data, dict):
-                    # Save each dimension to a separate file
-                    for dim_name, df in data.items():
-                        filename = (
-                            f"{save.rsplit('.', 1)[0]}_{dim_name}.{save.rsplit('.', 1)[-1] if '.' in save else 'csv'}"
-                        )
-                        if output_format == "json" or filename.endswith(".json"):
-                            df.to_json(filename, orient="records", date_format="iso", indent=2)
-                        else:
-                            df.to_csv(filename, index=False)
-                        console.print(f"[green]💾 Saved {dim_name} to: {filename}[/green]")
-                else:
-                    # Save single dimension
-                    if output_format == "json" or save.endswith(".json"):
-                        data.to_json(save, orient="records", date_format="iso", indent=2)
-                    else:
-                        data.to_csv(save, index=False)
-                    console.print(f"[green]💾 Data saved to: {save}[/green]")
-                return
-            except PermissionError:
-                console.print(f"[red]❌ Error: Permission denied writing to {save}[/red]")
-                console.print("[yellow]💡 Check file permissions or choose a different location[/yellow]")
-                return
-            except Exception as e:
-                console.print(f"[red]❌ Error saving file: {e}[/red]")
-                return
-
-        # Output to console in requested format
-        if output_format == "json":
-            import json
-
-            if isinstance(data, dict):
-                # Convert DataFrames to JSON-serializable format
-                output = {dim_name: df.to_dict(orient="records") for dim_name, df in data.items()}
-                click.echo(json.dumps(output, indent=2, default=str))
-            else:
-                click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-        else:  # csv format
-            if isinstance(data, dict):
-                console.print("\n[yellow]💡 Tip: For 'all' dimensions, use --save to export to files[/yellow]")
-                console.print("[yellow]   Displaying demographics dimension only:[/yellow]\n")
-                click.echo(data["demographics"].to_csv(index=False))
-            else:
-                click.echo(data.to_csv(index=False))
-
-    except Exception as e:
-        console.print(f"[bold red]❌ Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]💡 Troubleshooting:[/yellow]")
-        console.print("   • Check your internet connection")
-        console.print("   • Try again with --force-refresh to bypass cache")
-        console.print("   • Visit NISRA website to verify data availability")
-        raise click.Abort() from e
-
-
-@nisra.command(name="drug-related-deaths")
-@click.option(
-    "--dimension",
-    type=click.Choice(["hsct", "lgd", "all"], case_sensitive=False),
-    default="all",
-    help="Geographic breakdown to retrieve (default: all)",
-)
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_drug_related_deaths_cmd(dimension, output_format, force_refresh, save):
-    """NISRA Drug-Related and Drug Misuse Deaths Statistics.
-
-    Annual accredited official statistics on drug-related deaths and deaths due to
-    drug misuse in Northern Ireland, by registration year.
-
-    Examples:
-    ---------
-    Health and Social Care Trust breakdown::
-
-        bolster nisra drug-related-deaths --dimension hsct
-
-    Local Government District breakdown::
-
-        bolster nisra drug-related-deaths --dimension lgd
-
-    Both breakdowns saved to files::
-
-        bolster nisra drug-related-deaths --dimension all --save drug_deaths.csv
-
-    Dimensions
-    ----------
-    hsct
-        Drug-related and drug misuse deaths by Health and Social Care Trust and year
-    lgd
-        Drug-related and drug misuse deaths by Local Government District and year
-    all
-        Both breakdowns (returns separate tables)
-
-    Source
-    ------
-    https://www.nisra.gov.uk/statistics/cause-death/drug-related-deaths
-    """
-    console = Console()
-
-    try:
-        with console.status("[bold green]Downloading latest NISRA drug deaths data..."):
-            data = nisra_drug_related_deaths.get_latest_drug_related_deaths(
-                dimension=dimension, force_refresh=force_refresh
-            )
-
-        if isinstance(data, dict):
-            console.print("[green]✅ Retrieved all dimensions successfully[/green]")
-            total_records = sum(len(df) for df in data.values())
-            console.print(f"[cyan]📊 Total records: {total_records}[/cyan]")
-            for dim_name, df in data.items():
-                console.print(f"   • {dim_name}: {len(df)} records")
-        else:
-            console.print(f"[green]✅ Retrieved {dimension} dimension successfully[/green]")
-            console.print(f"[cyan]📊 Total records: {len(data)}[/cyan]")
-
-        if save:
-            try:
-                if isinstance(data, dict):
-                    for dim_name, df in data.items():
-                        filename = (
-                            f"{save.rsplit('.', 1)[0]}_{dim_name}.{save.rsplit('.', 1)[-1] if '.' in save else 'csv'}"
-                        )
-                        if output_format == "json" or filename.endswith(".json"):
-                            df.to_json(filename, orient="records", indent=2)
-                        else:
-                            df.to_csv(filename, index=False)
-                        console.print(f"[green]💾 Saved {dim_name} to: {filename}[/green]")
-                else:
-                    if output_format == "json" or save.endswith(".json"):
-                        data.to_json(save, orient="records", indent=2)
-                    else:
-                        data.to_csv(save, index=False)
-                    console.print(f"[green]💾 Data saved to: {save}[/green]")
-                return
-            except PermissionError:
-                console.print(f"[red]❌ Error: Permission denied writing to {save}[/red]")
-                return
-            except Exception as e:
-                console.print(f"[red]❌ Error saving file: {e}[/red]")
-                return
-
-        if output_format == "json":
-            import json
-
-            if isinstance(data, dict):
-                output = {dim_name: df.to_dict(orient="records") for dim_name, df in data.items()}
-                click.echo(json.dumps(output, indent=2, default=str))
-            else:
-                click.echo(data.to_json(orient="records", indent=2))
-        else:  # csv
-            if isinstance(data, dict):
-                console.print("\n[yellow]💡 Tip: For 'all' dimensions, use --save to export to files[/yellow]")
-                console.print("[yellow]   Displaying hsct dimension only:[/yellow]\n")
-                click.echo(data["hsct"].to_csv(index=False))
-            else:
-                click.echo(data.to_csv(index=False))
-
-    except Exception as e:
-        console.print(f"[bold red]❌ Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]💡 Troubleshooting:[/yellow]")
-        console.print("   • Check your internet connection")
-        console.print("   • Try again with --force-refresh to bypass cache")
-        console.print("   • Visit NISRA website to verify data availability")
-        raise click.Abort() from e
-
-
 @nisra.command(name="economic-trade-statistics")
 @click.option(
     "--table",
@@ -2450,16 +1713,8 @@ def nisra_drug_related_deaths_cmd(dimension, output_format, force_refresh, save)
     default=None,
     help="Goods, services or all transactions (default: all three). Only for --table industry and size-band.",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["table", "csv", "json"], case_sensitive=False),
-    default="table",
-    show_default=True,
-    help="Output format.",
-)
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_economic_trade_statistics_cmd(table, year, flow, destination, transaction, output_format, save):
+@output_options
+def nisra_economic_trade_statistics_cmd(table, year, flow, destination, transaction, output_format, export):
     r"""NISRA Northern Ireland Economic Trade Statistics (NIETS).
 
     \b
@@ -2489,7 +1744,7 @@ def nisra_economic_trade_statistics_cmd(table, year, flow, destination, transact
 
         Sales by district across all years, saved to a file::
 
-            bolster nisra economic-trade-statistics --table lgd --year all --flow sales --destination ALL --save lgd.csv
+            bolster nisra economic-trade-statistics --table lgd --year all --flow sales --destination ALL --export lgd.csv
 
     Source:
         https://www.nisra.gov.uk/statistics/business-statistics/broad-economy-sales-and-exports-statistics
@@ -2548,17 +1803,8 @@ def nisra_economic_trade_statistics_cmd(table, year, flow, destination, transact
         suppressed = int(data["value_gbp_m"].isna().sum())
         console.print(f"[dim]Suppressed (empty) values: {suppressed} of {len(data)}[/dim]")
 
-    if save:
-        try:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-        except PermissionError:
-            console.print(f"[red]Error: Permission denied writing to {save}[/red]")
-        except Exception as e:
-            console.print(f"[red]Error saving file: {e}[/red]")
+    if export:
+        emit(data, output_format, export)
         return
 
     if output_format == "table":
@@ -2588,352 +1834,6 @@ def nisra_economic_trade_statistics_cmd(table, year, flow, destination, transact
         click.echo(data.to_csv(index=False))
     else:
         click.echo(data.to_json(orient="records", indent=2))
-
-
-@nisra.command(name="research-development")
-@click.option(
-    "--table",
-    type=click.Choice(["gerd", "sector", "lgd", "employment", "indicator"], case_sensitive=False),
-    default="gerd",
-    show_default=True,
-    help="Which cut to retrieve (see below).",
-)
-@click.option("--year", default="latest", show_default=True, help="A year, 'latest' (newest year), or 'all'.")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["table", "csv", "json"], case_sensitive=False),
-    default="table",
-    show_default=True,
-    help="Output format.",
-)
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_research_development_cmd(table, year, output_format, save):
-    r"""NISRA Northern Ireland Research and Development (R&D) Survey.
-
-    \b
-    Annual expenditure on R&D performed in Northern Ireland, in GBP millions at
-    current prices (not adjusted for inflation), and the staff doing business R&D.
-    Suppressed cells are empty, never imputed.
-
-    \b
-    Tables:
-        gerd        GERD split into BERD, HERD and GovERD (2011 onwards)
-        sector      BERD by manufacturing, services and other subsections (2011 onwards)
-        lgd         BERD by Local Government District (2022 onwards)
-        employment  Business R&D staff, FTE and headcount (2022 onwards)
-        indicator   Programme for Government GERD indicator (pre-revision before the latest year)
-
-    Examples:
-        Latest year of R&D spend by sector::
-
-            bolster nisra research-development
-
-        Business R&D spend by district, every year, as CSV::
-
-            bolster nisra research-development --table lgd --year all --format csv
-
-    Source:
-        https://www.nisra.gov.uk/statistics/business-statistics/research-and-development
-    """
-    from rich.table import Table
-
-    from bolster.data_sources.nisra import research_development as rd
-
-    getters = {
-        "gerd": rd.get_gerd,
-        "sector": rd.get_berd_by_sector,
-        "lgd": rd.get_berd_by_lgd,
-        "employment": rd.get_berd_employment,
-        "indicator": rd.get_gerd_indicator,
-    }
-    year_arg: int | str | None
-    if year.lower() == "latest":
-        year_arg = "latest"
-    elif year.lower() == "all":
-        year_arg = None
-    else:
-        try:
-            year_arg = int(year)
-        except ValueError as e:
-            raise click.BadParameter("must be a year, 'latest' or 'all'", param_hint="--year") from e
-
-    console = Console()
-    try:
-        with console.status(f"[bold green]Downloading NISRA R&D statistics ({table})..."):
-            data = getters[table.lower()](year=year_arg)
-    except ValueError as e:
-        raise click.UsageError(str(e)) from e
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        raise click.Abort() from e
-
-    console.print(f"[green]R&D statistics ({table}) retrieved successfully[/green]")
-    console.print(f"[cyan]Rows: {len(data)}[/cyan]")
-    value_column = "value" if "value" in data.columns else "value_gbp_m"
-    console.print(f"[dim]Suppressed (empty) values: {int(data[value_column].isna().sum())} of {len(data)}[/dim]")
-
-    if save:
-        if output_format == "json" or save.endswith(".json"):
-            data.to_json(save, orient="records", indent=2)
-        else:
-            data.to_csv(save, index=False)
-        console.print(f"[green]Saved to: {save}[/green]")
-        return
-
-    if output_format == "table":
-        rich_table = Table(title=f"R&D statistics - {table}", show_header=True, header_style="bold cyan")
-        for col in data.columns:
-            rich_table.add_column(str(col), justify="right" if col in ("value", "value_gbp_m") else "left")
-        for _, row in data.head(50).iterrows():
-            rich_table.add_row(
-                *["" if pd.isna(v) else (f"{v:,.1f}" if isinstance(v, float) else str(v)) for v in row.values]
-            )
-        console.print(rich_table)
-        if len(data) > 50:
-            console.print(f"\n[yellow]Showing first 50 of {len(data)} rows; use --format csv for all[/yellow]")
-    elif output_format == "csv":
-        click.echo(data.to_csv(index=False))
-    else:
-        click.echo(data.to_json(orient="records", indent=2))
-
-
-@nisra.command(name="school-leavers")
-@click.option(
-    "--dimension",
-    type=click.Choice(["attainment", "destination", "equality", "all"], case_sensitive=False),
-    default="attainment",
-    help="Which dimension to retrieve (default: attainment)",
-)
-@click.option(
-    "--geography",
-    type=click.Choice(["settlement", "lgd", "hsct", "aa", "dea"], case_sensitive=False),
-    default="settlement",
-    help="Geographic breakdown (default: settlement). Ignored for the equality dimension.",
-)
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_school_leavers_cmd(dimension, geography, output_format, force_refresh, save):
-    """NISRA School Leavers Survey — attainment and destinations.
-
-    Annual survey of every pupil leaving a grant-aided post-primary school in
-    Northern Ireland, covering qualifications achieved and what leavers went on
-    to do. Broken down by free school meal entitlement and five geographies.
-
-    Examples:
-    ---------
-    Attainment by urban/rural settlement::
-
-        bolster nisra school-leavers --dimension attainment
-
-    Destinations by local government district::
-
-        bolster nisra school-leavers --dimension destination --geography lgd
-
-    Attainment by sex, religion, and ethnic group::
-
-        bolster nisra school-leavers --dimension equality
-
-    All dimensions saved to files::
-
-        bolster nisra school-leavers --dimension all --save leavers.csv
-
-    Dimensions
-    ----------
-    attainment
-        Qualifications achieved (GCSEs, A-levels) by geography and FSM entitlement
-    destination
-        Where leavers went (higher/further education, employment, training, unknown)
-    equality
-        Attainment by sex, religion, and ethnic group (Northern Ireland level)
-    all
-        All dimensions (returns separate tables)
-
-    Geographies
-    -----------
-    settlement (urban/rural), lgd (11 councils), hsct (5 trusts),
-    aa (18 assembly areas), dea (80 district electoral areas)
-
-    Source
-    ------
-    https://data.nisra.gov.uk/ (School Leavers Survey matrices)
-    """
-    console = Console()
-
-    try:
-        with console.status("[bold green]Downloading latest NISRA school leavers data..."):
-            data = nisra_school_leavers.get_latest_data(
-                dimension=dimension, geography=geography, force_refresh=force_refresh
-            )
-
-        if isinstance(data, dict):
-            console.print("[green]✅ Retrieved all dimensions successfully[/green]")
-            total_records = sum(len(df) for df in data.values())
-            console.print(f"[cyan]📊 Total records: {total_records}[/cyan]")
-            for dim_name, df in data.items():
-                console.print(f"   • {dim_name}: {len(df)} records")
-        else:
-            console.print(f"[green]✅ Retrieved {dimension} dimension successfully[/green]")
-            console.print(f"[cyan]📊 Total records: {len(data)}[/cyan]")
-
-        if save:
-            try:
-                if isinstance(data, dict):
-                    for dim_name, df in data.items():
-                        filename = (
-                            f"{save.rsplit('.', 1)[0]}_{dim_name}.{save.rsplit('.', 1)[-1] if '.' in save else 'csv'}"
-                        )
-                        if output_format == "json" or filename.endswith(".json"):
-                            df.to_json(filename, orient="records", indent=2)
-                        else:
-                            df.to_csv(filename, index=False)
-                        console.print(f"[green]💾 Saved {dim_name} to: {filename}[/green]")
-                else:
-                    if output_format == "json" or save.endswith(".json"):
-                        data.to_json(save, orient="records", indent=2)
-                    else:
-                        data.to_csv(save, index=False)
-                    console.print(f"[green]💾 Data saved to: {save}[/green]")
-                return
-            except PermissionError:
-                console.print(f"[red]❌ Error: Permission denied writing to {save}[/red]")
-                return
-            except Exception as e:
-                console.print(f"[red]❌ Error saving file: {e}[/red]")
-                return
-
-        if output_format == "json":
-            import json
-
-            if isinstance(data, dict):
-                output = {dim_name: df.to_dict(orient="records") for dim_name, df in data.items()}
-                click.echo(json.dumps(output, indent=2, default=str))
-            else:
-                click.echo(data.to_json(orient="records", indent=2))
-        else:  # csv
-            if isinstance(data, dict):
-                console.print("\n[yellow]💡 Tip: For 'all' dimensions, use --save to export to files[/yellow]")
-                console.print("[yellow]   Displaying attainment dimension only:[/yellow]\n")
-                click.echo(data["attainment"].to_csv(index=False))
-            else:
-                click.echo(data.to_csv(index=False))
-
-    except Exception as e:
-        console.print(f"[bold red]❌ Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]💡 Troubleshooting:[/yellow]")
-        console.print("   • Check your internet connection")
-        console.print("   • Try again with --force-refresh to bypass cache")
-        console.print("   • Visit NISRA website to verify data availability")
-        raise click.Abort() from e
-
-
-@nisra.command(name="school-enrolments")
-@click.option(
-    "--dataset",
-    type=click.Choice(["enrolments", "equality", "provisional"], case_sensitive=False),
-    default="enrolments",
-    show_default=True,
-    help="enrolments: pupils by sector and geography (PxStat). equality: Northern Ireland equality-group "
-    "profile (PxStat). provisional: newest-year headline from the bulletin (labelled provisional, not PxStat).",
-)
-@click.option(
-    "--sector",
-    type=click.Choice(["primary", "post_primary", "special", "all"], case_sensitive=False),
-    default="primary",
-    show_default=True,
-    help="School sector (enrolments dataset only)",
-)
-@click.option(
-    "--geography",
-    type=click.Choice(["lgd", "assembly_area", "dea", "hsct"], case_sensitive=False),
-    default="lgd",
-    show_default=True,
-    help="Geography of the school (enrolments dataset only)",
-)
-@click.option(
-    "--measure",
-    type=click.Choice(["count", "percent"], case_sensitive=False),
-    default="count",
-    show_default=True,
-    help="Pupil numbers or percentages (equality dataset only)",
-)
-@click.option("--academic-year", help="Keep one school year such as 2024/25; an unpublished year is an error")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download of the bulletin page (provisional dataset)")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_school_enrolments_cmd(dataset, sector, geography, measure, academic_year, output_format, force_refresh, save):
-    r"""Annual enrolments at grant-aided schools (NI school census).
-
-    \b
-    Department of Education school census pupils at primary, post-primary and
-    special schools. Counts are pupil headcounts in October, by school
-    location. The provisional dataset is the newest bulletin year only and
-    is not part of the PxStat series.
-
-    Examples:
-        Primary pupils by Local Government District::
-
-            bolster nisra school-enrolments
-
-        Post-primary pupils in 2024/25 by Assembly Area::
-
-            bolster nisra school-enrolments --sector post_primary --geography assembly_area --academic-year 2024/25
-
-        Equality-group percentages::
-
-            bolster nisra school-enrolments --dataset equality --measure percent
-
-    Source:
-        https://www.education-ni.gov.uk/articles/school-enrolments
-    """
-    console = Console()
-
-    try:
-        with console.status(f"[bold green]Downloading school enrolments ({dataset})..."):
-            if dataset == "equality":
-                data = nisra_school_enrolments.get_equality_profile(measure=measure, academic_year=academic_year)
-            elif dataset == "provisional":
-                data = nisra_school_enrolments.get_provisional_headlines(force_refresh=force_refresh)
-            else:
-                data = nisra_school_enrolments.get_enrolments(
-                    sector=sector, geography=geography, academic_year=academic_year
-                )
-
-        console.print("[green]School enrolments retrieved successfully[/green]")
-        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
-
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - A year the source does not publish is an error, not a fallback")
-        raise click.Abort() from e
 
 
 _SCHOOL_LEVEL_DATASETS = {
@@ -2968,16 +1868,9 @@ _SCHOOL_LEVEL_DATASETS = {
     ),
     help="History measure (repeatable; default total_enrolment)",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_school_level_enrolments_cmd(dataset, year, school_refs, measures, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def nisra_school_level_enrolments_cmd(dataset, year, school_refs, measures, output_format, force_refresh, export):
     r"""Primary school enrolments, school by school (Department of Education school census).
 
     \b
@@ -3002,45 +1895,34 @@ def nisra_school_level_enrolments_cmd(dataset, year, school_refs, measures, outp
     Source:
         https://www.education-ni.gov.uk/articles/school-enrolments-school-level-data
     """
-    console = Console()
     sl = nisra_school_level_enrolments
 
     try:
         dataset = dataset.lower()
-        with console.status("[bold green]Downloading school-level enrolments..."):
-            if dataset == "editions":
-                data = pd.DataFrame(sl.list_editions(force_refresh=force_refresh))
-            elif dataset == "totals":
-                data = sl.get_ni_totals(list(year) or None, force_refresh=force_refresh)
-            elif dataset == "history":
-                data = sl.get_enrolment_history(
-                    list(school_refs) or None,
-                    list(year) or None,
-                    list(measures) or ("total_enrolment",),
-                    force_refresh=force_refresh,
-                )
-            else:
-                if len(year) > 1:
-                    raise click.UsageError("Give one --year for this dataset")
-                wanted = year[0] if year else sl.list_editions(force_refresh=force_refresh)[-1]["year_start"]
-                data = getattr(sl, _SCHOOL_LEVEL_DATASETS[dataset])(wanted, force_refresh=force_refresh)
-
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved {len(data)} rows to: {save}[/green]")
-        elif output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
+        if dataset == "editions":
+            data = pd.DataFrame(sl.list_editions(force_refresh=force_refresh))
+        elif dataset == "totals":
+            data = sl.get_ni_totals(list(year) or None, force_refresh=force_refresh)
+        elif dataset == "history":
+            data = sl.get_enrolment_history(
+                list(school_refs) or None,
+                list(year) or None,
+                list(measures) or ("total_enrolment",),
+                force_refresh=force_refresh,
+            )
         else:
-            click.echo(data.to_csv(index=False), nl=False)
+            if len(year) > 1:
+                raise click.UsageError("Give one --year for this dataset")
+            wanted = year[0] if year else sl.list_editions(force_refresh=force_refresh)[-1]["year_start"]
+            data = getattr(sl, _SCHOOL_LEVEL_DATASETS[dataset])(wanted, force_refresh=force_refresh)
+
+        emit(data, output_format, export)
 
     except click.UsageError:
         raise
     except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
-        console.print("   - A year or measure the publisher does not issue is an error, not a fallback")
+        note(f"[bold red]Error:[/bold red] {e}", style="red")
+        note("   - A year or measure the publisher does not issue is an error, not a fallback")
         raise click.Abort() from e
 
 
@@ -3175,228 +2057,6 @@ def nisra_teacher_workforce_cmd(dimension, summary, output_format, force_refresh
         raise click.Abort() from e
 
 
-@nisra.command(name="labour-market")
-@click.option(
-    "--dimension",
-    type=click.Choice(["employment", "economic_inactivity", "lgd", "overview", "all"], case_sensitive=False),
-    default="all",
-    help="Which dimension to retrieve (default: all)",
-)
-@click.option("--table", "table_deprecated", hidden=True, default=None)
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_labour_market_cmd(dimension, table_deprecated, output_format, force_refresh, save):
-    """NISRA Labour Force Survey Statistics.
-
-    Retrieves Labour Force Survey (LFS) data for Northern Ireland including:
-    - Employment by age band and sex (quarterly)
-    - Economic inactivity rates and numbers with historical time series (quarterly)
-    - Employment by Local Government District (annual)
-
-    The LFS is a sample survey of households providing labour force statistics using
-    internationally agreed concepts and definitions.
-
-    Examples:
-    ---------
-    Get latest employment data by age and sex::
-
-        bolster nisra labour-market --dimension employment
-
-    Get economic inactivity time series (2012-2025)::
-
-        bolster nisra labour-market --dimension economic_inactivity
-
-    Get employment by Local Government District (annual)::
-
-        bolster nisra labour-market --dimension lgd
-
-    Get all dimensions as JSON::
-
-        bolster nisra labour-market --dimension all --format json
-
-    Save employment data to analyze age distribution::
-
-        bolster nisra labour-market --dimension employment --save employment.csv
-
-    Force refresh cached data::
-
-        bolster nisra labour-market --force-refresh
-
-    Notes:
-    ------
-    - Survey data with sampling variability (see NISRA notes on confidence intervals)
-    - Quarterly publications covering 3-month rolling periods
-    - Some estimates based on small samples (indicated by shading in source)
-    - Estimates <3 suppressed for disclosure control
-    - Not seasonally adjusted
-    - Working age: 16-64 for both males and females
-
-    Tables
-    ------
-    overview
-        Monthly Labour Market Report summary (Table 2.1a)
-        • Rolling 3-month population/employment/unemployment/inactivity totals
-        • Seasonally adjusted, published monthly
-        • Most current data — typically 2-3 months ahead of quarterly tables
-    employment
-        Employment by age band and sex (Table 2.15)
-        • Percentage distribution across age groups
-        • Total employment numbers by sex
-        • Quarterly snapshot data
-    economic_inactivity
-        Economic inactivity by sex (Table 2.21)
-        • Numbers economically inactive by sex
-        • Economic inactivity rates (percentages)
-        • Historical time series (2012-2025 for same quarter)
-        • Allows year-over-year comparisons
-    lgd
-        Employment by Local Government District (Table 1.16a)
-        • Employment statistics for all 11 NI LGDs
-        • Population 16+, employment rates, economic activity
-        • Annual data only (published separately)
-    all
-        All quarterly tables plus monthly overview
-
-    Definitions
-    -----------
-    Employed
-        Did ≥1 hour paid work in reference week, or has job temporarily away from
-    Unemployed
-        Not employed, actively seeking work, available to start within 2 weeks
-    Economically Inactive
-        Not employed and not seeking work (students, retired, caring for
-        family, long-term sick/disabled, discouraged workers, etc.)
-
-    Source
-    ------
-    https://www.nisra.gov.uk/statistics/labour-market-and-social-welfare
-    """
-    console = Console()
-
-    if table_deprecated is not None:
-        click.echo("Warning: --table is deprecated, use --dimension instead", err=True)
-        dimension = table_deprecated
-
-    try:
-        with console.status("[bold green]Downloading latest NISRA labour market data..."):
-            if dimension == "all":
-                data = {
-                    "overview": nisra_labour_market.get_latest_labour_market_overview(force_refresh=force_refresh),
-                    "employment": nisra_labour_market.get_latest_employment(force_refresh=force_refresh),
-                    "economic_inactivity": nisra_labour_market.get_latest_economic_inactivity(
-                        force_refresh=force_refresh
-                    ),
-                }
-            elif dimension == "overview":
-                data = nisra_labour_market.get_latest_labour_market_overview(force_refresh=force_refresh)
-            elif dimension == "employment":
-                data = nisra_labour_market.get_latest_employment(force_refresh=force_refresh)
-            elif dimension == "economic_inactivity":
-                data = nisra_labour_market.get_latest_economic_inactivity(force_refresh=force_refresh)
-            elif dimension == "lgd":
-                data = nisra_labour_market.get_latest_employment_by_lgd(force_refresh=force_refresh)
-
-        # Handle the result based on whether it's a single DataFrame or dict of DataFrames
-        if isinstance(data, dict):
-            console.print("[green]✅ Retrieved all dimensions successfully[/green]")
-            total_records = sum(len(df) for df in data.values())
-            console.print(f"[cyan]📊 Total records: {total_records}[/cyan]")
-
-            for dim_name, df in data.items():
-                console.print(f"   • {dim_name}: {len(df)} records")
-                if not df.empty and "rolling_quarter" in df.columns:
-                    periods = df["rolling_quarter"].tolist()
-                    console.print(
-                        f"     [dim]Time series: {len(periods)} rolling quarters ({periods[0]} to {periods[-1]})[/dim]"
-                    )
-                elif not df.empty and "quarter_period" in df.columns:
-                    periods = df["quarter_period"].unique()
-                    console.print(f"     [dim]Period: {periods[0]}[/dim]")
-                elif not df.empty and "time_period" in df.columns:
-                    periods = df["time_period"].unique()
-                    console.print(
-                        f"     [dim]Time series: {len(periods)} periods ({periods[0]} to {periods[-1]})[/dim]"
-                    )
-        else:
-            console.print(f"[green]✅ Retrieved {dimension} dimension successfully[/green]")
-            console.print(f"[cyan]📊 Total records: {len(data)}[/cyan]")
-            if not data.empty:
-                if "rolling_quarter" in data.columns:
-                    periods = data["rolling_quarter"].tolist()
-                    console.print(
-                        f"[dim]Time series: {len(periods)} rolling quarters ({periods[0]} to {periods[-1]})[/dim]"
-                    )
-                elif "quarter_period" in data.columns:
-                    periods = data["quarter_period"].unique()
-                    console.print(f"[dim]Period: {periods[0]}[/dim]")
-                elif "time_period" in data.columns:
-                    periods = data["time_period"].unique()
-                    console.print(f"[dim]Time series: {len(periods)} periods ({periods[0]} to {periods[-1]})[/dim]")
-
-        # Handle file saving
-        if save:
-            try:
-                if isinstance(data, dict):
-                    # Save each dimension to a separate file
-                    for dim_name, df in data.items():
-                        filename = (
-                            f"{save.rsplit('.', 1)[0]}_{dim_name}.{save.rsplit('.', 1)[-1] if '.' in save else 'csv'}"
-                        )
-                        if output_format == "json" or filename.endswith(".json"):
-                            df.to_json(filename, orient="records", date_format="iso", indent=2)
-                        else:
-                            df.to_csv(filename, index=False)
-                        console.print(f"[green]💾 Saved {dim_name} to: {filename}[/green]")
-                else:
-                    # Save single dimension
-                    if output_format == "json" or save.endswith(".json"):
-                        data.to_json(save, orient="records", date_format="iso", indent=2)
-                    else:
-                        data.to_csv(save, index=False)
-                    console.print(f"[green]💾 Data saved to: {save}[/green]")
-                return
-            except PermissionError:
-                console.print(f"[red]❌ Error: Permission denied writing to {save}[/red]")
-                console.print("[yellow]💡 Check file permissions or choose a different location[/yellow]")
-                return
-            except Exception as e:
-                console.print(f"[red]❌ Error saving file: {e}[/red]")
-                return
-
-        # Output to console in requested format
-        if output_format == "json":
-            import json
-
-            if isinstance(data, dict):
-                # Convert DataFrames to JSON-serializable format
-                output = {dim_name: df.to_dict(orient="records") for dim_name, df in data.items()}
-                click.echo(json.dumps(output, indent=2, default=str))
-            else:
-                click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-        else:  # csv format
-            if isinstance(data, dict):
-                console.print("\n[yellow]💡 Tip: For 'all' dimensions, use --save to export to files[/yellow]")
-                console.print("[yellow]   Displaying employment dimension only:[/yellow]\n")
-                click.echo(data["employment"].to_csv(index=False))
-            else:
-                click.echo(data.to_csv(index=False))
-
-    except Exception as e:
-        console.print(f"[bold red]❌ Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]💡 Troubleshooting:[/yellow]")
-        console.print("   • Check your internet connection")
-        console.print("   • Try again with --force-refresh to bypass cache")
-        console.print("   • Visit NISRA website to verify data availability")
-        raise click.Abort() from e
-
-
 @nisra.command(name="lgd-boundaries")
 @click.option(
     "--output", "-o", type=click.Path(dir_okay=False, writable=True), help="Write GeoJSON to FILE (default: stdout)"
@@ -3434,637 +2094,11 @@ def nisra_lgd_boundaries_cmd(output, force_refresh):
         click.echo(text)
 
 
-@nisra.command(name="business-register")
-@click.option(
-    "--level",
-    type=click.Choice(["industry", "legal_status", "lgd"], case_sensitive=False),
-    default="industry",
-    show_default=True,
-    help="Breakdown level: industry group, legal status, or Local Government District",
-)
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["table", "csv", "json"], case_sensitive=False),
-    default="table",
-    help="Output format (default: table)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_business_register_cmd(level, output_format, force_refresh, save):
-    """NI Business Register (IDBR) - annual VAT/PAYE registered business counts.
-
-    Annual count of VAT and/or PAYE registered businesses operating in
-    Northern Ireland, broken down by broad industry group, legal status,
-    or Local Government District.
-
-    Examples:
-        Get business counts by industry group::
-
-            bolster nisra business-register
-
-        Get business counts by Local Government District::
-
-            bolster nisra business-register --level lgd
-
-        Save to file::
-
-            bolster nisra business-register --level legal_status --save businesses.csv
-
-    Data Notes:
-        - Source: NISRA / Inter-Departmental Business Register (IDBR)
-        - Industry and legal status coverage: 2010-present
-        - LGD coverage: 2013-present
-        - Published annually in June
-
-    Returns:
-        DataFrame with columns depending on --level: year, businesses, plus
-        industry_group / (legal_status, sector) / lgd.
-
-    Note:
-        Source: https://www.nisra.gov.uk/publications/northern-ireland-business-activity-size-location-and-ownership
-    """
-    console = Console()
-
-    try:
-        with console.status("[bold green]Downloading NI Business Register data..."):
-            data = nisra_business_register.get_latest_data(force_refresh=force_refresh, level=level.lower())
-
-        if data.empty:
-            console.print("[yellow]No data found[/yellow]")
-            return
-
-        console.print("[green]NI Business Register data retrieved successfully[/green]")
-        console.print(f"[cyan]Rows: {len(data)}[/cyan]")
-
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    data.to_json(save, orient="records", indent=2)
-                else:
-                    data.to_csv(save, index=False)
-                console.print(f"[green]Saved to: {save}[/green]")
-                return
-            except PermissionError:
-                console.print(f"[red]Error: Permission denied writing to {save}[/red]")
-                return
-            except Exception as e:
-                console.print(f"[red]Error saving file: {e}[/red]")
-                return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        elif output_format == "csv":
-            click.echo(data.to_csv(index=False), nl=False)
-        else:
-            from rich.table import Table
-
-            rich_table = Table(title=f"NI Business Register — {level}")
-            for col in data.columns:
-                rich_table.add_column(col, style="white")
-            for _, row in data.head(20).iterrows():
-                rich_table.add_row(*[str(v) for v in row])
-            console.print(rich_table)
-            if len(data) > 20:
-                console.print(f"[dim]... and {len(data) - 20} more rows (use --format csv to see all)[/dim]")
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
-
-
-@nisra.command(name="annual-business-inquiry")
-@click.option(
-    "--level",
-    type=click.Choice(["sector", "sic2"], case_sensitive=False),
-    default="sector",
-    show_default=True,
-    help="Industry breakdown: SIC section (sector) or two-digit SIC division (sic2)",
-)
-@click.option(
-    "--measure",
-    type=click.Choice(["turnover", "purchases", "gva"], case_sensitive=False),
-    default=None,
-    help="Measure to show (default: all three)",
-)
-@click.option("--year", type=int, default=None, help="Reference year (default: the latest year)")
-@click.option("--all-years", is_flag=True, help="Return every year instead of one")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["table", "csv", "json"], case_sensitive=False),
-    default="table",
-    help="Output format (default: table)",
-)
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_annual_business_inquiry_cmd(level, measure, year, all_years, output_format, save):
-    """NI Annual Business Inquiry (ABI) - turnover, purchases and approximate GVA by industry.
-
-    A sample survey of the financial performance of Northern Ireland businesses, with a 95%
-    confidence interval and coefficient of variation for each estimate. Money is in pounds
-    sterling, millions, as published (no inflation adjustment is applied). Suppressed estimates
-    are blank.
-
-    Examples:
-        Latest year by industry section::
-
-            bolster nisra annual-business-inquiry
-
-        Latest year by two-digit SIC division, GVA only::
-
-            bolster nisra annual-business-inquiry --level sic2 --measure gva
-
-        A specific year::
-
-            bolster nisra annual-business-inquiry --year 2019
-
-        Every year, saved to file::
-
-            bolster nisra annual-business-inquiry --all-years --save abi.csv
-
-    Data Notes:
-        - Source: NISRA PxStat matrices ABI01 (sector) and ABI02 (sic2)
-        - Reference years: 2008-present
-        - Join on the code columns (sector_code, sic2_code), not the labels
-
-    Source:
-        https://www.nisra.gov.uk/statistics/business-statistics/annual-business-inquiry
-    """
-    if all_years and year is not None:
-        raise click.UsageError("--year and --all-years cannot be used together")
-
-    console = Console()
-    level = level.lower()
-    measure = measure.lower() if measure else None
-
-    try:
-        with console.status("[bold green]Downloading Annual Business Inquiry data..."):
-            if all_years or year is not None:
-                getters = {
-                    "sector": nisra_annual_business_inquiry.get_by_sector,
-                    "sic2": nisra_annual_business_inquiry.get_by_sic2,
-                }
-                data = getters[level](year=year, measure=measure)
-            else:
-                data = nisra_annual_business_inquiry.get_latest_data(level=level)
-                if measure:
-                    data = data[data["measure"] == measure].reset_index(drop=True)
-
-        if data.empty:
-            console.print("[yellow]No data found[/yellow]")
-            return
-
-        years = sorted(data["year"].unique())
-        console.print("[green]Annual Business Inquiry data retrieved successfully[/green]")
-        console.print(f"[cyan]Rows: {len(data)}[/cyan]")
-        console.print(f"[dim]Reference year: {years[0]}" + (f" to {years[-1]}[/dim]" if len(years) > 1 else "[/dim]"))
-
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    data.to_json(save, orient="records", indent=2)
-                else:
-                    data.to_csv(save, index=False)
-                console.print(f"[green]Saved to: {save}[/green]")
-                return
-            except PermissionError:
-                console.print(f"[red]Error: Permission denied writing to {save}[/red]")
-                return
-            except Exception as e:
-                console.print(f"[red]Error saving file: {e}[/red]")
-                return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        elif output_format == "csv":
-            click.echo(data.to_csv(index=False), nl=False)
-        else:
-            from rich.table import Table
-
-            rich_table = Table(title=f"NI Annual Business Inquiry — {level}")
-            for col in data.columns:
-                rich_table.add_column(col, style="white")
-            for _, row in data.head(20).iterrows():
-                rich_table.add_row(
-                    *["" if pd.isna(v) else (f"{v:,.1f}" if isinstance(v, float) else str(v)) for v in row]
-                )
-            console.print(rich_table)
-            if len(data) > 20:
-                console.print(f"[dim]... and {len(data) - 20} more rows (use --format csv to see all)[/dim]")
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - The data comes from the NISRA PxStat API (ws-data.nisra.gov.uk)")
-        raise click.Abort() from e
-
-
-@nisra.command(name="births")
-@click.option(
-    "--event-type",
-    type=click.Choice(["registration", "occurrence", "both"], case_sensitive=False),
-    default="both",
-    help="Event type: registration (when registered), occurrence (when born), or both (default: both)",
-)
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_births_cmd(event_type, output_format, force_refresh, save):
-    """NISRA Monthly Birth Registrations Statistics.
-
-    Retrieves monthly birth registration data for Northern Ireland including:
-    - Births by month of registration (when officially registered)
-    - Births by month of occurrence (when actually born)
-    - Breakdown by sex (Persons, Male, Female)
-
-    Birth registration data are based on mother's residence at time of birth.
-    Most births are registered within 42 days in Northern Ireland.
-
-    Examples:
-    ---------
-    Get latest births by registration date::
-
-        bolster nisra births --event-type registration
-
-    Get latest births by occurrence (actual birth date)::
-
-        bolster nisra births --event-type occurrence
-
-    Get both registration and occurrence data::
-
-        bolster nisra births --event-type both
-
-    Save registration data to file::
-
-        bolster nisra births --event-type registration --save births_reg.csv
-
-    Get data as JSON::
-
-        bolster nisra births --event-type both --format json
-
-    Force refresh cached data::
-
-        bolster nisra births --force-refresh
-
-    Notes:
-    ------
-    - Monthly time series from 2006 to present
-    - Final data for years up to and including 2024
-    - Provisional and subject to change for current year
-    - Registration data lags occurrence data by ~1-2 months
-    - COVID-19 Note: April-May 2020 registration data disrupted by lockdown
-      (registration offices closed), but occurrence data remains normal
-
-    Event Types
-    -----------
-    registration
-        Births by month they were officially registered
-        • Reflects administrative processing dates
-        • Can be affected by office closures (e.g., COVID-19)
-        • Latest data may be 1-2 months more recent than occurrence
-    occurrence
-        Births by month they actually occurred
-        • Reflects actual birth dates
-        • More stable measure of birth patterns
-        • Limited to births already registered
-    both
-        Returns both registration and occurrence data
-        • Useful for comparing registration patterns vs birth patterns
-        • Helps identify registration delays/backlogs
-
-    Returns:
-    --------
-    DataFrame
-        - month: First day of month (datetime)
-        - sex: Persons (total), Male, or Female
-        - births: Number of births
-
-    Source
-    ------
-    https://www.nisra.gov.uk/statistics/births-deaths-and-marriages/births
-    """
-    console = Console()
-
-    try:
-        with console.status("[bold green]Downloading latest NISRA births data..."):
-            data = nisra_births.get_latest_births(event_type=event_type, force_refresh=force_refresh)
-
-        # Handle the result based on whether it's a single DataFrame or dict of DataFrames
-        if isinstance(data, dict):
-            console.print("[green]✅ Retrieved both event types successfully[/green]")
-            total_records = sum(len(df) for df in data.values())
-            console.print(f"[cyan]📊 Total records: {total_records}[/cyan]")
-
-            for event_name, df in data.items():
-                console.print(f"   • {event_name}: {len(df)} records")
-                if not df.empty:
-                    latest_month = df["month"].max()
-                    earliest_month = df["month"].min()
-                    console.print(
-                        f"     [dim]Period: {earliest_month.strftime('%b %Y')} to {latest_month.strftime('%b %Y')}[/dim]"
-                    )
-        else:
-            console.print(f"[green]✅ Retrieved {event_type} data successfully[/green]")
-            console.print(f"[cyan]📊 Total records: {len(data)}[/cyan]")
-            if not data.empty:
-                latest_month = data["month"].max()
-                earliest_month = data["month"].min()
-                console.print(
-                    f"[dim]Period: {earliest_month.strftime('%b %Y')} to {latest_month.strftime('%b %Y')}[/dim]"
-                )
-
-        # Handle file saving
-        if save:
-            try:
-                if isinstance(data, dict):
-                    # Save each event type to a separate file
-                    for event_name, df in data.items():
-                        filename = (
-                            f"{save.rsplit('.', 1)[0]}_{event_name}.{save.rsplit('.', 1)[-1] if '.' in save else 'csv'}"
-                        )
-                        if output_format == "json" or filename.endswith(".json"):
-                            df.to_json(filename, orient="records", date_format="iso", indent=2)
-                        else:
-                            df.to_csv(filename, index=False)
-                        console.print(f"[green]💾 Saved {event_name} to: {filename}[/green]")
-                else:
-                    # Save single event type
-                    if output_format == "json" or save.endswith(".json"):
-                        data.to_json(save, orient="records", date_format="iso", indent=2)
-                    else:
-                        data.to_csv(save, index=False)
-                    console.print(f"[green]💾 Data saved to: {save}[/green]")
-                return
-            except PermissionError:
-                console.print(f"[red]❌ Error: Permission denied writing to {save}[/red]")
-                console.print("[yellow]💡 Check file permissions or choose a different location[/yellow]")
-                return
-            except Exception as e:
-                console.print(f"[red]❌ Error saving file: {e}[/red]")
-                return
-
-        # Output to console in requested format
-        if output_format == "json":
-            import json
-
-            if isinstance(data, dict):
-                # Convert DataFrames to JSON-serializable format
-                output = {event_name: df.to_dict(orient="records") for event_name, df in data.items()}
-                click.echo(json.dumps(output, indent=2, default=str))
-            else:
-                click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-        else:
-            # CSV output
-            if isinstance(data, dict):
-                for event_name, df in data.items():
-                    console.print(f"\n[bold]{event_name.upper()}:[/bold]")
-                    click.echo(df.to_csv(index=False), nl=False)
-            else:
-                click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]❌ Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]💡 Troubleshooting:[/yellow]")
-        console.print("   • Check your internet connection")
-        console.print("   • Try again with --force-refresh to bypass cache")
-        console.print("   • Visit NISRA website to verify data availability")
-        raise click.Abort() from e
-
-
-@nisra.command(name="population")
-@click.option(
-    "--area",
-    type=click.Choice(
-        ["all", "Northern Ireland", "Local Government Districts"],
-        case_sensitive=False,
-    ),
-    default="Northern Ireland",
-    help="Geographic area (default: Northern Ireland)",
-)
-@click.option(
-    "--year",
-    type=int,
-    help="Specific year to retrieve (leave blank for all years)",
-)
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_population_cmd(area, year, output_format, force_refresh, save):
-    """NISRA Mid-Year Population Estimates.
-
-    Retrieves annual mid-year population estimates for Northern Ireland with breakdowns by:
-    - Geography (NI overall, Local Government Districts)
-    - Sex (All persons, Males, Females)
-    - Age (5-year age bands: 00-04, 05-09, ..., 90+)
-    - Year (1971-present for NI overall, 2001-present for Local Government Districts)
-
-    Mid-year estimates are referenced to June 30th of each year.
-
-    Examples:
-    ---------
-    Get latest NI overall population::
-
-        bolster nisra population
-
-    Get all geographic areas::
-
-        bolster nisra population --area all
-
-    Get specific year::
-
-        bolster nisra population --year 2024
-
-    Get the 11 Local Government Districts::
-
-        bolster nisra population --area "Local Government Districts"
-
-    Save to file::
-
-        bolster nisra population --save population.csv
-
-    Get as JSON::
-
-        bolster nisra population --format json
-
-    Notes:
-    ------
-    - Published annually ~6 months after reference date
-    - Reference date: June 30th of each year
-    - Historical data for NI overall from 1971
-    - Local Government District data from 2001 onwards
-    - The published file holds no Health and Social Care Trust or constituency estimates
-    - Age bands: 5-year groups (00-04, 05-09, ..., 85-89, 90+)
-    - Also includes custom age bands and broad age groups
-
-    Geographic Areas
-    ----------------
-    Northern Ireland
-        NI overall (1971-present)
-    Local Government Districts
-        The 11 Local Government Districts (2001-present)
-    all
-        Every geographic breakdown in the file
-
-    Returns:
-    --------
-    DataFrame
-        - area, area_code, area_name: Geographic identifiers
-        - year: Reference year (mid-year estimate as of June 30th)
-        - sex: All persons, Males, or Females
-        - age_5: 5-year age band
-        - age_band, age_broad: Alternative age groupings
-        - population: Mid-year estimate
-
-    Source
-    ------
-    https://www.nisra.gov.uk/statistics/people-and-communities/population
-    """
-    console = Console()
-
-    try:
-        with console.status("[bold green]Downloading latest NISRA population estimates..."):
-            data = nisra_population.get_latest_population(area=area, force_refresh=force_refresh)
-
-        # Filter by year if specified
-        if year:
-            data = data[data["year"] == year]
-            if data.empty:
-                console.print(f"[red]❌ No data found for year {year}[/red]")
-                return
-
-        console.print("[green]✅ Retrieved population estimates successfully[/green]")
-        console.print(f"[cyan]📊 Total records: {len(data)}[/cyan]")
-
-        if not data.empty:
-            years = sorted(data["year"].unique())
-            console.print(f"[dim]Years: {years[0]} to {years[-1]} ({len(years)} years)[/dim]")
-
-            # Show total population for latest year if NI overall
-            if area == "Northern Ireland":
-                latest_year = data["year"].max()
-                total_pop = data[(data["year"] == latest_year) & (data["sex"] == "All persons")]["population"].sum()
-                console.print(f"[dim]{latest_year} NI population: {total_pop:,}[/dim]")
-
-        # Handle file saving
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    data.to_json(save, orient="records", date_format="iso", indent=2)
-                else:
-                    data.to_csv(save, index=False)
-                console.print(f"[green]💾 Data saved to: {save}[/green]")
-                return
-            except PermissionError:
-                console.print(f"[red]❌ Error: Permission denied writing to {save}[/red]")
-                console.print("[yellow]💡 Check file permissions or choose a different location[/yellow]")
-                return
-            except Exception as e:
-                console.print(f"[red]❌ Error saving file: {e}[/red]")
-                return
-
-        # Output to console in requested format
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-        else:
-            # CSV output
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]❌ Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]💡 Troubleshooting:[/yellow]")
-        console.print("   • Check your internet connection")
-        console.print("   • Try again with --force-refresh to bypass cache")
-        console.print("   • Visit NISRA website to verify data availability")
-        raise click.Abort() from e
-
-
-@nisra.command(name="population-projections")
-@click.option("--start-year", type=int, default=None, help="Filter projections from this year (inclusive)")
-@click.option("--end-year", type=int, default=None, help="Filter projections to this year (inclusive)")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, default=False, help="Bypass cache and download fresh data")
-@click.option("--save", type=click.Path(), default=None, help="Save output to file")
-def nisra_population_projections_cmd(start_year, end_year, output_format, force_refresh, save):
-    r"""NISRA Population Projections for Northern Ireland.
-
-    Returns NI-level principal projections (2024-based, to 2074). Sub-area (LGD)
-    projections are not available through PxStat and are not offered here.
-
-    \b
-    Examples:
-        bolster nisra population-projections
-        bolster nisra population-projections --start-year 2025 --end-year 2035
-    """
-    from rich.console import Console
-
-    console = Console()
-    try:
-        data = nisra_projections.get_latest_projections(
-            start_year=start_year,
-            end_year=end_year,
-            force_refresh=force_refresh,
-        )
-        base = data["base_year"].iloc[0] if not data.empty else "?"
-        console.print(
-            f"[bold]NI Population Projections ({base}-based)[/bold] — {data['year'].min()}–{data['year'].max()}"
-        )
-
-        if save:
-            try:
-                if output_format == "json":
-                    data.to_json(save, orient="records", indent=2)
-                else:
-                    data.to_csv(save, index=False)
-                console.print(f"[green]✓ Saved to {save}[/green]")
-                return
-            except Exception as e:
-                console.print(f"[red]❌ Error saving file: {e}[/red]")
-                return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]❌ Error:[/bold red] {str(e)}", style="red")
-        raise click.Abort() from e
-
-
 @nisra.command(name="marriages")
 @click.option("--year", type=int, help="Filter data for specific year")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_marriages_cmd(year, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def nisra_marriages_cmd(year, output_format, force_refresh, export):
     """NISRA Monthly Marriage Registrations Statistics.
 
     Retrieves monthly marriage registration data for Northern Ireland.
@@ -4085,7 +2119,7 @@ def nisra_marriages_cmd(year, output_format, force_refresh, save):
 
     Save to file::
 
-        bolster nisra marriages --save marriages.csv
+        bolster nisra marriages --export marriages.csv
 
     Get data as JSON::
 
@@ -4122,88 +2156,49 @@ def nisra_marriages_cmd(year, output_format, force_refresh, save):
     ------
     https://www.nisra.gov.uk/statistics/births-deaths-and-marriages/marriages
     """
-    console = Console()
+    data = nisra_marriages.get_latest_marriages(force_refresh=force_refresh)
 
-    try:
-        with console.status("[bold green]Downloading latest NISRA marriages data..."):
-            data = nisra_marriages.get_latest_marriages(force_refresh=force_refresh)
+    # Filter by year if specified
+    if year:
+        data = nisra_marriages.get_marriages_by_year(data, year)
+        if data.empty:
+            note(f"[yellow]⚠️  No data found for year {year}[/yellow]")
+            return
 
-        # Filter by year if specified
+    if not data.empty:
+        data["date"].min()
+        data["date"].max()
+
+        # Show summary statistics
+        total_marriages = data["marriages"].sum()
+        avg_per_month = data["marriages"].mean()
+
+        note("\n[bold]Summary:[/bold]")
         if year:
-            data = nisra_marriages.get_marriages_by_year(data, year)
-            if data.empty:
-                console.print(f"[yellow]⚠️  No data found for year {year}[/yellow]")
-                return
-
-        console.print("[green]✅ Retrieved marriages data successfully[/green]")
-        console.print(f"[cyan]📊 Total records: {len(data)}[/cyan]")
-
-        if not data.empty:
-            earliest_date = data["date"].min()
-            latest_date = data["date"].max()
-            console.print(f"[dim]Period: {earliest_date.strftime('%b %Y')} to {latest_date.strftime('%b %Y')}[/dim]")
-
-            # Show summary statistics
-            total_marriages = data["marriages"].sum()
-            avg_per_month = data["marriages"].mean()
-
-            console.print("\n[bold]Summary:[/bold]")
-            if year:
-                console.print(f"   Total marriages in {year}: {total_marriages:,.0f}")
-                console.print(f"   Average per month: {avg_per_month:,.0f}")
-            else:
-                years_available = data["year"].nunique()
-                console.print(f"   Years available: {years_available}")
-                console.print(f"   Total marriages (all years): {total_marriages:,.0f}")
-                console.print(f"   Average per month: {avg_per_month:,.0f}")
-
-        # Handle file saving
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    data.to_json(save, orient="records", date_format="iso", indent=2)
-                else:
-                    data.to_csv(save, index=False)
-                console.print(f"[green]💾 Data saved to: {save}[/green]")
-                return
-            except PermissionError:
-                console.print(f"[red]❌ Error: Permission denied writing to {save}[/red]")
-                console.print("[yellow]💡 Check file permissions or choose a different location[/yellow]")
-                return
-            except Exception as e:
-                console.print(f"[red]❌ Error saving file: {e}[/red]")
-                return
-
-        # Output to console in requested format
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
+            note(f"   Total marriages in {year}: {total_marriages:,.0f}")
+            note(f"   Average per month: {avg_per_month:,.0f}")
         else:
-            # CSV output
-            click.echo(data.to_csv(index=False), nl=False)
+            years_available = data["year"].nunique()
+            note(f"   Years available: {years_available}")
+            note(f"   Total marriages (all years): {total_marriages:,.0f}")
+            note(f"   Average per month: {avg_per_month:,.0f}")
 
-    except Exception as e:
-        console.print(f"[bold red]❌ Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]💡 Troubleshooting:[/yellow]")
-        console.print("   • Check your internet connection")
-        console.print("   • Try again with --force-refresh to bypass cache")
-        console.print("   • Visit NISRA website to verify data availability")
-        raise click.Abort() from e
+    # Handle file saving
+    if export:
+        emit(data, output_format, export)
+        return
+
+    # Output to console in requested format
+    emit(data, output_format, export)
 
 
 @nisra.command(name="civil-partnerships")
 @click.option("--latest", is_flag=True, help="Get the most recent civil partnerships data")
 @click.option("--year", type=int, help="Filter data for specific year")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
+@output_options
+@refresh_option
 @click.option("--summary", is_flag=True, help="Show summary statistics only")
-def nisra_civil_partnerships_cmd(latest, year, output_format, force_refresh, save, summary):
+def nisra_civil_partnerships_cmd(latest, year, output_format, force_refresh, export, summary):
     """NISRA Monthly Civil Partnership Registrations Statistics.
 
     Retrieves monthly civil partnership registration data for Northern Ireland.
@@ -4227,7 +2222,7 @@ def nisra_civil_partnerships_cmd(latest, year, output_format, force_refresh, sav
 
         Save to file::
 
-            bolster nisra civil-partnerships --latest --save civil_partnerships.csv
+            bolster nisra civil-partnerships --latest --export civil_partnerships.csv
 
     Data Notes:
         - Monthly time series from 2006 to present
@@ -4251,79 +2246,54 @@ def nisra_civil_partnerships_cmd(latest, year, output_format, force_refresh, sav
         console.print("[yellow]Use --latest to retrieve data or --summary for statistics[/yellow]")
         return
 
-    try:
-        with console.status("[bold green]Downloading latest NISRA civil partnerships data..."):
-            data = nisra_marriages.get_latest_civil_partnerships(force_refresh=force_refresh)
+    data = nisra_marriages.get_latest_civil_partnerships(force_refresh=force_refresh)
 
-        # Filter by year if specified
-        if year:
-            data = nisra_marriages.get_civil_partnerships_by_year(data, year)
-            if data.empty:
-                console.print(f"[yellow]No data found for year {year}[/yellow]")
-                return
-
-        # Summary mode
-        if summary:
-            console.print("\n[bold cyan]Civil Partnerships Summary[/bold cyan]")
-            console.print("=" * 45)
-
-            yearly_summary = nisra_marriages.get_civil_partnerships_summary_by_year(data)
-            console.print(f"\n{'Year':<8} {'Total':>8} {'Avg/Month':>10} {'Months':>8}")
-            console.print("-" * 38)
-
-            for _, row in yearly_summary.tail(10).iterrows():
-                console.print(
-                    f"{int(row['year']):<8} {int(row['total_civil_partnerships']):>8} "
-                    f"{row['avg_per_month']:>10.1f} {int(row['months_reported']):>8}"
-                )
+    # Filter by year if specified
+    if year:
+        data = nisra_marriages.get_civil_partnerships_by_year(data, year)
+        if data.empty:
+            note(f"[yellow]No data found for year {year}[/yellow]")
             return
 
-        console.print("[green]Retrieved civil partnerships data successfully[/green]")
-        console.print(f"[cyan]Total records: {len(data)}[/cyan]")
+    # Summary mode
+    if summary:
+        console.print("\n[bold cyan]Civil Partnerships Summary[/bold cyan]")
+        console.print("=" * 45)
 
-        if not data.empty:
-            earliest_date = data["date"].min()
-            latest_date = data["date"].max()
-            console.print(f"[dim]Period: {earliest_date.strftime('%b %Y')} to {latest_date.strftime('%b %Y')}[/dim]")
+        yearly_summary = nisra_marriages.get_civil_partnerships_summary_by_year(data)
+        console.print(f"\n{'Year':<8} {'Total':>8} {'Avg/Month':>10} {'Months':>8}")
+        console.print("-" * 38)
 
-            total = data["civil_partnerships"].sum()
-            avg_per_month = data["civil_partnerships"].mean()
+        for _, row in yearly_summary.tail(10).iterrows():
+            console.print(
+                f"{int(row['year']):<8} {int(row['total_civil_partnerships']):>8} "
+                f"{row['avg_per_month']:>10.1f} {int(row['months_reported']):>8}"
+            )
+        return
 
-            console.print("\n[bold]Summary:[/bold]")
-            if year:
-                console.print(f"   Total civil partnerships in {year}: {total}")
-            else:
-                years_available = data["year"].nunique()
-                console.print(f"   Years available: {years_available}")
-                console.print(f"   Total civil partnerships: {total}")
-            console.print(f"   Average per month: {avg_per_month:.1f}")
+    if not data.empty:
+        data["date"].min()
+        data["date"].max()
 
-        # Handle file saving
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    data.to_json(save, orient="records", date_format="iso", indent=2)
-                else:
-                    data.to_csv(save, index=False)
-                console.print(f"[green]Data saved to: {save}[/green]")
-                return
-            except Exception as e:
-                console.print(f"[red]Error saving file: {e}[/red]")
-                return
+        total = data["civil_partnerships"].sum()
+        avg_per_month = data["civil_partnerships"].mean()
 
-        # Output to console
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
+        note("\n[bold]Summary:[/bold]")
+        if year:
+            note(f"   Total civil partnerships in {year}: {total}")
         else:
-            click.echo(data.to_csv(index=False), nl=False)
+            years_available = data["year"].nunique()
+            note(f"   Years available: {years_available}")
+            note(f"   Total civil partnerships: {total}")
+        note(f"   Average per month: {avg_per_month:.1f}")
 
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   • Check your internet connection")
-        console.print("   • Try again with --force-refresh to bypass cache")
-        console.print("   • Visit NISRA website to verify data availability")
-        raise click.Abort() from e
+    # Handle file saving
+    if export:
+        emit(data, output_format, export)
+        return
+
+    # Output to console
+    emit(data, output_format, export)
 
 
 @nisra.command(name="occupancy")
@@ -4341,18 +2311,11 @@ def nisra_civil_partnerships_cmd(latest, year, output_format, force_refresh, sav
     default="rates",
     help="Data type: rates (occupancy rates) or sold (rooms/beds sold)",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
+@output_options
+@refresh_option
 @click.option("--summary", is_flag=True, help="Show summary statistics only")
 @click.option("--compare", is_flag=True, help="Compare hotel vs SSA occupancy by year")
-def nisra_occupancy_cmd(latest, year, accommodation, data_type, output_format, force_refresh, save, summary, compare):
+def nisra_occupancy_cmd(latest, year, accommodation, data_type, output_format, force_refresh, export, summary, compare):
     """NISRA Monthly Accommodation Occupancy Statistics.
 
     Retrieves monthly occupancy data for Northern Ireland from the Tourism
@@ -4401,7 +2364,7 @@ def nisra_occupancy_cmd(latest, year, accommodation, data_type, output_format, f
 
     Save to file::
 
-        bolster nisra occupancy --latest --save occupancy.csv
+        bolster nisra occupancy --latest --export occupancy.csv
 
     .. rubric:: Notes
 
@@ -4448,168 +2411,136 @@ def nisra_occupancy_cmd(latest, year, accommodation, data_type, output_format, f
         console.print("[yellow]Use --latest to retrieve data, --summary for statistics, or --compare[/yellow]")
         return
 
-    try:
-        # Handle comparison mode
-        if compare:
-            with console.status("[bold green]Downloading hotel and SSA occupancy data..."):
-                combined = nisra_occupancy.get_combined_occupancy(force_refresh=force_refresh)
+    if compare:
+        combined = nisra_occupancy.get_combined_occupancy(force_refresh=force_refresh)
 
-            console.print("\n[bold cyan]Hotel vs SSA Occupancy Comparison[/bold cyan]")
-            console.print("=" * 60)
+        console.print("\n[bold cyan]Hotel vs SSA Occupancy Comparison[/bold cyan]")
+        console.print("=" * 60)
 
-            comparison = nisra_occupancy.compare_accommodation_types(combined)
+        comparison = nisra_occupancy.compare_accommodation_types(combined)
 
-            # Exclude COVID years from summary
-            non_covid = comparison[~comparison["year"].isin([2020, 2021])]
+        # Exclude COVID years from summary
+        non_covid = comparison[~comparison["year"].isin([2020, 2021])]
 
-            console.print(f"\n{'Year':<8} {'Hotel':>12} {'SSA':>12} {'Difference':>12}")
+        console.print(f"\n{'Year':<8} {'Hotel':>12} {'SSA':>12} {'Difference':>12}")
+        console.print("-" * 48)
+
+        for _, row in comparison.tail(10).iterrows():
+            hotel_pct = f"{row['hotel_room_occupancy']:.1%}" if row["hotel_room_occupancy"] else "N/A"
+            ssa_pct = f"{row['ssa_room_occupancy']:.1%}" if row["ssa_room_occupancy"] else "N/A"
+            diff = row["difference"]
+            diff_str = f"{diff:+.1%}" if diff else "N/A"
+            console.print(f"{int(row['year']):<8} {hotel_pct:>12} {ssa_pct:>12} {diff_str:>12}")
+
+        # Average summary
+        avg_hotel = non_covid["hotel_room_occupancy"].mean()
+        avg_ssa = non_covid["ssa_room_occupancy"].mean()
+        avg_diff = non_covid["difference"].mean()
+
+        console.print("\n[bold]Average (excl. COVID years):[/bold]")
+        console.print(f"   Hotel: {avg_hotel:.1%}")
+        console.print(f"   SSA: {avg_ssa:.1%}")
+        console.print(f"   Difference: {avg_diff:+.1%}")
+        return
+
+    # Determine accommodation type and status message
+    acc_label = {
+        "hotel": "hotel",
+        "ssa": "SSA (B&B/guest house)",
+        "combined": "combined hotel and SSA",
+    }[accommodation]
+
+    if accommodation == "combined":
+        if data_type == "sold":
+            note("[yellow]Note: Combined mode only supports rates, not sold data[/yellow]")
+        data = nisra_occupancy.get_combined_occupancy(force_refresh=force_refresh)
+    elif accommodation == "ssa":
+        if data_type == "sold":
+            data = nisra_occupancy.get_latest_ssa_rooms_beds_sold(force_refresh=force_refresh)
+        else:
+            data = nisra_occupancy.get_latest_ssa_occupancy(force_refresh=force_refresh)
+    else:  # hotel (default)
+        if data_type == "sold":
+            data = nisra_occupancy.get_latest_rooms_beds_sold(force_refresh=force_refresh)
+        else:
+            data = nisra_occupancy.get_latest_hotel_occupancy(force_refresh=force_refresh)
+
+    # Filter by year if specified
+    if year:
+        data = nisra_occupancy.get_occupancy_by_year(data, year)
+        if data.empty:
+            note(f"[yellow]No data found for year {year}[/yellow]")
+            return
+
+    # Summary mode
+    if summary:
+        console.print(f"\n[bold cyan]{acc_label.title()} Occupancy Summary[/bold cyan]")
+        console.print("=" * 50)
+
+        if data_type == "rates":
+            yearly_summary = nisra_occupancy.get_occupancy_summary_by_year(data)
+            console.print(f"\n{'Year':<8} {'Room Occ':>10} {'Bed Occ':>10} {'Months':>8}")
+            console.print("-" * 40)
+
+            for _, row in yearly_summary.tail(10).iterrows():
+                room_pct = f"{row['avg_room_occupancy']:.1%}" if row["avg_room_occupancy"] else "N/A"
+                bed_pct = f"{row['avg_bed_occupancy']:.1%}" if row["avg_bed_occupancy"] else "N/A"
+                console.print(f"{int(row['year']):<8} {room_pct:>10} {bed_pct:>10} {int(row['months_reported']):>8}")
+
+            # Seasonal patterns
+            console.print("\n[bold]Seasonal Patterns (All Years):[/bold]")
+            seasonal = nisra_occupancy.get_seasonal_patterns(data)
+            peak = seasonal.loc[seasonal["avg_room_occupancy"].idxmax()]
+            low = seasonal.loc[seasonal["avg_room_occupancy"].idxmin()]
+            console.print(f"   Peak month: {peak['month']} ({peak['avg_room_occupancy']:.1%})")
+            console.print(f"   Low month: {low['month']} ({low['avg_room_occupancy']:.1%})")
+        else:
+            # Rooms/beds sold summary
+            yearly = (
+                data.groupby("year")
+                .agg(
+                    total_rooms=("rooms_sold", "sum"),
+                    total_beds=("beds_sold", "sum"),
+                    months=("rooms_sold", lambda x: x.notna().sum()),
+                )
+                .reset_index()
+            )
+
+            console.print(f"\n{'Year':<8} {'Rooms Sold':>14} {'Beds Sold':>14} {'Months':>8}")
             console.print("-" * 48)
 
-            for _, row in comparison.tail(10).iterrows():
-                hotel_pct = f"{row['hotel_room_occupancy']:.1%}" if row["hotel_room_occupancy"] else "N/A"
-                ssa_pct = f"{row['ssa_room_occupancy']:.1%}" if row["ssa_room_occupancy"] else "N/A"
-                diff = row["difference"]
-                diff_str = f"{diff:+.1%}" if diff else "N/A"
-                console.print(f"{int(row['year']):<8} {hotel_pct:>12} {ssa_pct:>12} {diff_str:>12}")
-
-            # Average summary
-            avg_hotel = non_covid["hotel_room_occupancy"].mean()
-            avg_ssa = non_covid["ssa_room_occupancy"].mean()
-            avg_diff = non_covid["difference"].mean()
-
-            console.print("\n[bold]Average (excl. COVID years):[/bold]")
-            console.print(f"   Hotel: {avg_hotel:.1%}")
-            console.print(f"   SSA: {avg_ssa:.1%}")
-            console.print(f"   Difference: {avg_diff:+.1%}")
-            return
-
-        # Determine accommodation type and status message
-        acc_label = {
-            "hotel": "hotel",
-            "ssa": "SSA (B&B/guest house)",
-            "combined": "combined hotel and SSA",
-        }[accommodation]
-
-        with console.status(f"[bold green]Downloading latest NISRA {acc_label} occupancy data..."):
-            if accommodation == "combined":
-                if data_type == "sold":
-                    console.print("[yellow]Note: Combined mode only supports rates, not sold data[/yellow]")
-                data = nisra_occupancy.get_combined_occupancy(force_refresh=force_refresh)
-            elif accommodation == "ssa":
-                if data_type == "sold":
-                    data = nisra_occupancy.get_latest_ssa_rooms_beds_sold(force_refresh=force_refresh)
-                else:
-                    data = nisra_occupancy.get_latest_ssa_occupancy(force_refresh=force_refresh)
-            else:  # hotel (default)
-                if data_type == "sold":
-                    data = nisra_occupancy.get_latest_rooms_beds_sold(force_refresh=force_refresh)
-                else:
-                    data = nisra_occupancy.get_latest_hotel_occupancy(force_refresh=force_refresh)
-
-        # Filter by year if specified
-        if year:
-            data = nisra_occupancy.get_occupancy_by_year(data, year)
-            if data.empty:
-                console.print(f"[yellow]No data found for year {year}[/yellow]")
-                return
-
-        # Summary mode
-        if summary:
-            console.print(f"\n[bold cyan]{acc_label.title()} Occupancy Summary[/bold cyan]")
-            console.print("=" * 50)
-
-            if data_type == "rates":
-                yearly_summary = nisra_occupancy.get_occupancy_summary_by_year(data)
-                console.print(f"\n{'Year':<8} {'Room Occ':>10} {'Bed Occ':>10} {'Months':>8}")
-                console.print("-" * 40)
-
-                for _, row in yearly_summary.tail(10).iterrows():
-                    room_pct = f"{row['avg_room_occupancy']:.1%}" if row["avg_room_occupancy"] else "N/A"
-                    bed_pct = f"{row['avg_bed_occupancy']:.1%}" if row["avg_bed_occupancy"] else "N/A"
-                    console.print(
-                        f"{int(row['year']):<8} {room_pct:>10} {bed_pct:>10} {int(row['months_reported']):>8}"
-                    )
-
-                # Seasonal patterns
-                console.print("\n[bold]Seasonal Patterns (All Years):[/bold]")
-                seasonal = nisra_occupancy.get_seasonal_patterns(data)
-                peak = seasonal.loc[seasonal["avg_room_occupancy"].idxmax()]
-                low = seasonal.loc[seasonal["avg_room_occupancy"].idxmin()]
-                console.print(f"   Peak month: {peak['month']} ({peak['avg_room_occupancy']:.1%})")
-                console.print(f"   Low month: {low['month']} ({low['avg_room_occupancy']:.1%})")
-            else:
-                # Rooms/beds sold summary
-                yearly = (
-                    data.groupby("year")
-                    .agg(
-                        total_rooms=("rooms_sold", "sum"),
-                        total_beds=("beds_sold", "sum"),
-                        months=("rooms_sold", lambda x: x.notna().sum()),
-                    )
-                    .reset_index()
+            for _, row in yearly.tail(10).iterrows():
+                console.print(
+                    f"{int(row['year']):<8} {row['total_rooms']:>14,.0f} "
+                    f"{row['total_beds']:>14,.0f} {int(row['months']):>8}"
                 )
+        return
 
-                console.print(f"\n{'Year':<8} {'Rooms Sold':>14} {'Beds Sold':>14} {'Months':>8}")
-                console.print("-" * 48)
+    if not data.empty:
+        data["date"].min()
+        data["date"].max()
 
-                for _, row in yearly.tail(10).iterrows():
-                    console.print(
-                        f"{int(row['year']):<8} {row['total_rooms']:>14,.0f} "
-                        f"{row['total_beds']:>14,.0f} {int(row['months']):>8}"
-                    )
-            return
-
-        console.print(f"[green]Retrieved {acc_label} occupancy data successfully[/green]")
-        console.print(f"[cyan]Total records: {len(data)}[/cyan]")
-
-        if not data.empty:
-            earliest_date = data["date"].min()
-            latest_date = data["date"].max()
-            console.print(f"[dim]Period: {earliest_date.strftime('%b %Y')} to {latest_date.strftime('%b %Y')}[/dim]")
-
-            # Show quick stats
-            if data_type == "rates":
-                avg_room = data["room_occupancy"].mean()
-                avg_bed = data["bed_occupancy"].mean()
-                console.print("\n[bold]Average Occupancy:[/bold]")
-                console.print(f"   Room: {avg_room:.1%}")
-                console.print(f"   Bed: {avg_bed:.1%}")
-            else:
-                total_rooms = data["rooms_sold"].sum()
-                total_beds = data["beds_sold"].sum()
-                console.print("\n[bold]Totals:[/bold]")
-                console.print(f"   Rooms sold: {total_rooms:,.0f}")
-                console.print(f"   Beds sold: {total_beds:,.0f}")
-
-        # Handle file saving
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    data.to_json(save, orient="records", date_format="iso", indent=2)
-                else:
-                    data.to_csv(save, index=False)
-                console.print(f"[green]Data saved to: {save}[/green]")
-                return
-            except PermissionError:
-                console.print(f"[red]Error: Permission denied writing to {save}[/red]")
-                return
-            except Exception as e:
-                console.print(f"[red]Error saving file: {e}[/red]")
-                return
-
-        # Output to console in requested format
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
+        # Show quick stats
+        if data_type == "rates":
+            avg_room = data["room_occupancy"].mean()
+            avg_bed = data["bed_occupancy"].mean()
+            note("\n[bold]Average Occupancy:[/bold]")
+            note(f"   Room: {avg_room:.1%}")
+            note(f"   Bed: {avg_bed:.1%}")
         else:
-            click.echo(data.to_csv(index=False), nl=False)
+            total_rooms = data["rooms_sold"].sum()
+            total_beds = data["beds_sold"].sum()
+            note("\n[bold]Totals:[/bold]")
+            note(f"   Rooms sold: {total_rooms:,.0f}")
+            note(f"   Beds sold: {total_beds:,.0f}")
 
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   • Check your internet connection")
-        console.print("   • Try again with --force-refresh to bypass cache")
-        console.print("   • Visit NISRA website to verify data availability")
-        raise click.Abort() from e
+    # Handle file saving
+    if export:
+        emit(data, output_format, export)
+        return
+
+    # Output to console in requested format
+    emit(data, output_format, export)
 
 
 @nisra.command(name="visitors")
@@ -4838,17 +2769,10 @@ def nisra_visitors_cmd(latest, market, output_format, force_refresh, save, summa
 @click.option("--year", type=int, help="Filter data for specific year")
 @click.option("--start-year", type=int, help="Start year for summary statistics")
 @click.option("--end-year", type=int, help="End year for summary statistics")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
+@output_options
+@refresh_option
 @click.option("--summary", is_flag=True, help="Show summary statistics only")
-def nisra_migration_cmd(year, start_year, end_year, output_format, force_refresh, save, summary):
+def nisra_migration_cmd(year, start_year, end_year, output_format, force_refresh, export, summary):
     """NISRA Migration Estimates (Derived from Demographic Components).
 
     Calculates net migration using the demographic accounting equation:
@@ -4868,7 +2792,7 @@ def nisra_migration_cmd(year, start_year, end_year, output_format, force_refresh
         end_year: End year for data range
         output_format: Output format (csv or json)
         force_refresh: Force re-download even if cached
-        save: Save data to file (specify filename)
+        export: Save data to file (specify filename)
         summary: Show summary statistics only
 
     Examples:
@@ -4886,7 +2810,7 @@ def nisra_migration_cmd(year, start_year, end_year, output_format, force_refresh
 
         Save to file::
 
-            bolster nisra migration --save migration.csv
+            bolster nisra migration --export migration.csv
 
         Get data as JSON::
 
@@ -4927,81 +2851,51 @@ def nisra_migration_cmd(year, start_year, end_year, output_format, force_refresh
     """
     console = Console()
 
-    try:
-        with console.status("[bold green]Calculating migration estimates from demographic components..."):
-            data = nisra_migration.get_latest_migration(force_refresh=force_refresh)
+    data = nisra_migration.get_latest_migration(force_refresh=force_refresh)
 
-        # Filter by year if specified
-        if year:
-            data = nisra_migration.get_migration_by_year(data, year)
-            if data.empty:
-                console.print(f"[yellow]⚠️  No data found for year {year}[/yellow]")
-                return
+    # Filter by year if specified
+    if year:
+        data = nisra_migration.get_migration_by_year(data, year)
+        if data.empty:
+            note(f"[yellow]⚠️  No data found for year {year}[/yellow]")
+            return
 
-        console.print("[green]✅ Migration estimates calculated successfully[/green]")
-        console.print(f"[cyan]📊 Total years: {len(data)}[/cyan]")
+    if not data.empty:
+        data["year"].min()
+        data["year"].max()
 
-        if not data.empty:
-            earliest_year = data["year"].min()
-            latest_year = data["year"].max()
-            console.print(f"[dim]Period: {earliest_year} to {latest_year}[/dim]")
+        # Show validation
+        note("\n[bold]Validation:[/bold]")
+        try:
+            nisra_migration.validate_demographic_equation(data)
+            note("   ✓ Demographic equation validated (ΔPop = Births - Deaths + Migration)")
+        except Exception as e:
+            note(f"   [red]✗ Validation failed: {e}[/red]")
 
-            # Show validation
-            console.print("\n[bold]Validation:[/bold]")
-            try:
-                nisra_migration.validate_demographic_equation(data)
-                console.print("   ✓ Demographic equation validated (ΔPop = Births - Deaths + Migration)")
-            except Exception as e:
-                console.print(f"   [red]✗ Validation failed: {e}[/red]")
+    # Show summary statistics if requested
+    if summary:
+        stats = nisra_migration.get_migration_summary_statistics(data, start_year=start_year, end_year=end_year)
 
-        # Show summary statistics if requested
-        if summary:
-            stats = nisra_migration.get_migration_summary_statistics(data, start_year=start_year, end_year=end_year)
+        period = f"{start_year or data['year'].min()}-{end_year or data['year'].max()}"
+        console.print(f"\n[bold]Summary Statistics ({period}):[/bold]")
+        console.print(f"   Total years: {stats['total_years']}")
+        console.print(f"   Average net migration: {stats['avg_net_migration']:+,.0f}")
+        console.print(f"   Average migration rate: {stats['avg_migration_rate']:+.2f} per 1,000")
+        console.print(f"   Years with net immigration: {stats['positive_years']}")
+        console.print(f"   Years with net emigration: {stats['negative_years']}")
+        console.print(f"\n   Peak immigration: {stats['max_immigration_year']} ({stats['max_immigration']:+,})")
+        console.print(f"   Peak emigration: {stats['max_emigration_year']} ({stats['max_emigration']:+,})")
 
-            period = f"{start_year or data['year'].min()}-{end_year or data['year'].max()}"
-            console.print(f"\n[bold]Summary Statistics ({period}):[/bold]")
-            console.print(f"   Total years: {stats['total_years']}")
-            console.print(f"   Average net migration: {stats['avg_net_migration']:+,.0f}")
-            console.print(f"   Average migration rate: {stats['avg_migration_rate']:+.2f} per 1,000")
-            console.print(f"   Years with net immigration: {stats['positive_years']}")
-            console.print(f"   Years with net emigration: {stats['negative_years']}")
-            console.print(f"\n   Peak immigration: {stats['max_immigration_year']} ({stats['max_immigration']:+,})")
-            console.print(f"   Peak emigration: {stats['max_emigration_year']} ({stats['max_emigration']:+,})")
+        if not export:
+            return  # Don't output data if only showing summary
 
-            if not save:
-                return  # Don't output data if only showing summary
+    # Handle file saving
+    if export:
+        emit(data, output_format, export)
+        return
 
-        # Handle file saving
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    data.to_json(save, orient="records", date_format="iso", indent=2)
-                else:
-                    data.to_csv(save, index=False)
-                console.print(f"[green]💾 Data saved to: {save}[/green]")
-                return
-            except PermissionError:
-                console.print(f"[red]❌ Error: Permission denied writing to {save}[/red]")
-                console.print("[yellow]💡 Check file permissions or choose a different location[/yellow]")
-                return
-            except Exception as e:
-                console.print(f"[red]❌ Error saving file: {e}[/red]")
-                return
-
-        # Output to console in requested format
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-        else:
-            # CSV output
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]❌ Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]💡 Troubleshooting:[/yellow]")
-        console.print("   • Check your internet connection")
-        console.print("   • Try again with --force-refresh to bypass cache")
-        console.print("   • Ensure births, deaths, and population data are available")
-        raise click.Abort() from e
+    # Output to console in requested format
+    emit(data, output_format, export)
 
 
 @nisra.command(name="index-of-services")
@@ -5009,19 +2903,12 @@ def nisra_migration_cmd(year, start_year, end_year, output_format, force_refresh
 @click.option("--quarter", help="Filter data for specific quarter (e.g., 'Q1', 'Q2')")
 @click.option("--start-year", type=int, help="Start year for summary statistics")
 @click.option("--end-year", type=int, help="End year for summary statistics")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
+@output_options
+@refresh_option
 @click.option("--summary", is_flag=True, help="Show summary statistics only")
 @click.option("--growth", is_flag=True, help="Include year-on-year growth rates")
 def nisra_index_of_services_cmd(
-    year, quarter, start_year, end_year, output_format, force_refresh, save, summary, growth
+    year, quarter, start_year, end_year, output_format, force_refresh, export, summary, growth
 ):
     """NISRA Index of Services (IOS) - Quarterly Economic Indicator.
 
@@ -5036,7 +2923,7 @@ def nisra_index_of_services_cmd(
         end_year: End year for filtering
         output_format: Output format (csv or json)
         force_refresh: Force re-download even if cached
-        save: Save data to file (specify filename)
+        export: Save data to file (specify filename)
         summary: Show summary statistics only
         growth: Include year-on-year growth rates
 
@@ -5063,7 +2950,7 @@ def nisra_index_of_services_cmd(
 
         Save to file::
 
-            bolster nisra index-of-services --save ios.csv
+            bolster nisra index-of-services --export ios.csv
 
     Data Notes:
         - Coverage: Q1 2005 - Q3 2025 (quarterly)
@@ -5088,74 +2975,50 @@ def nisra_index_of_services_cmd(
     """
     console = Console()
 
-    try:
-        with console.status("[bold green]Fetching Index of Services data..."):
-            data = nisra_ios.get_latest_ios(force_refresh=force_refresh)
+    data = nisra_ios.get_latest_ios(force_refresh=force_refresh)
 
-        # Add growth rates if requested
-        if growth:
-            data = nisra_ios.get_ios_growth(data)
+    # Add growth rates if requested
+    if growth:
+        data = nisra_ios.get_ios_growth(data)
 
-        # Filter by year and/or quarter if specified
-        if year:
-            data = nisra_ios.get_ios_by_year(data, year)
-            if quarter:
-                quarter_num = int(quarter.lstrip("Qq"))
-                data = nisra_ios.get_ios_by_quarter(data, quarter_num, year)
+    # Filter by year and/or quarter if specified
+    if year:
+        data = nisra_ios.get_ios_by_year(data, year)
+        if quarter:
+            quarter_num = int(quarter.lstrip("Qq"))
+            data = nisra_ios.get_ios_by_quarter(data, quarter_num, year)
 
-        if data.empty:
-            console.print("[yellow]⚠️  No data found for the specified filters[/yellow]")
+    if data.empty:
+        note("[yellow]⚠️  No data found for the specified filters[/yellow]")
+        return
+
+    if not data.empty:
+        data.iloc[0]["quarter_label"]
+        data.iloc[-1]["quarter_label"]
+
+    # Show summary statistics if requested
+    if summary:
+        stats = nisra_ios.get_ios_summary_statistics(data, start_year=start_year, end_year=end_year)
+
+        console.print(f"\n[bold]Summary Statistics ({stats['period']}):[/bold]")
+        console.print(f"   Total quarters: {stats['quarters_count']}")
+        console.print("\n   NI Services Index:")
+        console.print(f"     Mean: {stats['ni_mean']:.1f}")
+        console.print(f"     Range: {stats['ni_min']:.1f} - {stats['ni_max']:.1f}")
+        console.print("\n   UK Services Index:")
+        console.print(f"     Mean: {stats['uk_mean']:.1f}")
+        console.print(f"     Range: {stats['uk_min']:.1f} - {stats['uk_max']:.1f}")
+
+        if not export:
             return
 
-        console.print("[green]✅ Index of Services data fetched successfully[/green]")
-        console.print(f"[cyan]📊 Total quarters: {len(data)}[/cyan]")
+    # Handle file saving
+    if export:
+        emit(data, output_format, export)
+        return
 
-        if not data.empty:
-            earliest = data.iloc[0]["quarter_label"]
-            latest_q = data.iloc[-1]["quarter_label"]
-            console.print(f"[dim]Period: {earliest} to {latest_q}[/dim]")
-
-        # Show summary statistics if requested
-        if summary:
-            stats = nisra_ios.get_ios_summary_statistics(data, start_year=start_year, end_year=end_year)
-
-            console.print(f"\n[bold]Summary Statistics ({stats['period']}):[/bold]")
-            console.print(f"   Total quarters: {stats['quarters_count']}")
-            console.print("\n   NI Services Index:")
-            console.print(f"     Mean: {stats['ni_mean']:.1f}")
-            console.print(f"     Range: {stats['ni_min']:.1f} - {stats['ni_max']:.1f}")
-            console.print("\n   UK Services Index:")
-            console.print(f"     Mean: {stats['uk_mean']:.1f}")
-            console.print(f"     Range: {stats['uk_min']:.1f} - {stats['uk_max']:.1f}")
-
-            if not save:
-                return
-
-        # Handle file saving
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    data.to_json(save, orient="records", date_format="iso", indent=2)
-                else:
-                    data.to_csv(save, index=False)
-                console.print(f"[green]💾 Data saved to: {save}[/green]")
-                return
-            except Exception as e:
-                console.print(f"[red]❌ Error saving file: {e}[/red]")
-                return
-
-        # Output to console
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]❌ Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]💡 Troubleshooting:[/yellow]")
-        console.print("   • Check your internet connection")
-        console.print("   • Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    # Output to console
+    emit(data, output_format, export)
 
 
 @nisra.command(name="index-of-production")
@@ -5163,19 +3026,12 @@ def nisra_index_of_services_cmd(
 @click.option("--quarter", help="Filter data for specific quarter (e.g., 'Q1', 'Q2')")
 @click.option("--start-year", type=int, help="Start year for summary statistics")
 @click.option("--end-year", type=int, help="End year for summary statistics")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
+@output_options
+@refresh_option
 @click.option("--summary", is_flag=True, help="Show summary statistics only")
 @click.option("--growth", is_flag=True, help="Include year-on-year growth rates")
 def nisra_index_of_production_cmd(
-    year, quarter, start_year, end_year, output_format, force_refresh, save, summary, growth
+    year, quarter, start_year, end_year, output_format, force_refresh, export, summary, growth
 ):
     """NISRA Index of Production (IOP) - Quarterly Economic Indicator.
 
@@ -5189,7 +3045,7 @@ def nisra_index_of_production_cmd(
         end_year: End year for summary statistics
         output_format: Output format (csv or json)
         force_refresh: Force re-download even if cached
-        save: Save data to file (specify filename)
+        export: Save data to file (specify filename)
         summary: Show summary statistics only
         growth: Include year-on-year growth rates
 
@@ -5216,7 +3072,7 @@ def nisra_index_of_production_cmd(
 
         Save as JSON::
 
-            bolster nisra index-of-production --format json --save iop.json
+            bolster nisra index-of-production --format json --export iop.json
 
     Data Notes:
         - Coverage: Q1 2005 - Q3 2025 (quarterly)
@@ -5241,74 +3097,50 @@ def nisra_index_of_production_cmd(
     """
     console = Console()
 
-    try:
-        with console.status("[bold green]Fetching Index of Production data..."):
-            data = nisra_iop.get_latest_iop(force_refresh=force_refresh)
+    data = nisra_iop.get_latest_iop(force_refresh=force_refresh)
 
-        # Add growth rates if requested
-        if growth:
-            data = nisra_iop.get_iop_growth(data)
+    # Add growth rates if requested
+    if growth:
+        data = nisra_iop.get_iop_growth(data)
 
-        # Filter by year and/or quarter if specified
-        if year:
-            data = nisra_iop.get_iop_by_year(data, year)
-            if quarter:
-                quarter_num = int(quarter.lstrip("Qq"))
-                data = nisra_iop.get_iop_by_quarter(data, quarter_num, year)
+    # Filter by year and/or quarter if specified
+    if year:
+        data = nisra_iop.get_iop_by_year(data, year)
+        if quarter:
+            quarter_num = int(quarter.lstrip("Qq"))
+            data = nisra_iop.get_iop_by_quarter(data, quarter_num, year)
 
-        if data.empty:
-            console.print("[yellow]⚠️  No data found for the specified filters[/yellow]")
+    if data.empty:
+        note("[yellow]⚠️  No data found for the specified filters[/yellow]")
+        return
+
+    if not data.empty:
+        data.iloc[0]["quarter_label"]
+        data.iloc[-1]["quarter_label"]
+
+    # Show summary statistics if requested
+    if summary:
+        stats = nisra_iop.get_iop_summary_statistics(data, start_year=start_year, end_year=end_year)
+
+        console.print(f"\n[bold]Summary Statistics ({stats['period']}):[/bold]")
+        console.print(f"   Total quarters: {stats['quarters_count']}")
+        console.print("\n   NI Production Index:")
+        console.print(f"     Mean: {stats['ni_mean']:.1f}")
+        console.print(f"     Range: {stats['ni_min']:.1f} - {stats['ni_max']:.1f}")
+        console.print("\n   UK Production Index:")
+        console.print(f"     Mean: {stats['uk_mean']:.1f}")
+        console.print(f"     Range: {stats['uk_min']:.1f} - {stats['uk_max']:.1f}")
+
+        if not export:
             return
 
-        console.print("[green]✅ Index of Production data fetched successfully[/green]")
-        console.print(f"[cyan]📊 Total quarters: {len(data)}[/cyan]")
+    # Handle file saving
+    if export:
+        emit(data, output_format, export)
+        return
 
-        if not data.empty:
-            earliest = data.iloc[0]["quarter_label"]
-            latest_q = data.iloc[-1]["quarter_label"]
-            console.print(f"[dim]Period: {earliest} to {latest_q}[/dim]")
-
-        # Show summary statistics if requested
-        if summary:
-            stats = nisra_iop.get_iop_summary_statistics(data, start_year=start_year, end_year=end_year)
-
-            console.print(f"\n[bold]Summary Statistics ({stats['period']}):[/bold]")
-            console.print(f"   Total quarters: {stats['quarters_count']}")
-            console.print("\n   NI Production Index:")
-            console.print(f"     Mean: {stats['ni_mean']:.1f}")
-            console.print(f"     Range: {stats['ni_min']:.1f} - {stats['ni_max']:.1f}")
-            console.print("\n   UK Production Index:")
-            console.print(f"     Mean: {stats['uk_mean']:.1f}")
-            console.print(f"     Range: {stats['uk_min']:.1f} - {stats['uk_max']:.1f}")
-
-            if not save:
-                return
-
-        # Handle file saving
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    data.to_json(save, orient="records", date_format="iso", indent=2)
-                else:
-                    data.to_csv(save, index=False)
-                console.print(f"[green]💾 Data saved to: {save}[/green]")
-                return
-            except Exception as e:
-                console.print(f"[red]❌ Error saving file: {e}[/red]")
-                return
-
-        # Output to console
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]❌ Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]💡 Troubleshooting:[/yellow]")
-        console.print("   • Check your internet connection")
-        console.print("   • Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    # Output to console
+    emit(data, output_format, export)
 
 
 @nisra.command(name="construction-output")
@@ -5316,19 +3148,12 @@ def nisra_index_of_production_cmd(
 @click.option("--quarter", help="Filter data for specific quarter (e.g., 'Q1', 'Q2')")
 @click.option("--start-year", type=int, help="Start year for summary statistics")
 @click.option("--end-year", type=int, help="End year for summary statistics")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
+@output_options
+@refresh_option
 @click.option("--summary", is_flag=True, help="Show summary statistics only")
 @click.option("--growth", is_flag=True, help="Include year-on-year growth rates")
 def nisra_construction_output_cmd(
-    year, quarter, start_year, end_year, output_format, force_refresh, save, summary, growth
+    year, quarter, start_year, end_year, output_format, force_refresh, export, summary, growth
 ):
     r"""NISRA Construction Output Statistics - Quarterly Economic Indicator.
 
@@ -5343,7 +3168,7 @@ def nisra_construction_output_cmd(
         end_year: End year for summary statistics
         output_format: Output format (csv or json)
         force_refresh: Force re-download even if cached
-        save: Save data to file (specify filename)
+        export: Save data to file (specify filename)
         summary: Show summary statistics only
         growth: Include year-on-year growth rates
 
@@ -5370,7 +3195,7 @@ def nisra_construction_output_cmd(
 
         Save to file::
 
-            bolster nisra construction-output --save construction.csv
+            bolster nisra construction-output --export construction.csv
 
     Data Notes:
         - Coverage: Q2 2000 - Q2 2025 (quarterly)
@@ -5396,76 +3221,52 @@ def nisra_construction_output_cmd(
     """
     console = Console()
 
-    try:
-        with console.status("[bold green]Fetching Construction Output data..."):
-            data = nisra_construction.get_latest_construction_output(force_refresh=force_refresh)
+    data = nisra_construction.get_latest_construction_output(force_refresh=force_refresh)
 
-        # Add growth rates if requested
-        if growth:
-            data = nisra_construction.calculate_growth_rates(data)
+    # Add growth rates if requested
+    if growth:
+        data = nisra_construction.calculate_growth_rates(data)
 
-        # Filter by year and/or quarter if specified
-        if year:
-            data = nisra_construction.get_construction_by_year(data, year)
-            if quarter:
-                data = nisra_construction.get_construction_by_quarter(data, quarter, year)
+    # Filter by year and/or quarter if specified
+    if year:
+        data = nisra_construction.get_construction_by_year(data, year)
+        if quarter:
+            data = nisra_construction.get_construction_by_quarter(data, quarter, year)
 
-        if data.empty:
-            console.print("[yellow]⚠️  No data found for the specified filters[/yellow]")
+    if data.empty:
+        note("[yellow]⚠️  No data found for the specified filters[/yellow]")
+        return
+
+    if not data.empty:
+        f"{data.iloc[0]['quarter']} {data.iloc[0]['year']}"
+        f"{data.iloc[-1]['quarter']} {data.iloc[-1]['year']}"
+
+    # Show summary statistics if requested
+    if summary:
+        stats = nisra_construction.get_summary_statistics(data, start_year=start_year, end_year=end_year)
+
+        console.print(f"\n[bold]Summary Statistics ({stats['period']}):[/bold]")
+        console.print(f"   Total quarters: {stats['quarters_count']}")
+        console.print("\n   All Work Index:")
+        console.print(f"     Mean: {stats['all_work_mean']:.1f}")
+        console.print(f"     Range: {stats['all_work_min']:.1f} - {stats['all_work_max']:.1f}")
+        console.print("\n   New Work Index:")
+        console.print(f"     Mean: {stats['new_work_mean']:.1f}")
+        console.print(f"     Range: {stats['new_work_min']:.1f} - {stats['new_work_max']:.1f}")
+        console.print("\n   Repair & Maintenance Index:")
+        console.print(f"     Mean: {stats['repair_maintenance_mean']:.1f}")
+        console.print(f"     Range: {stats['repair_maintenance_min']:.1f} - {stats['repair_maintenance_max']:.1f}")
+
+        if not export:
             return
 
-        console.print("[green]✅ Construction Output data fetched successfully[/green]")
-        console.print(f"[cyan]📊 Total quarters: {len(data)}[/cyan]")
+    # Handle file saving
+    if export:
+        emit(data, output_format, export)
+        return
 
-        if not data.empty:
-            earliest = f"{data.iloc[0]['quarter']} {data.iloc[0]['year']}"
-            latest_q = f"{data.iloc[-1]['quarter']} {data.iloc[-1]['year']}"
-            console.print(f"[dim]Period: {earliest} to {latest_q}[/dim]")
-
-        # Show summary statistics if requested
-        if summary:
-            stats = nisra_construction.get_summary_statistics(data, start_year=start_year, end_year=end_year)
-
-            console.print(f"\n[bold]Summary Statistics ({stats['period']}):[/bold]")
-            console.print(f"   Total quarters: {stats['quarters_count']}")
-            console.print("\n   All Work Index:")
-            console.print(f"     Mean: {stats['all_work_mean']:.1f}")
-            console.print(f"     Range: {stats['all_work_min']:.1f} - {stats['all_work_max']:.1f}")
-            console.print("\n   New Work Index:")
-            console.print(f"     Mean: {stats['new_work_mean']:.1f}")
-            console.print(f"     Range: {stats['new_work_min']:.1f} - {stats['new_work_max']:.1f}")
-            console.print("\n   Repair & Maintenance Index:")
-            console.print(f"     Mean: {stats['repair_maintenance_mean']:.1f}")
-            console.print(f"     Range: {stats['repair_maintenance_min']:.1f} - {stats['repair_maintenance_max']:.1f}")
-
-            if not save:
-                return
-
-        # Handle file saving
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    data.to_json(save, orient="records", date_format="iso", indent=2)
-                else:
-                    data.to_csv(save, index=False)
-                console.print(f"[green]💾 Data saved to: {save}[/green]")
-                return
-            except Exception as e:
-                console.print(f"[red]❌ Error saving file: {e}[/red]")
-                return
-
-        # Output to console
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]❌ Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]💡 Troubleshooting:[/yellow]")
-        console.print("   • Check your internet connection")
-        console.print("   • Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    # Output to console
+    emit(data, output_format, export)
 
 
 @nisra.command(name="ashe")
@@ -5509,17 +3310,10 @@ def nisra_construction_output_cmd(
     type=int,
     help="Release to read (default: latest). Raises if that release's file is not published; never substitutes another",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
+@output_options
+@refresh_option
 @click.option("--growth", is_flag=True, help="Include year-on-year growth rates (timeseries only)")
-def nisra_ashe_cmd(metric, dimension, basis, year, release_year, output_format, force_refresh, save, growth):
+def nisra_ashe_cmd(metric, dimension, basis, year, release_year, output_format, force_refresh, export, growth):
     """NISRA Annual Survey of Hours and Earnings (ASHE) - Employee Earnings Statistics.
 
     Annual survey measuring employee earnings in Northern Ireland across multiple dimensions
@@ -5534,7 +3328,7 @@ def nisra_ashe_cmd(metric, dimension, basis, year, release_year, output_format, 
         release_year: Release to read for every dimension but timeseries (default: latest)
         output_format: Output format (csv or json)
         force_refresh: Force re-download even if cached
-        save: Save data to file (specify filename)
+        export: Save data to file (specify filename)
         growth: Include year-on-year growth rates (timeseries only)
 
     Examples:
@@ -5588,7 +3382,7 @@ def nisra_ashe_cmd(metric, dimension, basis, year, release_year, output_format, 
 
         Save to file::
 
-            bolster nisra ashe --save earnings.csv --format csv
+            bolster nisra ashe --export earnings.csv --format csv
 
     Data Notes:
         - Coverage: April 1997 - latest release (annual, timeseries)
@@ -5646,95 +3440,56 @@ def nisra_ashe_cmd(metric, dimension, basis, year, release_year, output_format, 
         Source: NISRA Economic & Labour Market Statistics Branch
         https://www.nisra.gov.uk/statistics/work-pay-and-benefits/annual-survey-hours-and-earnings
     """
-    console = Console()
+    if dimension == "geography":
+        data = nisra_ashe.get_latest_ashe_geography(basis=basis, force_refresh=force_refresh, year=release_year)
+    elif dimension == "sector":
+        data = nisra_ashe.get_latest_ashe_sector(force_refresh=force_refresh, year=release_year)
+    elif dimension == "real-earnings":
+        data = nisra_ashe.get_real_earnings(force_refresh=force_refresh, year=release_year)
+    elif dimension == "real-earnings-change":
+        data = nisra_ashe.get_real_earnings_change_by_pattern(force_refresh=force_refresh, year=release_year)
+    elif dimension == "real-earnings-index":
+        data = nisra_ashe.get_real_earnings_index_by_sector(force_refresh=force_refresh, year=release_year)
+    elif dimension == "occupation-change":
+        data = nisra_ashe.get_annual_change_by_occupation(force_refresh=force_refresh, year=release_year)
+    elif dimension == "industry-change":
+        data = nisra_ashe.get_annual_change_by_industry(force_refresh=force_refresh, year=release_year)
+    elif dimension == "pay-distribution":
+        data = nisra_ashe.get_pay_distribution_timeseries(force_refresh=force_refresh, year=release_year)
+    elif dimension == "pay-distribution-by-classification":
+        data = nisra_ashe.get_pay_distribution_by_classification(force_refresh=force_refresh, year=release_year)
+    elif dimension == "headline":
+        data = nisra_ashe.get_ashe_headline_results(year=release_year, force_refresh=force_refresh)
+    elif dimension == "lgd":
+        data = nisra_ashe.get_ashe_lgd_earnings(year=release_year, basis=basis, force_refresh=force_refresh)
+    elif dimension == "sector-table":
+        data = nisra_ashe.get_ashe_sector_earnings(year=release_year, force_refresh=force_refresh)
+    else:
+        # Default to timeseries
+        data = nisra_ashe.get_latest_ashe_timeseries(metric=metric, force_refresh=force_refresh)
 
-    try:
-        # Determine what data to fetch
-        if dimension == "geography":
-            with console.status(f"[bold green]Fetching ASHE geographic earnings ({basis})..."):
-                data = nisra_ashe.get_latest_ashe_geography(basis=basis, force_refresh=force_refresh, year=release_year)
-        elif dimension == "sector":
-            with console.status("[bold green]Fetching ASHE sector earnings..."):
-                data = nisra_ashe.get_latest_ashe_sector(force_refresh=force_refresh, year=release_year)
-        elif dimension == "real-earnings":
-            with console.status("[bold green]Fetching ASHE real earnings (Figure 2)..."):
-                data = nisra_ashe.get_real_earnings(force_refresh=force_refresh, year=release_year)
-        elif dimension == "real-earnings-change":
-            with console.status("[bold green]Fetching ASHE real earnings change by pattern (Figure 3)..."):
-                data = nisra_ashe.get_real_earnings_change_by_pattern(force_refresh=force_refresh, year=release_year)
-        elif dimension == "real-earnings-index":
-            with console.status("[bold green]Fetching ASHE real earnings index by sector (Figure 6)..."):
-                data = nisra_ashe.get_real_earnings_index_by_sector(force_refresh=force_refresh, year=release_year)
-        elif dimension == "occupation-change":
-            with console.status("[bold green]Fetching ASHE earnings change by occupation (Figure 7)..."):
-                data = nisra_ashe.get_annual_change_by_occupation(force_refresh=force_refresh, year=release_year)
-        elif dimension == "industry-change":
-            with console.status("[bold green]Fetching ASHE earnings change by industry (Figure 8)..."):
-                data = nisra_ashe.get_annual_change_by_industry(force_refresh=force_refresh, year=release_year)
-        elif dimension == "pay-distribution":
-            with console.status("[bold green]Fetching ASHE pay distribution timeseries (Figure 11)..."):
-                data = nisra_ashe.get_pay_distribution_timeseries(force_refresh=force_refresh, year=release_year)
-        elif dimension == "pay-distribution-by-classification":
-            with console.status("[bold green]Fetching ASHE pay distribution by classification (Figure 12)..."):
-                data = nisra_ashe.get_pay_distribution_by_classification(force_refresh=force_refresh, year=release_year)
-        elif dimension == "headline":
-            with console.status("[bold green]Fetching ASHE headline results..."):
-                data = nisra_ashe.get_ashe_headline_results(year=release_year, force_refresh=force_refresh)
-        elif dimension == "lgd":
-            with console.status(f"[bold green]Fetching ASHE earnings by LGD ({basis})..."):
-                data = nisra_ashe.get_ashe_lgd_earnings(year=release_year, basis=basis, force_refresh=force_refresh)
-        elif dimension == "sector-table":
-            with console.status("[bold green]Fetching ASHE public/private sector earnings..."):
-                data = nisra_ashe.get_ashe_sector_earnings(year=release_year, force_refresh=force_refresh)
-        else:
-            # Default to timeseries
-            with console.status(f"[bold green]Fetching ASHE {metric} earnings..."):
-                data = nisra_ashe.get_latest_ashe_timeseries(metric=metric, force_refresh=force_refresh)
+        # Add growth rates if requested (only for timeseries)
+        if growth:
+            data = nisra_ashe.calculate_growth_rates(data)
 
-            # Add growth rates if requested (only for timeseries)
-            if growth:
-                data = nisra_ashe.calculate_growth_rates(data)
+    # Filter by year if specified
+    if year:
+        data = nisra_ashe.get_earnings_by_year(data, year)
 
-        # Filter by year if specified
-        if year:
-            data = nisra_ashe.get_earnings_by_year(data, year)
+    if data.empty:
+        note("[yellow]⚠️  No data found for the specified filters[/yellow]")
+        return
 
-        if data.empty:
-            console.print("[yellow]⚠️  No data found for the specified filters[/yellow]")
-            return
+    if not data.empty and "year" in data.columns:
+        data["year"].unique()
 
-        console.print("[green]✅ ASHE data fetched successfully[/green]")
-        console.print(f"[cyan]📊 Total records: {len(data)}[/cyan]")
+    # Handle file saving
+    if export:
+        emit(data, output_format, export)
+        return
 
-        if not data.empty and "year" in data.columns:
-            years = data["year"].unique()
-            console.print(f"[dim]Years: {min(years)} - {max(years)}[/dim]")
-
-        # Handle file saving
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    data.to_json(save, orient="records", date_format="iso", indent=2)
-                else:
-                    data.to_csv(save, index=False)
-                console.print(f"[green]💾 Data saved to: {save}[/green]")
-                return
-            except Exception as e:
-                console.print(f"[red]❌ Error saving file: {e}[/red]")
-                return
-
-        # Output to console
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]❌ Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]💡 Troubleshooting:[/yellow]")
-        console.print("   • Check your internet connection")
-        console.print("   • Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    # Output to console
+    emit(data, output_format, export)
 
 
 @nisra.command(name="composite-index")
@@ -5937,176 +3692,6 @@ def nisra_composite_index_cmd(dimension, table_deprecated, year, quarter, output
         raise click.Abort() from e
 
 
-@nisra.command(name="wellbeing")
-@click.option(
-    "--dimension",
-    type=click.Choice(["personal", "loneliness", "self-efficacy", "summary"], case_sensitive=False),
-    default="personal",
-    help="Which dimension to retrieve (default: personal)",
-)
-@click.option("--metric", "metric_deprecated", hidden=True, default=None)
-@click.option("--year", type=str, help="Filter data for specific year (format: 2024/25)")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_wellbeing_cmd(dimension, metric_deprecated, year, output_format, force_refresh, save):
-    """NISRA Individual Wellbeing Statistics.
-
-    Retrieves individual wellbeing statistics for Northern Ireland, measuring
-    subjective wellbeing across the population aged 16 and over.
-
-    Args:
-        dimension: Which dimension to retrieve (personal, loneliness, self-efficacy, or summary)
-        metric_deprecated: Deprecated alias for --dimension (use --dimension instead)
-        year: Filter data for specific year (format: 2024/25)
-        output_format: Output format (csv or json)
-        force_refresh: Force re-download even if cached
-        save: Save data to file (specify filename)
-
-    Dimensions (personal, loneliness, self-efficacy, summary):
-        personal - ONS4 measures (Life Satisfaction, Worthwhile, Happiness, Anxiety);
-        scores 0-10 (higher is better, except Anxiety).
-        loneliness - Proportion feeling lonely at least some of the time.
-        self-efficacy - Mean self-efficacy scores (range 5-25).
-        summary - Combined latest values for all measures.
-
-    Examples:
-        Get personal wellbeing (ONS4 measures)::
-
-            bolster nisra wellbeing
-
-        Get loneliness statistics::
-
-            bolster nisra wellbeing --dimension loneliness
-
-        Get summary of all dimensions for latest year::
-
-            bolster nisra wellbeing --dimension summary
-
-        Filter for a specific year::
-
-            bolster nisra wellbeing --year "2023/24"
-
-        Save to file::
-
-            bolster nisra wellbeing --save wellbeing.csv
-
-    Data Notes:
-        - Personal wellbeing: Annual from 2014/15 to present
-        - Loneliness: Annual from 2017/18 to present
-        - Self-efficacy: Annual from 2014/15 to present
-        - COVID-19 Note: 2020/21 shows increased anxiety and loneliness
-
-    Returns:
-        DataFrame with columns (for personal metric):
-            - year: Financial year (e.g., "2024/25")
-            - life_satisfaction: Mean score 0-10 (higher is better)
-            - worthwhile: Mean score 0-10 (higher is better)
-            - happiness: Mean score 0-10 (higher is better)
-            - anxiety: Mean score 0-10 (lower is better)
-
-    Note:
-        Source: https://www.nisra.gov.uk/statistics/wellbeing/individual-wellbeing-northern-ireland
-    """
-    console = Console()
-
-    if metric_deprecated is not None:
-        click.echo("Warning: --metric is deprecated, use --dimension instead", err=True)
-        dimension = metric_deprecated
-
-    try:
-        with console.status("[bold green]Downloading latest NISRA wellbeing data..."):
-            if dimension == "personal":
-                data = nisra_wellbeing.get_latest_personal_wellbeing(force_refresh=force_refresh)
-            elif dimension == "loneliness":
-                data = nisra_wellbeing.get_latest_loneliness(force_refresh=force_refresh)
-            elif dimension == "self-efficacy":
-                data = nisra_wellbeing.get_latest_self_efficacy(force_refresh=force_refresh)
-            elif dimension == "summary":
-                data = nisra_wellbeing.get_wellbeing_summary(force_refresh=force_refresh)
-
-        # Filter by year if specified
-        if year and dimension == "personal":
-            data = nisra_wellbeing.get_personal_wellbeing_by_year(data, year)
-            if data.empty:
-                console.print(f"[yellow]⚠️  No data found for year {year}[/yellow]")
-                return
-        elif year and dimension != "summary":
-            data = data[data["year"] == year]
-            if data.empty:
-                console.print(f"[yellow]⚠️  No data found for year {year}[/yellow]")
-                return
-
-        console.print(f"[green]✅ Retrieved {dimension} wellbeing data successfully[/green]")
-        console.print(f"[cyan]📊 Total records: {len(data)}[/cyan]")
-
-        if not data.empty:
-            years = data["year"].unique()
-            if len(years) > 1:
-                console.print(f"[dim]Years: {years[0]} - {years[-1]}[/dim]")
-            else:
-                console.print(f"[dim]Year: {years[0]}[/dim]")
-
-            # Show summary based on dimension type
-            if dimension == "personal":
-                latest_row = data.iloc[-1]
-                console.print("\n[bold]Latest Values:[/bold]")
-                console.print(f"   Life Satisfaction: {latest_row['life_satisfaction']:.1f}/10")
-                console.print(f"   Worthwhile: {latest_row['worthwhile']:.1f}/10")
-                console.print(f"   Happiness: {latest_row['happiness']:.1f}/10")
-                console.print(f"   Anxiety: {latest_row['anxiety']:.1f}/10 (lower is better)")
-            elif dimension == "loneliness":
-                latest_row = data.iloc[-1]
-                console.print("\n[bold]Latest Values:[/bold]")
-                console.print(f"   Lonely (some of time): {latest_row['lonely_some_of_time']:.1%}")
-            elif dimension == "self-efficacy":
-                latest_row = data.iloc[-1]
-                console.print("\n[bold]Latest Values:[/bold]")
-                console.print(f"   Self-efficacy mean: {latest_row['self_efficacy_mean']:.1f}/25")
-            elif dimension == "summary":
-                row = data.iloc[0]
-                console.print("\n[bold]Wellbeing Summary:[/bold]")
-                console.print(f"   Life Satisfaction: {row['life_satisfaction']:.1f}/10")
-                console.print(f"   Worthwhile: {row['worthwhile']:.1f}/10")
-                console.print(f"   Happiness: {row['happiness']:.1f}/10")
-                console.print(f"   Anxiety: {row['anxiety']:.1f}/10")
-                console.print(f"   Lonely (some of time): {row['lonely_some_of_time']:.1%}")
-                console.print(f"   Self-efficacy: {row['self_efficacy_mean']:.1f}/25")
-
-        # Handle file saving
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    data.to_json(save, orient="records", date_format="iso", indent=2)
-                else:
-                    data.to_csv(save, index=False)
-                console.print(f"[green]💾 Data saved to: {save}[/green]")
-                return
-            except Exception as e:
-                console.print(f"[red]❌ Error saving file: {e}[/red]")
-                return
-
-        # Output to console
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-        else:
-            console.print("\n[bold]Data:[/bold]")
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]❌ Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]💡 Troubleshooting:[/yellow]")
-        console.print("   • Check your internet connection")
-        console.print("   • Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
-
-
 @nisra.command(name="cancer-waiting-times")
 @click.option(
     "--target",
@@ -6121,17 +3706,10 @@ def nisra_wellbeing_cmd(dimension, metric_deprecated, year, output_format, force
     help="Data dimension: by HSC Trust or by Tumour Site (default: trust)",
 )
 @click.option("--year", type=int, help="Filter data for specific year")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
+@output_options
+@refresh_option
 @click.option("--summary", is_flag=True, help="Show NI-wide summary instead of raw data")
-def nisra_cancer_cmd(target, dimension, year, output_format, force_refresh, save, summary):
+def nisra_cancer_cmd(target, dimension, year, output_format, force_refresh, export, summary):
     """NISRA Cancer Waiting Times Statistics.
 
     Retrieves cancer waiting times performance data for Northern Ireland from the
@@ -6147,7 +3725,7 @@ def nisra_cancer_cmd(target, dimension, year, output_format, force_refresh, save
         bolster nisra cancer-waiting-times --target 62-day --dimension tumour
         bolster nisra cancer-waiting-times --target 14-day
         bolster nisra cancer-waiting-times --year 2024 --summary
-        bolster nisra cancer-waiting-times --save cancer.csv
+        bolster nisra cancer-waiting-times --export cancer.csv
 
     Key insights (as of 2025): 31-day target NI at ~90%; 62-day collapsed to ~32%;
     14-day breast dropped from 77% (2020) to 17% (2025). Data from Q1 2008 to present.
@@ -6236,118 +3814,18 @@ def nisra_cancer_cmd(target, dimension, year, output_format, force_refresh, save
                         console.print(f"   [red]❌ {gap:.1f}pp below 95% target[/red]")
 
         # Handle file saving
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    data.to_json(save, orient="records", date_format="iso", indent=2)
-                else:
-                    data.to_csv(save, index=False)
-                console.print(f"[green]💾 Data saved to: {save}[/green]")
-                return
-            except Exception as e:
-                console.print(f"[red]❌ Error saving file: {e}[/red]")
-                return
+        if export:
+            emit(data, output_format, export)
+            return
 
         # Output to console
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-        else:
-            console.print("\n[bold]Data:[/bold]")
-            click.echo(data.to_csv(index=False), nl=False)
+        emit(data, output_format, export)
 
     except Exception as e:
         console.print(f"[bold red]❌ Error:[/bold red] {str(e)}", style="red")
         console.print("\n[yellow]💡 Troubleshooting:[/yellow]")
         console.print("   • Check your internet connection")
         console.print("   • Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
-
-
-@nisra.command(name="diagnostic-waiting-times")
-@click.option("--trust", help="Filter by HSC Trust name (e.g. Belfast)")
-@click.option("--year", type=int, help="Filter data for a specific calendar year")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--save", help="Save output to file (specify filename)")
-@click.option("--force-refresh", is_flag=True, help="Bypass the on-disk PxStat cache and re-download")
-def nisra_diagnostic_waiting_times_cmd(trust, year, output_format, save, force_refresh):  # pragma: no cover
-    """NISRA Diagnostic Waiting Times Statistics.
-
-    Quarterly diagnostic waiting times for Northern Ireland, by HSC Trust and
-    category of test (Imaging, Endoscopy, Physiological measurements).
-
-    Waiting bands: total, 0–9 weeks, >9 weeks, >26 weeks.
-    Data coverage: Q4 2007/08 to present.
-
-    Examples::
-
-        bolster nisra diagnostic-waiting-times
-        bolster nisra diagnostic-waiting-times --trust Belfast
-        bolster nisra diagnostic-waiting-times --year 2023
-        bolster nisra diagnostic-waiting-times --format json
-        bolster nisra diagnostic-waiting-times --save dwt.csv
-
-    Source: https://www.health-ni.gov.uk/articles/diagnostic-waiting-times
-    """
-    console = Console()
-
-    try:
-        with console.status("[bold green]Downloading latest NISRA diagnostic waiting times data..."):
-            data = nisra_diagnostic.get_latest_diagnostic_waiting_times(
-                trust=trust,
-                year=year,
-                force_refresh=force_refresh,
-            )
-
-        console.print(f"[green]✅ Retrieved {len(data):,} records[/green]")
-
-        if not data.empty:
-            years = sorted(data["year"].unique())
-            if len(years) > 1:
-                console.print(f"[dim]Years: {years[0]} – {years[-1]}[/dim]")
-            else:
-                console.print(f"[dim]Year: {years[0]}[/dim]")
-
-            # Show latest quarter summary
-            latest_quarter = data["quarter"].max()
-            latest = data[data["quarter"] == latest_quarter]
-            total = latest["total_waiting"].sum()
-            over_9 = latest["over_9_weeks"].sum()
-            over_26 = latest["over_26_weeks"].sum()
-            console.print(f"\n[bold]Latest Quarter ({latest_quarter}) — NI total:[/bold]")
-            console.print(f"   Total waiting: {total:,.0f}")
-            if total > 0:
-                console.print(f"   Over 9 weeks:  {over_9:,.0f} ({over_9 / total:.1%})")
-                console.print(f"   Over 26 weeks: {over_26:,.0f} ({over_26 / total:.1%})")
-
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    data.to_json(save, orient="records", date_format="iso", indent=2)
-                else:
-                    data.to_csv(save, index=False)
-                console.print(f"[green]💾 Data saved to: {save}[/green]")
-                return
-            except Exception as e:
-                console.print(f"[red]❌ Error saving file: {e}[/red]")
-                return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-        else:
-            console.print("\n[bold]Data:[/bold]")
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]❌ Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]💡 Troubleshooting:[/yellow]")
-        console.print("   • Check your internet connection")
-        console.print("   • Try with --trust to limit the data volume")
         raise click.Abort() from e
 
 
@@ -6496,16 +3974,9 @@ def nisra_emergency_care_cmd(output_format, trust, attendance_type, year, save, 
 )
 @click.option("--trust", help="Filter by HSC Trust name (e.g. Belfast)")
 @click.option("--year", type=int, help="Filter data for a specific calendar year")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save output to file (specify filename)")
-def nisra_elective_waiting_times_cmd(waiting_type, trust, year, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def nisra_elective_waiting_times_cmd(waiting_type, trust, year, output_format, force_refresh, export):
     r"""NISRA Elective/Outpatient Waiting Times Statistics.
 
     \b
@@ -6528,7 +3999,7 @@ def nisra_elective_waiting_times_cmd(waiting_type, trust, year, output_format, f
         bolster nisra elective-waiting-times
         bolster nisra elective-waiting-times --type outpatient
         bolster nisra elective-waiting-times --trust Belfast --year 2024
-        bolster nisra elective-waiting-times --type inpatient_day_case --save inpatient.csv
+        bolster nisra elective-waiting-times --type inpatient_day_case --export inpatient.csv
         bolster nisra elective-waiting-times --format json
 
     \b
@@ -6541,316 +4012,37 @@ def nisra_elective_waiting_times_cmd(waiting_type, trust, year, output_format, f
         https://www.health-ni.gov.uk/articles/inpatient-waiting-times
         https://www.health-ni.gov.uk/articles/outpatient-waiting-times
     """
-    from rich.console import Console
-
     from bolster.data_sources.health_ni import elective_waiting_times as ewt
 
-    console = Console()
+    data = ewt.get_latest_elective_waiting_times(force_refresh=force_refresh)
 
-    try:
-        with console.status("[bold green]Downloading latest elective waiting times data..."):
-            data = ewt.get_latest_elective_waiting_times(force_refresh=force_refresh)
-
-        # Filter by waiting_type
-        if waiting_type != "all":
-            data = data[data["waiting_type"] == waiting_type]
-            if data.empty:
-                console.print(f"[yellow]No data found for waiting_type='{waiting_type}'[/yellow]")
-                return
-
-        # Filter by trust
-        if trust:
-            data = data[data["trust"].str.contains(trust, case=False, na=False)]
-            if data.empty:
-                console.print(f"[yellow]No data found for trust matching '{trust}'[/yellow]")
-                return
-
-        # Filter by year
-        if year:
-            data = data[data["year"] == year]
-            if data.empty:
-                console.print(f"[yellow]No data found for year {year}[/yellow]")
-                return
-
-        console.print(f"[green]Retrieved {len(data):,} records[/green]")
-
-        if not data.empty:
-            min_year = int(data["year"].min())
-            max_year = int(data["year"].max())
-            console.print(f"[dim]Years: {min_year} - {max_year}[/dim]")
-            total_waiting = data["patients_waiting"].sum()
-            console.print(f"[dim]Total patient-band records: {total_waiting:,.0f}[/dim]")
-
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    data.to_json(save, orient="records", date_format="iso", indent=2)
-                else:
-                    data.to_csv(save, index=False)
-                console.print(f"[green]Data saved to: {save}[/green]")
-                return
-            except Exception as e:
-                console.print(f"[red]Error saving file: {e}[/red]")
-                return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-        else:
-            console.print("\n[bold]Data:[/bold]")
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   • Check your internet connection")
-        console.print("   • Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
-
-
-@nisra.command(name="hospital-activity")
-@click.option(
-    "--dataset",
-    type=click.Choice(["specialty", "treatment-function", "independent", "theatres"], case_sensitive=False),
-    default="specialty",
-    show_default=True,
-    help="specialty: long-run bed activity by legacy specialty. treatment-function: encompass-era bed "
-    "activity by Treatment Function Code. independent: independent-sector activity. "
-    "theatres: operating theatre case throughput.",
-)
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_hospital_activity_cmd(dataset, output_format, force_refresh, save):
-    r"""Inpatient and Day Case Activity in Northern Ireland.
-
-    \b
-    Annual Department of Health (DoH) / NISRA Hospital Activity Information
-    Branch (HAIB) publication covering hospital bed activity, independent-
-    sector activity and theatre usage -- distinct from elective-waiting-times,
-    which covers patients queued for treatment rather than activity once
-    admitted. Published as separate workbooks per breakdown, 2016/17 to
-    present (2023/24 to present for treatment-function).
-
-    Examples:
-        Long-run bed activity by specialty::
-
-            bolster nisra hospital-activity
-
-        Encompass-era bed activity by Treatment Function Code::
-
-            bolster nisra hospital-activity --dataset treatment-function
-
-        Operating theatre throughput, saved as JSON::
-
-            bolster nisra hospital-activity --dataset theatres --format json --save theatres.json
-
-    Source:
-        https://www.health-ni.gov.uk/articles/inpatient-and-day-case-activity
-    """
-    from bolster.data_sources.health_ni import hospital_activity as ha
-
-    console = Console()
-
-    getters = {
-        "specialty": ha.get_bed_activity_by_specialty,
-        "treatment-function": ha.get_bed_activity_by_treatment_function,
-        "independent": ha.get_independent_sector_activity,
-        "theatres": ha.get_theatre_usage,
-    }
-
-    try:
-        with console.status(f"[bold green]Downloading hospital activity data ({dataset})..."):
-            data = getters[dataset](force_refresh=force_refresh)
-
-        console.print("[green]Hospital activity data retrieved successfully[/green]")
-        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
-
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", date_format="iso", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
+    # Filter by waiting_type
+    if waiting_type != "all":
+        data = data[data["waiting_type"] == waiting_type]
+        if data.empty:
+            note(f"[yellow]No data found for waiting_type='{waiting_type}'[/yellow]")
             return
 
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
-
-
-@nisra.command(name="health-visiting-reviews")
-@click.option(
-    "--dataset",
-    type=click.Choice(["outcomes", "quarterly", "outcomes-series", "quarterly-series"], case_sensitive=False),
-    default="outcomes",
-    show_default=True,
-    help="outcomes: reviews by outcome for NI and each Trust in one release year. quarterly: NI proportion "
-    "of reviews on time by quarter in one release. outcomes-series / quarterly-series: every release stitched.",
-)
-@click.option(
-    "--year",
-    type=int,
-    default=None,
-    help="Year the financial year starts (2025 for 2025/26); outcomes and quarterly only. Default: newest release.",
-)
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_health_visiting_reviews_cmd(dataset, year, output_format, force_refresh, save):
-    r"""Pre-school health visitor reviews in Northern Ireland.
-
-    \b
-    Healthy Child, Healthy Future: how many of the six health visitor reviews
-    (new baby, 6-8 weeks, 14-16 weeks, 6-9 months, 1 year, 2-2.5 years) were
-    delivered early, on time or late, or not at all, for Northern Ireland and
-    each HSC Trust. Annual Department of Health release, 2018/19 to present.
-    A year with no release is an error; no other year is substituted.
-
-    Examples:
-        Newest release, by review and Trust::
-
-            bolster nisra health-visiting-reviews
-
-        The 2022/23 release::
-
-            bolster nisra health-visiting-reviews --year 2022
-
-        Quarterly on-time proportions since 2017/18, saved as JSON::
-
-            bolster nisra health-visiting-reviews --dataset quarterly-series --format json --save quarterly.json
-
-    Source:
-        https://www.health-ni.gov.uk/articles/health-review-statistics-pre-school-children
-    """
-    from bolster.data_sources.health_ni import health_visiting_reviews as hvr
-
-    console = Console()
-
-    if year is not None and dataset.endswith("series"):
-        raise click.UsageError("--year applies to the outcomes and quarterly datasets, not to the stitched series")
-
-    getters = {
-        "outcomes": lambda: hvr.get_health_review_outcomes(year=year, force_refresh=force_refresh),
-        "quarterly": lambda: hvr.get_quarterly_on_time(year=year, force_refresh=force_refresh),
-        "outcomes-series": lambda: hvr.get_health_review_outcomes_series(force_refresh=force_refresh),
-        "quarterly-series": lambda: hvr.get_quarterly_on_time_series(force_refresh=force_refresh),
-    }
-
-    try:
-        with console.status(f"[bold green]Downloading health visiting review data ({dataset})..."):
-            data = getters[dataset]()
-
-        console.print("[green]Health visiting review data retrieved successfully[/green]")
-        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
-
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", date_format="iso", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
+    # Filter by trust
+    if trust:
+        data = data[data["trust"].str.contains(trust, case=False, na=False)]
+        if data.empty:
+            note(f"[yellow]No data found for trust matching '{trust}'[/yellow]")
             return
 
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
-
-
-@nisra.command(name="direct-payments")
-@click.option(
-    "--dataset",
-    type=click.Choice(["trust", "client-group"], case_sensitive=False),
-    default="trust",
-    show_default=True,
-    help="trust: payments and amount paid by HSC Trust. client-group: the same by client group.",
-)
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--save", help="Save data to file (specify filename)")
-@click.option("--force-refresh", is_flag=True, help="Re-download the CSV instead of using the cache")
-def nisra_direct_payments_cmd(dataset, output_format, save, force_refresh):
-    r"""Quarterly Direct Payment statistics from the Department of Health.
-
-    \b
-    Number of direct payments paid and amount paid each quarter, by HSC Trust
-    or client group, from the quarter ending December 2016.
-
-    Examples:
-        By HSC Trust::
-
-            bolster nisra direct-payments
-
-        By client group::
-
-            bolster nisra direct-payments --dataset client-group
-
-    Source:
-        https://www.health-ni.gov.uk/articles/direct-payments
-    """
-    from bolster.data_sources.health_ni import direct_payments as dp
-
-    console = Console()
-    getters = {"trust": dp.get_by_trust, "client-group": dp.get_by_client_group}
-
-    try:
-        with console.status(f"[bold green]Fetching Direct Payment data ({dataset})..."):
-            data = getters[dataset](force_refresh=force_refresh)
-
-        console.print("[green]Direct Payment data retrieved successfully[/green]")
-        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
-
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", date_format="iso", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
+    # Filter by year
+    if year:
+        data = data[data["year"] == year]
+        if data.empty:
+            note(f"[yellow]No data found for year {year}[/yellow]")
             return
 
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
+    if not data.empty:
+        int(data["year"].min())
+        int(data["year"].max())
+        data["patients_waiting"].sum()
 
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @nisra.command(name="smoking-cessation")
@@ -6888,16 +4080,9 @@ def nisra_direct_payments_cmd(dataset, output_format, save, force_refresh):
     "bulletin-*: tables of the 2025/26 Excel bulletin, read separately from PxStat (national series 2011/12-2025/26; "
     "2025/26 outcomes by Trust; 2024/25 52 week outcomes by Trust / quintile).",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--save", help="Save data to file (specify filename)")
-@click.option("--force-refresh", is_flag=True, help="Bypass the page and download caches (bulletin-* datasets only)")
-def nisra_smoking_cessation_cmd(dataset, output_format, save, force_refresh):
+@output_options
+@refresh_option
+def nisra_smoking_cessation_cmd(dataset, output_format, export, force_refresh):
     r"""Stop smoking service statistics from NISRA PxStat.
 
     \b
@@ -6926,8 +4111,6 @@ def nisra_smoking_cessation_cmd(dataset, output_format, save, force_refresh):
     """
     from bolster.data_sources.health_ni import smoking_cessation as sc
 
-    console = Console()
-
     getters = {
         "national": sc.get_national_series,
         "trust": sc.get_by_trust,
@@ -6948,48 +4131,9 @@ def nisra_smoking_cessation_cmd(dataset, output_format, save, force_refresh):
         "bulletin-52w-deprivation": lambda: sc.get_bulletin_52w_by_deprivation(force_refresh=force_refresh),
     }
 
-    try:
-        with console.status(f"[bold green]Fetching stop smoking service data ({dataset})..."):
-            data = getters[dataset]()
+    data = getters[dataset]()
 
-        console.print("[green]Stop smoking service data retrieved successfully[/green]")
-        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
-
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", date_format="iso", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        raise click.Abort() from e
-
-
-def _emit_ypbas_frame(data, output_format, save, label, console):
-    """Print or save a YPBAS frame (shared by the two ``ypbas-*`` commands)."""
-    console.print(f"[green]{label} retrieved successfully[/green]")
-    console.print(f"[cyan]Rows: {len(data)}[/cyan]")
-    if save:
-        if output_format == "json" or save.endswith(".json"):
-            data.to_json(save, orient="records", date_format="iso", indent=2)
-        else:
-            data.to_csv(save, index=False)
-        console.print(f"[green]Saved to: {save}[/green]")
-        return
-    if output_format == "json":
-        click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-    else:
-        click.echo(data.to_csv(index=False), nl=False)
+    emit(data, output_format, export)
 
 
 @nisra.command(name="ypbas-gambling")
@@ -7002,16 +4146,9 @@ def _emit_ypbas_frame(data, output_format, save, label, console):
 @click.option("--all-tables", is_flag=True, help="Read all 15 tables, including the 2022 vs 2025 comparison sheets.")
 @click.option("--list-tables", "list_only", is_flag=True, help="List the workbook's tables and titles and exit.")
 @click.option("--survey-year", type=int, default=None, help="Survey year; only 2025 is published (others raise).")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--save", help="Save data to file (specify filename)")
-@click.option("--force-refresh", is_flag=True, help="Bypass the page and download caches")
-def nisra_ypbas_gambling_cmd(tables, all_tables, list_only, survey_year, output_format, save, force_refresh):
+@output_options
+@refresh_option
+def nisra_ypbas_gambling_cmd(tables, all_tables, list_only, survey_year, output_format, export, force_refresh):
     r"""Young Persons' Behaviour and Attitudes Survey 2025: gambling module (Department of Health).
 
     \b
@@ -7035,24 +4172,15 @@ def nisra_ypbas_gambling_cmd(tables, all_tables, list_only, survey_year, output_
     """
     from bolster.data_sources.health_ni import ypbas_gambling as yg
 
-    console = Console()
-    try:
-        with console.status("[bold green]Fetching YPBAS gambling tables..."):
-            if list_only:
-                data = yg.list_tables(force_refresh=force_refresh)
-            elif all_tables:
-                data = yg.get_tables(None, survey_year, force_refresh)
-            elif tables:
-                data = yg.get_tables(list(tables), survey_year, force_refresh)
-            else:
-                data = yg.get_participation(survey_year, force_refresh)
-        _emit_ypbas_frame(data, output_format, save, "YPBAS gambling data", console)
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    if list_only:
+        data = yg.list_tables(force_refresh=force_refresh)
+    elif all_tables:
+        data = yg.get_tables(None, survey_year, force_refresh)
+    elif tables:
+        data = yg.get_tables(list(tables), survey_year, force_refresh)
+    else:
+        data = yg.get_participation(survey_year, force_refresh)
+    emit(data, output_format, export, title="YPBAS gambling data")
 
 
 @nisra.command(name="ypbas-substance-use")
@@ -7066,16 +4194,9 @@ def nisra_ypbas_gambling_cmd(tables, all_tables, list_only, survey_year, output_
 @click.option("--table", "tables", multiple=True, help="Table id to read, repeatable (overrides --theme; not 29).")
 @click.option("--list-tables", "list_only", is_flag=True, help="List the workbook's tables and titles and exit.")
 @click.option("--survey-year", type=int, default=None, help="Survey year; only 2025 is published (others raise).")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--save", help="Save data to file (specify filename)")
-@click.option("--force-refresh", is_flag=True, help="Bypass the page and download caches")
-def nisra_ypbas_substance_use_cmd(theme, tables, list_only, survey_year, output_format, save, force_refresh):
+@output_options
+@refresh_option
+def nisra_ypbas_substance_use_cmd(theme, tables, list_only, survey_year, output_format, export, force_refresh):
     r"""Young Persons' Behaviour and Attitudes Survey 2025: smoking, e-cigarettes, alcohol, drugs (Dept of Health).
 
     \b
@@ -7101,203 +4222,15 @@ def nisra_ypbas_substance_use_cmd(theme, tables, list_only, survey_year, output_
     """
     from bolster.data_sources.health_ni import ypbas_substance_use as ys
 
-    console = Console()
-    try:
-        with console.status("[bold green]Fetching YPBAS substance use tables..."):
-            if list_only:
-                data = ys.list_tables(force_refresh=force_refresh)
-            elif tables:
-                data = ys.get_tables(list(tables), survey_year, force_refresh)
-            elif theme == "trends":
-                data = ys.get_trends(survey_year, force_refresh)
-            else:
-                data = ys.get_theme(theme, survey_year, force_refresh)
-        _emit_ypbas_frame(data, output_format, save, "YPBAS substance use data", console)
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
-
-
-@nisra.command(name="nics-pay")
-@click.option(
-    "--dataset",
-    type=click.Choice(
-        ["pay-by-grade", "trend", "history", "gender-gap", "community-gap", "uk-comparison"], case_sensitive=False
-    ),
-    default="pay-by-grade",
-    show_default=True,
-    help="pay-by-grade: median and quartile pay by grade (latest year). trend: overall median pay by year. "
-    "history: median pay by grade and year. gender-gap / community-gap: pay gap by grade. "
-    "uk-comparison: NI median pay against England, Scotland and Wales.",
-)
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_nics_pay_cmd(dataset, output_format, force_refresh, save):
-    r"""NI Civil Service pay statistics.
-
-    \b
-    Annual NISRA pay statistics for the Northern Ireland Civil Service at
-    31 March. Published as an interactive datavis report; the data is read from
-    the files embedded in each figure.
-
-    Examples:
-        Median and quartile pay by grade::
-
-            bolster nisra nics-pay
-
-        Gender pay gap by grade, saved as JSON::
-
-            bolster nisra nics-pay --dataset gender-gap --format json --save gender_gap.json
-
-    Source:
-        https://www.nisra.gov.uk/statistics/ni-civil-service-human-resources/pay-statistics
-    """
-    from bolster.data_sources.nisra import nics_pay
-
-    console = Console()
-
-    getters = {
-        "pay-by-grade": nics_pay.get_pay_by_grade,
-        "trend": nics_pay.get_pay_trend,
-        "history": nics_pay.get_pay_history_by_grade,
-        "gender-gap": nics_pay.get_gender_pay_gap_by_grade,
-        "community-gap": nics_pay.get_community_background_pay_gap_by_grade,
-        "uk-comparison": nics_pay.get_uk_pay_comparison,
-    }
-
-    try:
-        with console.status(f"[bold green]Downloading NICS pay data ({dataset})..."):
-            data = getters[dataset](force_refresh=force_refresh)
-
-        console.print("[green]NICS pay data retrieved successfully[/green]")
-        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
-
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", date_format="iso", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
-
-
-@nisra.command(name="teacher-vacancies-absence")
-@click.option(
-    "--dataset",
-    type=click.Choice(
-        [
-            "vacancies",
-            "vacancies-by-grade",
-            "vacancies-history",
-            "sickness-by-school-type",
-            "sickness-trend",
-            "sickness-by-duration",
-            "substitution-costs",
-            "substitution-days",
-            "retired-cover",
-        ],
-        case_sensitive=False,
-    ),
-    default="vacancies",
-    show_default=True,
-    help="vacancies: filled/unfilled by school type. vacancies-by-grade / vacancies-history: by grade of teacher "
-    "(latest year / every year). sickness-*: average days lost per teacher. substitution-costs / substitution-days / "
-    "retired-cover: substitute cover cost, share of teaching days, share from retired teachers.",
-)
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_teacher_vacancies_absence_cmd(dataset, output_format, force_refresh, save):
-    r"""Teacher vacancies, sickness absence and substitution costs.
-
-    \b
-    Annual Department of Education statistics for grant-aided schools,
-    published as an interactive datavis report; the data is read from the
-    files embedded in each figure. Distinct from teacher-workforce, which
-    counts teachers and pupil:teacher ratios.
-
-    Examples:
-        Filled and unfilled vacancies by school type::
-
-            bolster nisra teacher-vacancies-absence
-
-        Days lost to sickness per teacher over time::
-
-            bolster nisra teacher-vacancies-absence --dataset sickness-trend
-
-    Source:
-        https://www.education-ni.gov.uk/publications/teacher-workforce-statistics-202526
-    """
-    from bolster.data_sources.nisra import teacher_vacancies_absence as tva
-
-    console = Console()
-
-    getters = {
-        "vacancies": tva.get_vacancies_by_school_type,
-        "vacancies-by-grade": tva.get_vacancies_by_grade,
-        "vacancies-history": tva.get_vacancies_history_by_grade,
-        "sickness-by-school-type": tva.get_sickness_absence_by_school_type,
-        "sickness-trend": tva.get_sickness_absence_trend,
-        "sickness-by-duration": tva.get_sickness_absence_by_duration,
-        "substitution-costs": tva.get_substitution_costs,
-        "substitution-days": tva.get_substitution_days_proportion,
-        "retired-cover": tva.get_retired_teacher_cover_proportion,
-    }
-
-    try:
-        with console.status(f"[bold green]Downloading teacher statistics ({dataset})..."):
-            data = getters[dataset](force_refresh=force_refresh)
-
-        console.print("[green]Teacher statistics retrieved successfully[/green]")
-        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
-
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", date_format="iso", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    if list_only:
+        data = ys.list_tables(force_refresh=force_refresh)
+    elif tables:
+        data = ys.get_tables(list(tables), survey_year, force_refresh)
+    elif theme == "trends":
+        data = ys.get_trends(survey_year, force_refresh)
+    else:
+        data = ys.get_theme(theme, survey_year, force_refresh)
+    emit(data, output_format, export, title="YPBAS substance use data")
 
 
 @nisra.command(name="registrar-general")
@@ -7968,105 +4901,6 @@ def psni_stop_search_cmd(year, district, output_format, save, force_refresh, all
         raise click.Abort() from e
 
 
-@psni.command(name="security-situation")
-@click.option(
-    "--topic",
-    type=click.Choice(
-        ["deaths", "incidents", "paramilitary", "finds", "terrorism-act", "district"],
-        case_sensitive=False,
-    ),
-    default="deaths",
-    show_default=True,
-    help="Which breakdown to retrieve",
-)
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["table", "csv", "json"], case_sensitive=False),
-    default="table",
-    help="Output format (default: table)",
-)
-@click.option("--save", help="Save data to file (specify filename)")
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-def psni_security_situation_cmd(topic, output_format, save, force_refresh):
-    r"""PSNI Security Situation Statistics.
-
-    Monthly-updated statistics on deaths, security-related incidents,
-    paramilitary style attacks, firearms/explosives finds and Terrorism Act
-    arrests in Northern Ireland, maintained since 1969. Each series starts
-    annual-only and later switches to monthly at a point specific to that
-    series.
-
-    Available topics:
-
-    \b
-    deaths          - Deaths due to the security situation, 1969-present (annual)
-    incidents       - Shooting/bombing/incendiary incidents, 1969-present
-    paramilitary    - Paramilitary style shooting/assault casualties, 1973-present
-    finds           - Firearms, explosives and ammunition finds, 1969-present
-    terrorism-act   - Section 41 Terrorism Act arrests and charges, 2001-present
-    district        - Current financial-year-to-date breakdown by policing district
-
-    Examples:
-    \b
-        bolster psni security-situation
-        bolster psni security-situation --topic incidents
-        bolster psni security-situation --topic district --format csv
-        bolster psni security-situation --topic terrorism-act --save arrests.csv
-
-    Source:
-        https://www.psni.police.uk/official-statistics/security-situation-statistics
-    """
-    from rich.table import Table
-
-    from bolster.data_sources.psni import security_situation
-
-    console = Console()
-
-    _accessors = {
-        "deaths": security_situation.get_deaths,
-        "incidents": security_situation.get_security_related_incidents,
-        "paramilitary": security_situation.get_paramilitary_style_attacks,
-        "finds": security_situation.get_firearms_and_explosives_finds,
-        "terrorism-act": security_situation.get_terrorism_act_arrests,
-        "district": security_situation.get_district_breakdown,
-    }
-
-    try:
-        console.print("\n[bold blue]PSNI Security Situation Statistics[/bold blue]\n")
-        df = _accessors[topic.lower()](force_refresh=force_refresh)
-        title = f"Security Situation — {topic}"
-
-        console.print(f"[bold]{title}[/bold]  ({len(df):,} rows)\n")
-
-        if output_format == "table":
-            table = Table(show_header=True, header_style="bold cyan")
-            for col in df.columns:
-                table.add_column(str(col))
-            for _, row in df.head(50).iterrows():
-                table.add_row(*[str(v) for v in row.values])
-            console.print(table)
-            if len(df) > 50:
-                console.print(f"\n[yellow]Showing first 50 of {len(df):,} rows[/yellow]")
-
-        elif output_format == "csv":
-            click.echo(df.to_csv(index=False), nl=False)
-
-        elif output_format == "json":
-            console.print(df.to_json(orient="records", indent=2))
-
-        if save:
-            if save.endswith(".json"):
-                df.to_json(save, orient="records", indent=2)
-            else:
-                df.to_csv(save, index=False)
-            console.print(f"\n[green]Saved to {save}[/green]")
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        raise click.Abort() from e
-
-
 @psni.command(name="use-of-force")
 @click.option(
     "--table",
@@ -8371,121 +5205,6 @@ def psni_pace_cmd(breakdown, output_format, save, force_refresh):
         raise click.Abort() from e
 
 
-@psni.command(name="motoring-offences")
-@click.option(
-    "--table",
-    default="trends",
-    help="Which table to retrieve (default: trends). Use --list-tables to see all options.",
-)
-@click.option("--list-tables", is_flag=True, help="List available tables and exit")
-@click.option("--year", type=int, help="Filter to a single year (tables with a 'year' column only)")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["table", "csv", "json"], case_sensitive=False),
-    default="table",
-    help="Output format (default: table)",
-)
-@click.option("--save", help="Save data to file (specify filename)")
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--summary", is_flag=True, help="Show summary statistics instead of full data")
-def psni_motoring_offences_cmd(table, list_tables, year, output_format, save, force_refresh, summary):
-    """PSNI Motoring Offences Statistics.
-
-    Enforcement outcomes for motoring offences in Northern Ireland: fixed
-    penalty notices, referrals for prosecution, and driver retraining courses.
-    Complements the collisions data, which covers injury events rather than
-    enforcement actions.
-
-    Args:
-        table: Which table to retrieve (see --list-tables)
-        list_tables: List available tables and exit
-        year: Filter to a single year
-        output_format: Output format (table, csv, or json)
-        save: Save data to file (specify filename)
-        force_refresh: Force re-download even if cached
-        summary: Show summary statistics instead of full data
-
-    Examples:
-        Annual disposal-type trends back to 1998::
-
-            bolster psni motoring-offences
-
-        District breakdown with population-adjusted rates::
-
-            bolster psni motoring-offences --table district
-
-        Speeding series for a single year as CSV::
-
-            bolster psni motoring-offences --table speeding --year 2025 --format csv
-
-        Highest speeds detected in each speed limit::
-
-            bolster psni motoring-offences --table top-speeds
-
-    Data Notes:
-        - Annual publication (March); ANNUAL_URLS updated each March
-        - Trends series runs from 1998; per-offence series from 2011
-        - District rates are per 10,000 residents aged 16+
-    """
-    from rich.table import Table
-
-    from bolster.data_sources.psni import motoring_offences
-
-    console = Console()
-
-    if list_tables:
-        console.print("\n[bold blue]Available tables[/bold blue]\n")
-        for name in motoring_offences.list_tables():
-            console.print(f"  {name}")
-        return
-
-    try:
-        console.print("\n[bold blue]🚗 PSNI Motoring Offences[/bold blue]\n")
-
-        df = motoring_offences.get_latest_data(table, force_refresh=force_refresh)
-
-        if year is not None:
-            if "year" not in df.columns:
-                raise click.ClickException(f"Table '{table}' has no 'year' column to filter on")
-            df = df[df["year"] == year]
-            if df.empty:
-                raise click.ClickException(f"No rows for year {year} in table '{table}'")
-
-        if summary:
-            df = df.describe(include="all").reset_index()
-
-        if output_format == "table":
-            rich_table = Table(show_header=True, header_style="bold cyan")
-            for col in df.columns:
-                rich_table.add_column(str(col))
-            for _, row in df.iterrows():
-                rich_table.add_row(*[str(v) for v in row.values])
-            console.print(rich_table)
-
-        elif output_format == "csv":
-            click.echo(df.to_csv(index=False), nl=False)
-
-        elif output_format == "json":
-            console.print(df.to_json(orient="records", indent=2))
-
-        if save:
-            if save.endswith(".json"):
-                df.to_json(save, orient="records", indent=2)
-            else:
-                df.to_csv(save, index=False)
-            console.print(f"\n[green]✅ Saved to {save}[/green]")
-
-        if not summary and "offences" in df.columns:
-            console.print(f"\n[dim]{table} | {len(df):,} rows | {int(df['offences'].sum()):,} offences[/dim]")
-
-    except click.ClickException:
-        raise
-    except Exception as e:
-        console.print(f"[bold red]❌ Error:[/bold red] {str(e)}", style="red")
-        raise click.Abort() from e
-
-
 @psni.command(name="hate-crime")
 @click.option(
     "--geography",
@@ -8642,243 +5361,6 @@ def psni_hate_crime_cmd(
         raise click.Abort() from e
 
 
-@psni.command(name="breath-tests")
-@click.option(
-    "--topic",
-    type=click.Choice(["totals", "result", "reason", "month", "day-of-week", "time-of-day"], case_sensitive=False),
-    default="totals",
-    show_default=True,
-    help="Which breakdown to retrieve",
-)
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["table", "csv", "json"], case_sensitive=False),
-    default="table",
-    help="Output format (default: table)",
-)
-@click.option("--save", help="Save data to file (specify filename)")
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-def psni_breath_tests_cmd(topic, output_format, save, force_refresh):
-    r"""PSNI Preliminary Breath Tests Statistics.
-
-    How many preliminary breath tests (PBTs) PSNI conducted, their results,
-    and why they were carried out — distinct from motoring-offences'
-    drink-drug-driving series, which covers enforcement outcomes rather
-    than the tests themselves.
-
-    Available topics:
-
-    \b
-    totals        - Annual totals and positive/failed-to-provide rate, 2010-present
-    result        - Annual breakdown by result (zero/pass/warning/fail/failed to provide)
-    reason        - Annual breakdown by reason for test
-    month         - Current-year breakdown by month
-    day-of-week   - Current-year breakdown by day of week
-    time-of-day   - Current-year breakdown by time of day
-
-    Examples:
-    \b
-        bolster psni breath-tests
-        bolster psni breath-tests --topic result
-        bolster psni breath-tests --topic day-of-week --format csv
-
-    Source:
-        https://www.psni.police.uk/about-us/our-publications-and-reports/official-statistics/motoring-offence-statistics
-    """
-    from rich.table import Table
-
-    from bolster.data_sources.psni import breath_tests
-
-    console = Console()
-
-    _accessors = {
-        "totals": breath_tests.get_annual_totals,
-        "result": breath_tests.get_annual_by_result,
-        "reason": breath_tests.get_annual_by_reason,
-        "month": breath_tests.get_by_month,
-        "day-of-week": breath_tests.get_by_day_of_week,
-        "time-of-day": breath_tests.get_by_time_of_day,
-    }
-
-    try:
-        console.print("\n[bold blue]PSNI Preliminary Breath Tests[/bold blue]\n")
-        df = _accessors[topic.lower()](force_refresh=force_refresh)
-        title = f"Breath Tests — {topic}"
-
-        console.print(f"[bold]{title}[/bold]  ({len(df):,} rows)\n")
-
-        if output_format == "table":
-            table = Table(show_header=True, header_style="bold cyan")
-            for col in df.columns:
-                table.add_column(str(col))
-            for _, row in df.head(50).iterrows():
-                table.add_row(*[str(v) for v in row.values])
-            console.print(table)
-            if len(df) > 50:
-                console.print(f"\n[yellow]Showing first 50 of {len(df):,} rows[/yellow]")
-
-        elif output_format == "csv":
-            click.echo(df.to_csv(index=False), nl=False)
-
-        elif output_format == "json":
-            console.print(df.to_json(orient="records", indent=2))
-
-        if save:
-            if save.endswith(".json"):
-                df.to_json(save, orient="records", indent=2)
-            else:
-                df.to_csv(save, index=False)
-            console.print(f"\n[green]Saved to {save}[/green]")
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        raise click.Abort() from e
-
-
-@psni.command(name="road-safety")
-@click.option(
-    "--dimension",
-    type=click.Choice(
-        ["annual", "district", "camera-type", "speed", "demographics", "hourly", "detections"],
-        case_sensitive=False,
-    ),
-    default="annual",
-    help="Which view to retrieve (default: annual).",
-)
-@click.option("--year", type=int, help="Restrict to a single calendar year")
-@click.option("--camera-type", help="Filter detections by camera type (detections dimension only)")
-@click.option("--district", help="Filter detections by Local Government District")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["table", "csv", "json"], case_sensitive=False),
-    default="table",
-    help="Output format (default: table)",
-)
-@click.option("--save", help="Save data to file (specify filename)")
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-def psni_road_safety_cmd(dimension, year, camera_type, district, output_format, save, force_refresh):
-    """NI Road Safety Partnership safety camera detections.
-
-    Record-level detections from fixed, mobile, average-speed and red light
-    running cameras operated by the Northern Ireland Road Safety Partnership,
-    published on OpenDataNI from 2011 onwards.
-
-    Dimensions:
-        annual - Detections and outcomes per year, with prosecution rate
-        district - Detections by Local Government District (with LGD/NUTS3 codes)
-        camera-type - Detections by camera type and year
-        speed - Detected speed band cross-tabulated against posted limit
-        demographics - Offender age band by gender
-        hourly - Detections by hour of day
-        detections - Raw record-level detections (use --year to limit volume)
-
-    Examples:
-        Annual detection totals and prosecution rates::
-
-            bolster psni road-safety
-
-        Detections by district for 2024::
-
-            bolster psni road-safety --dimension district --year 2024
-
-        Mobile camera detections in Belfast as CSV::
-
-            bolster psni road-safety --dimension detections --camera-type "Mobile Speed Camera" --district "Belfast City" --format csv
-
-        Save the hourly profile::
-
-            bolster psni road-safety --dimension hourly --save hourly.csv
-
-    Data Notes:
-        - Published in two batches (2011-2019, 2020-2024) with differing headers;
-          the module normalises both onto a common schema
-        - Reference numbers restart at 1 in each batch and are not globally unique
-        - Red light running camera detections record no speed
-        - Speed and age are published as bands, not exact values
-    """
-    from rich.table import Table
-
-    from bolster.data_sources.psni import road_safety_partnership as rsp
-
-    console = Console()
-
-    try:
-        console.print("\n[bold blue]🔍 NI Road Safety Partnership[/bold blue]\n")
-
-        if dimension == "annual":
-            df = rsp.get_annual_summary(force_refresh=force_refresh)
-            title = "Detections by year"
-        elif dimension == "district":
-            df = rsp.get_detections_by_district(year=year, force_refresh=force_refresh)
-            title = "Detections by district"
-        elif dimension == "camera-type":
-            df = rsp.get_detections_by_camera_type(year=year, force_refresh=force_refresh)
-            title = "Detections by camera type"
-        elif dimension == "speed":
-            df = rsp.get_speed_distribution(year=year, force_refresh=force_refresh)
-            title = "Detected speed band by posted limit"
-        elif dimension == "demographics":
-            df = rsp.get_offender_demographics(year=year, force_refresh=force_refresh)
-            title = "Offender age band by gender"
-        elif dimension == "hourly":
-            df = rsp.get_hourly_profile(year=year, force_refresh=force_refresh)
-            title = "Detections by hour of day"
-        else:
-            df = rsp.get_detections(
-                year=year,
-                camera_type=camera_type,
-                district=district,
-                force_refresh=force_refresh,
-            )
-            title = "Detection records"
-
-        if year and dimension != "annual":
-            title = f"{title} — {year}"
-
-        console.print(f"[bold]{title}[/bold]\n")
-
-        if output_format == "table":
-            table = Table(show_header=True, header_style="bold cyan")
-            for col in df.columns:
-                table.add_column(str(col))
-            for _, row in df.head(50).iterrows():
-                table.add_row(*[str(v) for v in row.values])
-            console.print(table)
-            if len(df) > 50:
-                console.print(f"[dim]… {len(df) - 50:,} more rows (use --format csv for all)[/dim]")
-
-        elif output_format == "csv":
-            click.echo(df.to_csv(index=False), nl=False)
-
-        elif output_format == "json":
-            console.print(df.to_json(orient="records", indent=2))
-
-        if save:
-            if save.endswith(".json"):
-                df.to_json(save, orient="records", indent=2)
-            else:
-                df.to_csv(save, index=False)
-            console.print(f"\n[green]✅ Saved to {save}[/green]")
-
-        if dimension == "annual":
-            latest = df.iloc[-1]
-            console.print(
-                f"\n[dim]{len(df)} years | {int(latest['year'])}: "
-                f"{int(latest['detections']):,} detections, "
-                f"{latest['prosecution_rate_pct']}% referred for prosecution[/dim]"
-            )
-        elif "detections" in df.columns:
-            console.print(f"\n[dim]{len(df):,} rows | {int(df['detections'].sum()):,} detections[/dim]")
-        else:
-            console.print(f"\n[dim]{len(df):,} detection records[/dim]")
-
-    except Exception as e:
-        console.print(f"[bold red]❌ Error:[/bold red] {str(e)}", style="red")
-        raise click.Abort() from e
-
-
 @nisra.command(name="planning-statistics")
 @click.option(
     "--dimension",
@@ -8891,17 +5373,10 @@ def psni_road_safety_cmd(dimension, year, camera_type, district, output_format, 
     ),
 )
 @click.option("--financial-year", help="Filter by financial year, e.g. '2024/25'")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
+@output_options
+@refresh_option
 @click.option("--summary", is_flag=True, help="Show summary statistics instead of full data")
-def nisra_planning_statistics_cmd(dimension, financial_year, output_format, force_refresh, save, summary):
+def nisra_planning_statistics_cmd(dimension, financial_year, output_format, force_refresh, export, summary):
     """NISRA Planning Activity Statistics (Department for Infrastructure).
 
     Quarterly Northern Ireland planning application statistics: applications
@@ -8928,152 +5403,43 @@ def nisra_planning_statistics_cmd(dimension, financial_year, output_format, forc
 
         Save to file::
 
-            bolster nisra planning-statistics --save planning.csv
+            bolster nisra planning-statistics --export planning.csv
 
     Source:
         https://www.infrastructure-ni.gov.uk/articles/planning-activity-statistics
     """
     console = Console()
 
-    try:
-        dim = dimension.lower()
-        with console.status("[bold green]Fetching NI planning statistics..."):
-            if dim in ("ni", "annual"):
-                data = nisra_planning.get_latest_data(force_refresh=force_refresh)
-            else:
-                data = nisra_planning.get_latest_council_data(force_refresh=force_refresh)
+    dim = dimension.lower()
+    if dim in ("ni", "annual"):
+        data = nisra_planning.get_latest_data(force_refresh=force_refresh)
+    else:
+        data = nisra_planning.get_latest_council_data(force_refresh=force_refresh)
 
-        if dim == "annual":
-            data = nisra_planning.get_annual_totals(data)
-        elif dim == "council-summary":
-            data = nisra_planning.get_council_summary(data, financial_year=financial_year)
-        elif financial_year is not None:
-            data = data[data["financial_year"] == financial_year]
+    if dim == "annual":
+        data = nisra_planning.get_annual_totals(data)
+    elif dim == "council-summary":
+        data = nisra_planning.get_council_summary(data, financial_year=financial_year)
+    elif financial_year is not None:
+        data = data[data["financial_year"] == financial_year]
 
-        if data.empty:
-            console.print("[yellow]No data found for the specified filters[/yellow]")
+    if data.empty:
+        note("[yellow]No data found for the specified filters[/yellow]")
+        return
+
+    if summary and dim in ("ni",):
+        total_received = int(data["applications_received"].sum())
+        total_decided = int(data["applications_decided"].sum())
+        total_approved = int(data["applications_approved"].sum())
+        overall_rate = total_approved / total_decided if total_decided else 0.0
+        console.print(f"   Applications received: {total_received:,}")
+        console.print(f"   Applications decided:  {total_decided:,}")
+        console.print(f"   Applications approved: {total_approved:,}")
+        console.print(f"   Approval rate:         {overall_rate:.1%}")
+        if not export:
             return
 
-        console.print("[green]Planning statistics fetched successfully[/green]")
-        console.print(f"[cyan]Rows: {len(data)}[/cyan]")
-
-        if summary and dim in ("ni",):
-            total_received = int(data["applications_received"].sum())
-            total_decided = int(data["applications_decided"].sum())
-            total_approved = int(data["applications_approved"].sum())
-            overall_rate = total_approved / total_decided if total_decided else 0.0
-            console.print(f"   Applications received: {total_received:,}")
-            console.print(f"   Applications decided:  {total_decided:,}")
-            console.print(f"   Applications approved: {total_approved:,}")
-            console.print(f"   Approval rate:         {overall_rate:.1%}")
-            if not save:
-                return
-
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", date_format="iso", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
-
-
-@nisra.command(name="housing-stock")
-@click.option(
-    "--geo",
-    type=click.Choice(["lgd", "ward", "soa"], case_sensitive=False),
-    default="lgd",
-    help="Geography level: 'lgd' (default), 'ward', or 'soa'.",
-)
-@click.option("--year", "year_filter", type=int, default=None, help="Filter to a specific reference year")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-@allow_fallback_option
-def nisra_housing_stock_cmd(geo, year_filter, output_format, force_refresh, save, allow_fallback):  # pragma: no cover
-    """NI Housing Stock Statistics (Department of Finance / Land and Property Services).
-
-    Annual dwelling counts by property type (converted apartment, purpose built
-    apartment, detached, semi-detached, terrace) at LGD, Ward, or SOA level.
-    Coverage: 2008–2026.
-
-    Examples:
-        LGD-level housing stock (default)::
-
-            bolster nisra housing-stock
-
-        Filter to a single year::
-
-            bolster nisra housing-stock --year 2024
-
-        Ward-level data::
-
-            bolster nisra housing-stock --geo ward
-
-        Save LGD data to CSV::
-
-            bolster nisra housing-stock --save housing_stock.csv
-
-    Source:
-        https://www.finance-ni.gov.uk/topics/housing-stock-statistics
-    """
-    console = Console()
-
-    try:
-        with console.status(f"[bold green]Downloading housing stock data (geo={geo})..."):
-            data = nisra_housing_stock.get_latest_housing_stock(
-                geo=geo, force_refresh=force_refresh, allow_fallback=allow_fallback
-            )
-
-        if year_filter is not None:
-            if "year" in data.columns:
-                data = data[data["year"] == year_filter]
-            if data.empty:
-                console.print(f"[yellow]No data found for year {year_filter}[/yellow]")
-                return
-
-        console.print("[green]Housing stock data retrieved successfully[/green]")
-        console.print(f"[cyan]Rows: {len(data)}[/cyan]")
-        if not data.empty and "year" in data.columns:
-            console.print(f"[dim]Years: {int(data['year'].min())}–{int(data['year'].max())}[/dim]")
-
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @nisra.command(name="new-dwellings")
@@ -9099,17 +5465,10 @@ def nisra_housing_stock_cmd(geo, year_filter, output_format, force_refresh, save
     help="Development type filter (only with --by lgd)",
 )
 @click.option("--period", help="Quarter such as 2025Q3; an unpublished quarter is an error")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
+@output_options
+@refresh_option
 def nisra_new_dwellings_cmd(
-    measure, breakdown, development_type, period, output_format, force_refresh, save
+    measure, breakdown, development_type, period, output_format, force_refresh, export
 ):  # pragma: no cover
     r"""New dwelling starts and completions (LPS via OpenDataNI), quarterly.
 
@@ -9130,7 +5489,6 @@ def nisra_new_dwellings_cmd(
     Source:
         https://www.opendatani.gov.uk/@land-property/northern-ireland-new-dwelling-completions
     """
-    console = Console()
     loaders = {
         ("starts", "legacy-district"): nisra_new_dwellings.get_starts_by_legacy_district,
         ("completions", "legacy-district"): nisra_new_dwellings.get_completions_by_legacy_district,
@@ -9140,343 +5498,15 @@ def nisra_new_dwellings_cmd(
         ("completions", "property-type"): nisra_new_dwellings.get_completions_by_property_type,
     }
 
-    try:
-        with console.status(f"[bold green]Downloading new dwelling {measure} by {breakdown}..."):
-            if breakdown == "lgd":
-                lgd_loader = (
-                    nisra_new_dwellings.get_starts_by_lgd
-                    if measure == "starts"
-                    else nisra_new_dwellings.get_completions_by_lgd
-                )
-                data = lgd_loader(development_type=development_type, period=period, force_refresh=force_refresh)
-            else:
-                data = loaders[(measure, breakdown)](period=period, force_refresh=force_refresh)
+    if breakdown == "lgd":
+        lgd_loader = (
+            nisra_new_dwellings.get_starts_by_lgd if measure == "starts" else nisra_new_dwellings.get_completions_by_lgd
+        )
+        data = lgd_loader(development_type=development_type, period=period, force_refresh=force_refresh)
+    else:
+        data = loaders[(measure, breakdown)](period=period, force_refresh=force_refresh)
 
-        console.print(f"[green]Retrieved {measure} by {breakdown}: {len(data)} rows[/green]")
-
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
-        console.print("   - A quarter the publisher does not issue is an error, not a fallback")
-        raise click.Abort() from e
-
-
-@nisra.command(name="property-vacancy")
-@click.option(
-    "--source",
-    type=click.Choice(["combined", "pxstat", "opendatani"], case_sensitive=False),
-    default="combined",
-    show_default=True,
-    help="combined: PxStat first, OpenDataNI for the other quarters (see the source column).",
-)
-@click.option("--period", help="Quarter such as 2026Q3; an unpublished quarter is an error")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_property_vacancy_cmd(source, period, output_format, force_refresh, save):  # pragma: no cover
-    r"""Quarterly property vacancy rates by district and sector (LPS).
-
-    \b
-    Properties recorded as vacant on the LPS rating system, as a percentage of
-    all properties, by district for domestic, non-domestic and all properties.
-
-    Examples:
-        Latest combined series::
-
-            bolster nisra property-vacancy
-
-        Only the PxStat copy::
-
-            bolster nisra property-vacancy --source pxstat
-
-    Source:
-        https://www.opendatani.gov.uk/@land-property/quarterly-property-vacancy-rates-by-district-council-and-sector
-    """
-    console = Console()
-    loaders = {
-        "combined": nisra_property_vacancy.get_vacancy_rates,
-        "pxstat": nisra_property_vacancy.get_vacancy_rates_pxstat,
-        "opendatani": nisra_property_vacancy.get_vacancy_rates_opendatani,
-    }
-
-    try:
-        with console.status(f"[bold green]Downloading property vacancy rates ({source})..."):
-            data = loaders[source](period=period, force_refresh=force_refresh)
-
-        console.print(f"[green]Retrieved vacancy rates ({source}): {len(data)} rows[/green]")
-
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
-        console.print("   - A quarter the publisher does not issue is an error, not a fallback")
-        raise click.Abort() from e
-
-
-@nisra.command(name="census-tenure")
-@click.option(
-    "--dataset",
-    type=click.Choice(["by-lgd", "history"], case_sensitive=False),
-    default="by-lgd",
-    show_default=True,
-    help="by-lgd: households by tenure and district (TS031, 2011 and 2021). history: NI by tenure 1981-2021 (TS001).",
-)
-@click.option("--year", type=int, help="Census year (by-lgd only); an unpublished year is an error")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_census_tenure_cmd(dataset, year, output_format, force_refresh, save):  # pragma: no cover
-    r"""Census household tenure, including private renting, by district.
-
-    \b
-    Counts of households (not rents). Private renting in TS031 is
-    "Rented from: Private landlord or letting agency".
-
-    Examples:
-        bolster nisra census-tenure --year 2021
-        bolster nisra census-tenure --dataset history
-
-    Source:
-        https://www.nisra.gov.uk/statistics/census
-    """
-    console = Console()
-    try:
-        with console.status("[bold green]Downloading census tenure..."):
-            if dataset == "history":
-                data = nisra_census_tenure.get_household_tenure_history(force_refresh=force_refresh)
-            else:
-                data = nisra_census_tenure.get_household_tenure_by_lgd(year=year, force_refresh=force_refresh)
-        _emit_frame(data, output_format, save, console)
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
-        raise click.Abort() from e
-
-
-@nisra.command(name="property-sales")
-@click.option(
-    "--dataset",
-    type=click.Choice(
-        ["sales-lgd", "sales-urban-rural", "prices-accommodation", "prices-ward", "prices-sale-type"],
-        case_sensitive=False,
-    ),
-    default="sales-lgd",
-    show_default=True,
-    help="sales-*: quarterly verified sales counts. prices-*: annual descriptive sale-price statistics (GBP).",
-)
-@click.option("--period", help="Quarter such as 2025Q4 (sales datasets); an unpublished quarter is an error")
-@click.option("--year", type=int, help="Calendar year (prices datasets); an unpublished year is an error")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_property_sales_cmd(dataset, period, year, output_format, force_refresh, save):  # pragma: no cover
-    r"""Sub-regional residential property sales and sale-price statistics (LPS).
-
-    \b
-    Quarterly verified residential sales by district or urban/rural, and annual
-    descriptive sale-price statistics (count, minimum, quartiles, median, mean,
-    maximum, in GBP) by district and accommodation type, by ward, or by
-    district and sale type. Prices are unstandardised and withheld (blank)
-    where fewer than 30 sales qualify; use the House Price Index for change.
-
-    Examples:
-        Quarterly sales by district::
-
-            bolster nisra property-sales
-
-        Median prices by district and accommodation type in 2024::
-
-            bolster nisra property-sales --dataset prices-accommodation --year 2024
-
-    Source:
-        https://www.finance-ni.gov.uk/articles/northern-ireland-house-price-index
-    """
-    console = Console()
-    sales = {
-        "sales-lgd": nisra_property_sales.get_verified_sales_by_lgd,
-        "sales-urban-rural": nisra_property_sales.get_verified_sales_by_urban_rural,
-    }
-    prices = {
-        "prices-accommodation": nisra_property_sales.get_price_statistics_by_accommodation_type,
-        "prices-ward": nisra_property_sales.get_price_statistics_by_ward,
-        "prices-sale-type": nisra_property_sales.get_price_statistics_by_sale_type,
-    }
-
-    try:
-        with console.status(f"[bold green]Downloading property sales ({dataset})..."):
-            if dataset in sales:
-                data = sales[dataset](period=period, force_refresh=force_refresh)
-            else:
-                data = prices[dataset](year=year, force_refresh=force_refresh)
-
-        console.print(f"[green]Retrieved {dataset}: {len(data)} rows[/green]")
-
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
-        console.print("   - A quarter or year the publisher does not issue is an error, not a fallback")
-        raise click.Abort() from e
-
-
-@nisra.command(name="housing-indicators")
-@click.option(
-    "--dataset",
-    type=click.Choice(["cost-burden", "cost-burden-ni", "stress", "suitable"], case_sensitive=False),
-    default="stress",
-    show_default=True,
-    help="cost-burden: % households spending 30%+ of income on housing (FRS, 3-year windows). stress: waiting-list "
-    "households in housing stress (count). suitable: % satisfied with their home (CHS, with 95% CI).",
-)
-@click.option("--period", help="Period as published, e.g. 2025/26 or '2021/22 - 2023/24'; unpublished is an error")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_housing_indicators_cmd(dataset, period, output_format, force_refresh, save):  # pragma: no cover
-    r"""District housing affordability and pressure indicators (PfG, via PxStat).
-
-    \b
-    Survey estimates (cost-burden, suitable) carry sampling error; the stress
-    figure is an administrative count of waiting-list applicants.
-
-    Examples:
-        Housing stress by district::
-
-            bolster nisra housing-indicators
-
-        Satisfaction with home, with confidence intervals::
-
-            bolster nisra housing-indicators --dataset suitable --period 2025/26
-    """
-    console = Console()
-    loaders = {
-        "cost-burden": nisra_housing_indicators.get_housing_cost_burden,
-        "cost-burden-ni": nisra_housing_indicators.get_housing_cost_burden_ni,
-        "stress": nisra_housing_indicators.get_housing_stress,
-        "suitable": nisra_housing_indicators.get_suitable_housing,
-    }
-    try:
-        with console.status(f"[bold green]Downloading housing indicators ({dataset})..."):
-            data = loaders[dataset](period=period, force_refresh=force_refresh)
-        _emit_frame(data, output_format, save, console)
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
-        raise click.Abort() from e
-
-
-@nisra.command(name="household-income")
-@click.option("--year", type=int, help="Calendar year; an unpublished year is an error")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_household_income_cmd(year, output_format, force_refresh, save):  # pragma: no cover
-    """Gross disposable household income per head (GBP, current prices) for NI and the UK nations."""
-    console = Console()
-    try:
-        with console.status("[bold green]Downloading GDHI per head..."):
-            data = nisra_household_income.get_gdhi_per_head(year=year, force_refresh=force_refresh)
-        _emit_frame(data, output_format, save, console)
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
-        raise click.Abort() from e
-
-
-@nisra.command(name="mortgage-cases")
-@click.option(
-    "--dataset",
-    type=click.Choice(["cases", "orders"], case_sensitive=False),
-    default="cases",
-    show_default=True,
-    help="cases: received and disposed. orders: final orders by type.",
-)
-@click.option("--year", type=int, help="Calendar year; an unpublished year is an error")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_mortgage_cases_cmd(dataset, year, output_format, force_refresh, save):  # pragma: no cover
-    """Annual High Court mortgage cases and final orders by district (NICTS)."""
-    console = Console()
-    loader = (
-        nisra_mortgage_cases.get_mortgage_cases_by_lgd
-        if dataset == "cases"
-        else nisra_mortgage_cases.get_mortgage_final_orders_by_lgd
-    )
-    try:
-        with console.status(f"[bold green]Downloading mortgage {dataset}..."):
-            data = loader(year=year, force_refresh=force_refresh)
-        _emit_frame(data, output_format, save, console)
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @nisra.command(name="homelessness")
@@ -9495,17 +5525,10 @@ def nisra_mortgage_cases_cmd(dataset, year, output_format, force_refresh, save):
     help="Households section (presentations, acceptances, all), or an individuals table as individuals:<table> "
     "(default: presentations)",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
+@output_options
+@refresh_option
 @allow_fallback_option
-def nisra_homelessness_cmd(section, output_format, force_refresh, save, allow_fallback):  # pragma: no cover
+def nisra_homelessness_cmd(section, output_format, force_refresh, export, allow_fallback):  # pragma: no cover
     """NI Homelessness Bulletin Statistics (DfC / NIHE).
 
     Biannual homelessness presentations and acceptances by Local Government
@@ -9533,223 +5556,25 @@ def nisra_homelessness_cmd(section, output_format, force_refresh, save, allow_fa
 
         Save to JSON::
 
-            bolster nisra homelessness --section all --format json --save homelessness.json
+            bolster nisra homelessness --section all --format json --export homelessness.json
 
     Source:
         https://www.communities-ni.gov.uk/articles/northern-ireland-homelessness-bulletin
     """
-    console = Console()
+    if section.startswith("individuals:"):
+        data = nisra_homelessness.get_individuals_table(
+            section.split(":", 1)[1], force_refresh=force_refresh, allow_fallback=allow_fallback
+        )
+    else:
+        data = nisra_homelessness.get_latest_data(
+            section=section, force_refresh=force_refresh, allow_fallback=allow_fallback
+        )
 
-    try:
-        with console.status(f"[bold green]Downloading homelessness data (section={section})..."):
-            if section.startswith("individuals:"):
-                data = nisra_homelessness.get_individuals_table(
-                    section.split(":", 1)[1], force_refresh=force_refresh, allow_fallback=allow_fallback
-                )
-            else:
-                data = nisra_homelessness.get_latest_data(
-                    section=section, force_refresh=force_refresh, allow_fallback=allow_fallback
-                )
+    release = data.attrs.get("release")
+    if release:
+        note(f"[cyan]Release: {release['title']}[/cyan]")
 
-        console.print("[green]Homelessness data retrieved successfully[/green]")
-        release = data.attrs.get("release")
-        if release:
-            console.print(f"[cyan]Release: {release['title']}[/cyan]")
-        console.print(f"[cyan]Rows: {len(data)}[/cyan]")
-        if not data.empty and "year" in data.columns:
-            console.print(f"[dim]Years: {data['year'].min()}–{data['year'].max()}[/dim]")
-
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
-
-
-@nisra.command(name="housing-bulletin")
-@click.option(
-    "--table",
-    default="stock",
-    help="Table to show. Use --list-tables to see the options.",
-)
-@click.option("--list-tables", is_flag=True, help="List available tables and exit")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-@click.option("--summary", is_flag=True, help="Show summary statistics instead of full data")
-@allow_fallback_option
-def nisra_housing_bulletin_cmd(table, list_tables, output_format, force_refresh, save, summary, allow_fallback):
-    r"""NI Housing Bulletin (DfC, quarterly).
-
-    \b
-    Quarterly housing statistics from the Department for Communities - social
-    housing starts and completions by tenure, the dwelling stock by tenure and
-    district, the social housing waiting list and allocations (in households
-    and individuals), new dwelling sales and prices, the Affordable Warmth
-    Scheme, and the quarterly homelessness tables (households presenting and
-    accepted as homeless, by reason and by household type).
-
-    \b
-    The homelessness tables are Northern Ireland-wide; the six-monthly
-    LGD-level series is available via `bolster nisra homelessness`.
-
-    Examples:
-        Dwelling stock by tenure and district (default)::
-
-            bolster nisra housing-bulletin
-
-        See what tables are published::
-
-            bolster nisra housing-bulletin --list-tables
-
-        Social housing starts by tenure::
-
-            bolster nisra housing-bulletin --table starts
-
-        New dwelling sales and average prices::
-
-            bolster nisra housing-bulletin --table sales --summary
-
-        Households presenting as homeless, by reason::
-
-            bolster nisra housing-bulletin --table presentations-reason
-
-        Save as JSON::
-
-            bolster nisra housing-bulletin --table waiting-list --format json --save wl.json
-
-    Source:
-        https://www.communities-ni.gov.uk/articles/northern-ireland-housing-bulletin
-    """
-    console = Console()
-
-    try:
-        if list_tables:
-            console.print("[bold]Available tables:[/bold]")
-            for name in nisra_housing_bulletin.list_tables():
-                console.print(f"   {name}")
-            return
-
-        with console.status(f"[bold green]Downloading housing bulletin table '{table}'..."):
-            data = nisra_housing_bulletin.get_latest_data(
-                table=table, force_refresh=force_refresh, allow_fallback=allow_fallback
-            )
-
-        console.print("[green]Housing bulletin data retrieved successfully[/green]")
-        console.print(f"[cyan]Table: {table} | Rows: {len(data)}[/cyan]")
-
-        if summary:
-            console.print("\n[bold]Summary:[/bold]")
-            if "financial_year" in data.columns:
-                console.print(f"   Coverage: {data['financial_year'].min()} to {data['financial_year'].max()}")
-            if "lgd" in data.columns:
-                console.print(f"   Districts: {data['lgd'].nunique()}")
-            numeric = data.select_dtypes(include="number")
-            for column in numeric.columns:
-                if "price" in column:
-                    console.print(f"   {column}: mean {numeric[column].mean():,.0f}")
-                else:
-                    console.print(f"   {column}: total {numeric[column].sum():,.0f}")
-            if not save:
-                return
-
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    data.to_json(save, orient="records", indent=2)
-                else:
-                    data.to_csv(save, index=False)
-                console.print(f"[green]Saved to: {save}[/green]")
-                return
-            except PermissionError:
-                console.print(f"[red]Error: Permission denied writing to {save}[/red]")
-                return
-            except Exception as e:
-                console.print(f"[red]Error saving file: {e}[/red]")
-                return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        console.print("   - Use --list-tables to check the table name")
-        raise click.Abort() from e
-
-
-@nisra.command(name="housing-statistics")
-@click.option("--year", type=int, default=None, help="Reference year of the stock estimate (default: newest edition)")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_housing_statistics_cmd(year, output_format, force_refresh, save):
-    r"""NI Housing Statistics (DfC, annual): dwelling stock by tenure and district.
-
-    \b
-    Table 1.2a of the annual publication. Dwellings rounded to the nearest
-    hundred; occupancy and the tenure split are estimated from Census 2021.
-    A year that was not published is an error, never another year's data.
-
-    Examples:
-        Newest edition::
-
-            bolster nisra housing-statistics
-
-        A specific reference year as JSON::
-
-            bolster nisra housing-statistics --year 2025 --format json
-
-    Source:
-        https://www.communities-ni.gov.uk/articles/northern-ireland-housing-statistics
-    """
-    console = Console()
-    try:
-        with console.status("[bold green]Downloading housing statistics Table 1.2a..."):
-            data = nisra_housing_statistics.get_dwelling_stock_by_tenure(year=year, force_refresh=force_refresh)
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-        elif output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 _SUICIDE_STATISTICS_TABLES = {
@@ -9775,70 +5600,6 @@ _SUICIDE_STATISTICS_TABLES = {
 }
 
 
-@nisra.command(name="suicide-statistics")
-@click.option(
-    "--table",
-    "table",
-    type=click.Choice(list(_SUICIDE_STATISTICS_TABLES), case_sensitive=False),
-    default="by-sex",
-    show_default=True,
-    help="Which table to read; 'notes' prints the publisher's Guidance, Notes and Correction Notice sheets",
-)
-@click.option("--year", type=int, default=None, help="Publication year (default: newest release)")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_suicide_statistics_cmd(table, year, output_format, force_refresh, save):
-    r"""NISRA suicide statistics: suicides registered in Northern Ireland (annual).
-
-    \b
-    Every table of the annual workbook, as published: by sex, age, marital status,
-    district, HSC Trust, constituency, urban/rural class, deprivation quintile and
-    method, plus registration against occurrence year. Figures are by registration
-    year. A year that was not published is an error, never another year's data.
-
-    The publisher's guidance on reporting and use is shown on stderr with every
-    table and is available in full with --table notes.
-
-    Examples:
-        Registrations by sex with the three-year rolling average::
-
-            bolster nisra suicide-statistics
-
-        The publisher's own guidance and notes::
-
-            bolster nisra suicide-statistics --table notes
-
-    Source:
-        https://www.nisra.gov.uk/statistics/cause-death/suicide-deaths
-    """
-    console = Console()
-    Console(stderr=True).print(nisra_suicide_statistics.GUIDANCE_POINTER, markup=False, highlight=False)
-    try:
-        with console.status("[bold green]Downloading the tables workbook..."):
-            fetch = getattr(nisra_suicide_statistics, _SUICIDE_STATISTICS_TABLES[table.lower()])
-            data = fetch(year=year, force_refresh=force_refresh)
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-        elif output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {escape(str(e))}", style="red")
-        raise click.Abort() from e
-
-
 @nisra.command(name="baby-names")
 @click.option("--year", type=int, default=None, help="Filter by registration year")
 @click.option(
@@ -9848,16 +5609,9 @@ def nisra_suicide_statistics_cmd(table, year, output_format, force_refresh, save
     help="Filter by sex (default: both)",
 )
 @click.option("--top", "top_n", type=int, default=None, help="Show only top N names by rank")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_baby_names_cmd(year, sex, top_n, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def nisra_baby_names_cmd(year, sex, top_n, output_format, force_refresh, export):
     r"""NISRA Baby Names for Northern Ireland (1997 to present).
 
     \b
@@ -9871,7 +5625,7 @@ def nisra_baby_names_cmd(year, sex, top_n, output_format, force_refresh, save):
 
         All names for 2023 saved to file::
 
-            bolster nisra baby-names --year 2023 --save baby_names_2023.csv
+            bolster nisra baby-names --year 2023 --export baby_names_2023.csv
 
         Full dataset as JSON::
 
@@ -9880,162 +5634,25 @@ def nisra_baby_names_cmd(year, sex, top_n, output_format, force_refresh, save):
     Source:
         https://www.nisra.gov.uk/statistics/births/baby-names
     """
-    from rich.console import Console
+    data = nisra_baby_names.get_baby_names(force_refresh=force_refresh)
 
-    console = Console()
+    if year is not None:
+        data = data[data["year"] == year]
+        if data.empty:
+            note(f"[yellow]No data found for year {year}[/yellow]")
+            return
 
-    try:
-        with console.status("[bold green]Downloading NISRA baby names data..."):
-            data = nisra_baby_names.get_baby_names(force_refresh=force_refresh)
+    if sex.lower() != "both":
+        sex_title = sex.title()
+        data = data[data["sex"] == sex_title]
+        if data.empty:
+            note(f"[yellow]No data found for sex '{sex_title}'[/yellow]")
+            return
 
-        if year is not None:
-            data = data[data["year"] == year]
-            if data.empty:
-                console.print(f"[yellow]No data found for year {year}[/yellow]")
-                return
+    if top_n is not None:
+        data = data[data["rank"] <= top_n]
 
-        if sex.lower() != "both":
-            sex_title = sex.title()
-            data = data[data["sex"] == sex_title]
-            if data.empty:
-                console.print(f"[yellow]No data found for sex '{sex_title}'[/yellow]")
-                return
-
-        if top_n is not None:
-            data = data[data["rank"] <= top_n]
-
-        console.print("[green]Baby names data retrieved successfully[/green]")
-        console.print(f"[cyan]Rows: {len(data)}[/cyan]")
-        if not data.empty:
-            console.print(
-                f"[dim]Years: {data['year'].min()}–{data['year'].max()} | "
-                f"Sexes: {', '.join(sorted(data['sex'].unique()))}[/dim]"
-            )
-
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    data.to_json(save, orient="records", indent=2)
-                else:
-                    data.to_csv(save, index=False)
-                console.print(f"[green]Saved to: {save}[/green]")
-                return
-            except PermissionError:
-                console.print(f"[red]Error: Permission denied writing to {save}[/red]")
-                return
-            except Exception as e:
-                console.print(f"[red]Error saving file: {e}[/red]")
-                return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
-
-
-@nisra.command(name="work-quality")
-@click.option("--indicator", default=None, help="Filter by indicator name (e.g. 'job_satisfaction')")
-@click.option("--year", type=int, default=None, help="Filter by year")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-@allow_fallback_option
-def nisra_work_quality_cmd(indicator, year, output_format, force_refresh, save, allow_fallback):
-    r"""NISRA Work Quality Statistics for Northern Ireland.
-
-    \b
-    Seventeen indicators of job quality for employees aged 18 and over,
-    drawn from the Labour Force Survey (LFS) and Annual Survey of Hours
-    and Earnings (ASHE). Covers 2020 to present with breakdowns by sex,
-    age group, deprivation quintile, and skill level.
-
-    Examples:
-        All work quality indicators::
-
-            bolster nisra work-quality
-
-        Filter to job satisfaction indicator::
-
-            bolster nisra work-quality --indicator job_satisfaction
-
-        Data for 2023 saved as JSON::
-
-            bolster nisra work-quality --year 2023 --format json --save wq2023.json
-
-    Source:
-        https://www.nisra.gov.uk/statistics/labour-market-and-social-welfare/work-quality
-    """
-    from rich.console import Console
-
-    console = Console()
-
-    try:
-        with console.status("[bold green]Downloading NISRA work quality data..."):
-            data = nisra_work_quality.get_latest_work_quality(
-                force_refresh=force_refresh, allow_fallback=allow_fallback
-            )
-
-        if indicator is not None:
-            data = data[data["indicator"] == indicator]
-            if data.empty:
-                console.print(f"[yellow]No data found for indicator '{indicator}'[/yellow]")
-                all_data = nisra_work_quality.get_latest_work_quality(
-                    force_refresh=False, allow_fallback=allow_fallback
-                )
-                available = all_data["indicator"].unique()
-                console.print(f"[dim]Available indicators: {', '.join(sorted(available))}[/dim]")
-                return
-
-        if year is not None:
-            data = data[data["year"] == year]
-            if data.empty:
-                console.print(f"[yellow]No data found for year {year}[/yellow]")
-                return
-
-        console.print("[green]Work quality data retrieved successfully[/green]")
-        console.print(f"[cyan]Rows: {len(data)}[/cyan]")
-        if not data.empty and "year" in data.columns:
-            console.print(f"[dim]Years: {data['year'].min()}–{data['year'].max()}[/dim]")
-
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    data.to_json(save, orient="records", indent=2)
-                else:
-                    data.to_csv(save, index=False)
-                console.print(f"[green]Saved to: {save}[/green]")
-                return
-            except PermissionError:
-                console.print(f"[red]Error: Permission denied writing to {save}[/red]")
-                return
-            except Exception as e:
-                console.print(f"[red]Error saving file: {e}[/red]")
-                return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @nisra.command(name="neet")
@@ -10046,16 +5663,9 @@ def nisra_work_quality_cmd(indicator, year, output_format, force_refresh, save, 
     help="Table to retrieve (default: quarterly)",
 )
 @click.option("--year", type=int, default=None, help="Filter the quarterly series to a specific year")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_neet_cmd(table, year, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def nisra_neet_cmd(table, year, output_format, force_refresh, export):
     r"""NISRA Young People Not in Education, Employment or Training (NEET).
 
     \b
@@ -10083,469 +5693,26 @@ def nisra_neet_cmd(table, year, output_format, force_refresh, save):
 
         2025 quarters saved as JSON::
 
-            bolster nisra neet --year 2025 --format json --save neet2025.json
+            bolster nisra neet --year 2025 --format json --export neet2025.json
 
     Source:
         https://www.nisra.gov.uk/statistics/labour-market-and-social-welfare
     """
-    from rich.console import Console
-
-    console = Console()
-
-    try:
-        with console.status("[bold green]Downloading NISRA NEET data..."):
-            if table == "gender-gap":
-                data = nisra_neet.get_gender_gap(force_refresh=force_refresh)
-            else:
-                data = nisra_neet.get_latest_data(table=table, force_refresh=force_refresh)
-
-        if year is not None:
-            if "year" not in data.columns:
-                console.print(
-                    f"[yellow]Table '{table}' is a latest-quarter snapshot and cannot be filtered by year[/yellow]"
-                )
-                return
-            data = data[data["year"] == year]
-            if data.empty:
-                console.print(f"[yellow]No data found for year {year}[/yellow]")
-                return
-
-        console.print("[green]NEET data retrieved successfully[/green]")
-        console.print(f"[cyan]Rows: {len(data)}[/cyan]")
-        if not data.empty and "year" in data.columns:
-            console.print(f"[dim]Years: {data['year'].min()}–{data['year'].max()}[/dim]")
-
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    data.to_json(save, orient="records", indent=2)
-                else:
-                    data.to_csv(save, index=False)
-                console.print(f"[green]Saved to: {save}[/green]")
-                return
-            except PermissionError:
-                console.print(f"[red]Error: Permission denied writing to {save}[/red]")
-                return
-            except Exception as e:
-                console.print(f"[red]Error saving file: {e}[/red]")
-                return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
-
-
-@nisra.command(name="workless-households")
-@click.option(
-    "--table",
-    default="northern-ireland",
-    help="Which table to retrieve (default: northern-ireland). Use --list-tables to see all.",
-)
-@click.option("--list-tables", is_flag=True, help="List available tables and exit")
-@click.option("--year", type=int, default=None, help="Filter by year (time series tables only)")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-@click.option("--summary", is_flag=True, help="Show a summary instead of the full table")
-def nisra_workless_households_cmd(table, list_tables, year, output_format, force_refresh, save, summary):
-    r"""Working and workless households in Northern Ireland (LFS).
-
-    \b
-    Household-level economic activity from the Labour Force Survey. A household
-    is "work rich" if every working-age adult is in work, "mixed" if some are,
-    and "workless" if none are. This differs from the individual employment
-    rate because it captures how employment is distributed across households.
-
-    \b
-    Tables:
-        northern-ireland          NI quarterly series, 1996-present (default)
-        regional                  All UK regions and nations, 1996-present
-        status                    Latest NI work rich / mixed / workless split
-        household-types           Latest NI households by composition
-        female-activity-children  Female activity rate by number of children
-        female-activity-age       Female activity rate by age and children
-        female-activity-youngest  Female activity rate by age of youngest child
-
-    Examples:
-        NI quarterly series::
-
-            bolster nisra workless-households
-
-        Latest economic status split::
-
-            bolster nisra workless-households --table status
-
-        All UK regions for 2025, saved as JSON::
-
-            bolster nisra workless-households --table regional --year 2025 \
-                --format json --save regions2025.json
-
-    Source:
-        ONS Table C (regional series) and the NISRA quarterly LFS Households
-        workbook: https://www.nisra.gov.uk/statistics/work-pay-and-benefits/labour-force-survey
-    """
-    from rich.console import Console
-
-    console = Console()
-
-    if list_tables:
-        console.print("[bold]Available tables:[/bold]")
-        for name in nisra_workless_households.list_tables():
-            console.print(f"  {name}")
-        return
-
-    try:
-        with console.status("[bold green]Downloading working and workless household data..."):
-            data = nisra_workless_households.get_latest_data(table, force_refresh=force_refresh)
-
-        if year is not None:
-            if "year" not in data.columns:
-                console.print(f"[yellow]Table '{table}' has no year column[/yellow]")
-                return
-            data = data[data["year"] == year]
-            if data.empty:
-                console.print(f"[yellow]No data found for year {year}[/yellow]")
-                return
-
-        console.print("[green]Working and workless household data retrieved successfully[/green]")
-        console.print(f"[cyan]Table: {table} | Rows: {len(data)}[/cyan]")
-        if "year" in data.columns and not data.empty:
-            console.print(f"[dim]Years: {data['year'].min()}–{data['year'].max()}[/dim]")
-
-        if summary:
-            if "workless_rate" in data.columns:
-                latest = data.dropna(subset=["workless_rate"]).iloc[-1]
-                console.print(f"\n[bold]{latest['period']}[/bold]")
-                console.print(f"  Work rich: {latest['working_rate']:.1f}%")
-                console.print(f"  Mixed:     {latest['mixed_rate']:.1f}%")
-                console.print(f"  Workless:  {latest['workless_rate']:.1f}%")
-            else:
-                console.print(f"\n{data.head(10).to_string(index=False)}")
-            if not save:
-                return
-
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    data.to_json(save, orient="records", indent=2)
-                else:
-                    data.to_csv(save, index=False)
-                console.print(f"[green]Saved to: {save}[/green]")
-                return
-            except PermissionError:
-                console.print(f"[red]Error: Permission denied writing to {save}[/red]")
-                return
-            except Exception as e:
-                console.print(f"[red]Error saving file: {e}[/red]")
-                return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Run with --list-tables to see valid table names")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
-
-
-@nisra.command(name="racial-equality")
-@click.option("--indicator", default=None, help="Indicator to retrieve (default: all). Use --list to see them.")
-@click.option("--list", "list_indicators", is_flag=True, help="List the available indicators and exit")
-@click.option("--year", type=int, default=None, help="Only rows whose period starts in this year")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Bypass the on-disk PxStat cache and re-download")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_racial_equality_cmd(indicator, list_indicators, year, output_format, force_refresh, save):
-    r"""Racial Equality Indicators for Northern Ireland.
-
-    \b
-    Annual indicators monitoring the Racial Equality Strategy 2015-2025:
-    attitudes to minority ethnic communities, belonging, school outcomes by
-    ethnic group, public appointments and police-recorded racist incidents and
-    crimes. Output is one tidy row per figure.
-
-    Examples:
-        List the indicators::
-
-            bolster nisra racial-equality --list
-
-        Self-reported prejudice, 2025 only::
-
-            bolster nisra racial-equality --indicator prejudice --year 2025
-
-        Police-recorded racist incidents and crimes, saved as JSON::
-
-            bolster nisra racial-equality --indicator racist_incidents_crimes \
-                --format json --save racist_crimes.json
-
-    Source:
-        NISRA PxStat (``*REI`` cubes): https://data.nisra.gov.uk/
-    """
-    from rich.console import Console
-
-    console = Console()
-
-    if list_indicators:
-        click.echo(nisra_racial_equality.list_indicators().to_csv(index=False), nl=False)
-        return
-
-    try:
-        with console.status("[bold green]Fetching racial equality indicators..."):
-            data = nisra_racial_equality.get_latest_racial_equality_indicators(indicator, force_refresh=force_refresh)
-
-        if year is not None:
-            data = data[data["year"] == year]
-            if data.empty:
-                console.print(f"[yellow]No data found for year {year}[/yellow]")
-                return
-
-        console.print(f"[cyan]Rows: {len(data)} | Indicators: {data['indicator'].nunique()}[/cyan]")
-
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    data.to_json(save, orient="records", indent=2)
-                else:
-                    data.to_csv(save, index=False)
-                console.print(f"[green]Saved to: {save}[/green]")
-                return
-            except PermissionError:
-                console.print(f"[red]Error: Permission denied writing to {save}[/red]")
-                return
-            except Exception as e:
-                console.print(f"[red]Error saving file: {e}[/red]")
-                return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Run with --list to see valid indicator names")
-        raise click.Abort() from e
-
-
-@nisra.command(name="gender-based-violence")
-@click.option(
-    "--theme",
-    type=click.Choice(sorted(nisra_gbv.THEME_FIELDS), case_sensitive=False),
-    default=None,
-    help="Theme to retrieve. Use --list to see the series in each.",
-)
-@click.option("--series", default=None, help="Series within the theme (default: all of the theme)")
-@click.option("--list", "list_series", is_flag=True, help="List the available themes and series and exit")
-@click.option("--year", type=int, default=None, help="Only rows whose period starts in this year")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_gbv_cmd(theme, series, list_series, year, output_format, save):
-    r"""Gender-based violence statistics for Northern Ireland.
-
-    \b
-    Police recorded victims and domestic abuse, survey experiences, and court
-    case processing times, from the NISRA PxStat gender-based violence cubes.
-    Recorded counts and survey percentages measure different things and use
-    different time bases (financial, calendar and survey years); see
-    ``period_basis``. Output is one tidy row per figure.
-
-    Examples:
-        List the themes and series::
-
-            bolster nisra gender-based-violence --list
-
-        Police recorded domestic abuse crimes, 2024 financial year::
-
-            bolster nisra gender-based-violence --theme domestic_abuse_recorded \
-                --series crimes_all_ages --year 2024
-
-    Source:
-        NISRA PxStat (gender-based violence subject): https://data.nisra.gov.uk/
-    """
-    from rich.console import Console
-
-    console = Console()
-
-    if list_series:
-        click.echo(nisra_gbv.list_series().to_csv(index=False), nl=False)
-        return
-    if theme is None:
-        raise click.UsageError("--theme is required (use --list to see the themes and series)")
-
-    getters = {
-        "police_recorded_victims": nisra_gbv.get_police_recorded_victims,
-        "domestic_abuse_recorded": nisra_gbv.get_domestic_abuse_recorded,
-        "survey_experience": nisra_gbv.get_survey_experience,
-        "domestic_abuse_survey": nisra_gbv.get_domestic_abuse_survey,
-        "case_processing_times": nisra_gbv.get_case_processing_times,
-    }
-
-    try:
-        with console.status("[bold green]Fetching data..."):
-            data = getters[theme](series)
-
-        if year is not None:
-            data = data[data["year"] == year]
-            if data.empty:
-                console.print(f"[yellow]No data found for year {year}[/yellow]")
-                return
-
-        console.print(f"[cyan]Rows: {len(data)} | Series: {data['series'].nunique()}[/cyan]")
-
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    data.to_json(save, orient="records", indent=2)
-                else:
-                    data.to_csv(save, index=False)
-                console.print(f"[green]Saved to: {save}[/green]")
-                return
-            except PermissionError:
-                console.print(f"[red]Error: Permission denied writing to {save}[/red]")
-                return
-            except Exception as e:
-                console.print(f"[red]Error saving file: {e}[/red]")
-                return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Run with --list to see valid theme and series names")
-        raise click.Abort() from e
-
-
-@nisra.command(name="respect-index")
-@click.option(
-    "--table",
-    type=click.Choice(["index", "questions"], case_sensitive=False),
-    default="index",
-    help="Table to retrieve (default: index)",
-)
-@click.option(
-    "--group-type",
-    type=click.Choice(["all", "sex", "age", "religion", "disability"], case_sensitive=False),
-    default=None,
-    help="Only this kind of group (index table only)",
-)
-@click.option("--year", type=int, default=None, help="Only this survey year")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Re-discover and re-download the workbook")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_respect_index_cmd(table, group_type, year, output_format, force_refresh, save):
-    r"""A Respect Index for Northern Ireland (Everyday Discrimination Scale).
-
-    \b
-    The share of adults who feel respected, from the Northern Ireland Life and
-    Times survey. Someone counts as respected only if they answered "Never" to all
-    nine Everyday Discrimination Scale questions. Output is one row per survey
-    year and group.
-
-    Examples:
-        The whole series for all adults::
-
-            bolster nisra respect-index --group-type all
-
-        By age in the latest year::
-
-            bolster nisra respect-index --group-type age --year 2025
-
-        Answers to each of the nine questions::
-
-            bolster nisra respect-index --table questions
-
-    Source:
-        The Executive Office: https://www.executiveoffice-ni.gov.uk/topics/respect-index
-    """
-    from rich.console import Console
-
-    console = Console()
-
-    try:
-        with console.status("[bold green]Fetching the Respect Index..."):
-            data = nisra_respect_index.get_latest_data(table, force_refresh=force_refresh)
-
-        if group_type is not None:
-            if table != "index":
-                console.print("[yellow]--group-type applies to the index table only[/yellow]")
-                return
-            data = data[data["group_type"] == group_type]
-        if year is not None:
-            data = data[data["year"] == year]
+    if table == "gender-gap":
+        data = nisra_neet.get_gender_gap(force_refresh=force_refresh)
+    else:
+        data = nisra_neet.get_latest_data(table=table, force_refresh=force_refresh)
+
+    if year is not None:
+        if "year" not in data.columns:
+            note(f"[yellow]Table '{table}' is a latest-quarter snapshot and cannot be filtered by year[/yellow]")
+            return
+        data = data[data["year"] == year]
         if data.empty:
-            console.print("[yellow]No data found for those options[/yellow]")
+            note(f"[yellow]No data found for year {year}[/yellow]")
             return
 
-        console.print(f"[cyan]Rows: {len(data)} | Survey years: {data['year'].nunique()}[/cyan]")
-
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    data.to_json(save, orient="records", indent=2)
-                else:
-                    data.to_csv(save, index=False)
-                console.print(f"[green]Saved to: {save}[/green]")
-                return
-            except PermissionError:
-                console.print(f"[red]Error: Permission denied writing to {save}[/red]")
-                return
-            except Exception as e:
-                console.print(f"[red]Error saving file: {e}[/red]")
-                return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to re-discover the workbook")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @nisra.command(name="material-footprint")
@@ -10556,16 +5723,9 @@ def nisra_respect_index_cmd(table, group_type, year, output_format, force_refres
     help="Million tonnes by material, tonnes per person, or both (default: all)",
 )
 @click.option("--year", type=int, default=None, help="Only this year")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Bypass the page cache")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_material_footprint_cmd(measure, year, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def nisra_material_footprint_cmd(measure, year, output_format, force_refresh, export):
     r"""Northern Ireland's Material Footprint.
 
     \b
@@ -10585,60 +5745,27 @@ def nisra_material_footprint_cmd(measure, year, output_format, force_refresh, sa
 
         Material groups saved as JSON::
 
-            bolster nisra material-footprint --measure footprint --format json --save footprint.json
+            bolster nisra material-footprint --measure footprint --format json --export footprint.json
 
     Source:
         NISRA data-visualisation report linked from GOV.UK, produced by the
         University of Leeds for Defra and the Department for the Economy.
     """
-    from rich.console import Console
+    data = nisra_material_footprint.get_latest_data(force_refresh=force_refresh)
 
-    console = Console()
+    wanted = {
+        "footprint": [nisra_material_footprint.MEASURE_FOOTPRINT],
+        "per-capita": [nisra_material_footprint.MEASURE_PER_CAPITA],
+    }.get(measure.lower())
+    if wanted is not None:
+        data = data[data["measure"].isin(wanted)]
+    if year is not None:
+        data = data[data["year"] == year]
+        if data.empty:
+            note(f"[yellow]No data found for year {year}[/yellow]")
+            return
 
-    try:
-        with console.status("[bold green]Fetching material footprint..."):
-            data = nisra_material_footprint.get_latest_data(force_refresh=force_refresh)
-
-        wanted = {
-            "footprint": [nisra_material_footprint.MEASURE_FOOTPRINT],
-            "per-capita": [nisra_material_footprint.MEASURE_PER_CAPITA],
-        }.get(measure.lower())
-        if wanted is not None:
-            data = data[data["measure"].isin(wanted)]
-        if year is not None:
-            data = data[data["year"] == year]
-            if data.empty:
-                console.print(f"[yellow]No data found for year {year}[/yellow]")
-                return
-
-        console.print(f"[cyan]Rows: {len(data)} | Years: {data['year'].min()}-{data['year'].max()}[/cyan]")
-
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    data.to_json(save, orient="records", indent=2)
-                else:
-                    data.to_csv(save, index=False)
-                console.print(f"[green]Saved to: {save}[/green]")
-                return
-            except PermissionError:
-                console.print(f"[red]Error: Permission denied writing to {save}[/red]")
-                return
-            except Exception as e:
-                console.print(f"[red]Error saving file: {e}[/red]")
-                return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - The latest edition's data page may be missing from GOV.UK")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @nisra.command(name="public-confidence")
@@ -10751,92 +5878,6 @@ def nisra_public_confidence_cmd(breakdown, output_format, force_refresh, save):
                 rich_table.add_row(*[str(v) for v in row])
             console.print(rich_table)
 
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
-
-
-@nisra.command(name="public-expenditure")
-@click.option(
-    "--view",
-    type=click.Choice(["detail", "departments"], case_sensitive=False),
-    default="detail",
-    help="detail: spend by department, spending area and category; departments: totals by department (default: detail)",
-)
-@click.option("--year", help="Financial year to show, e.g. 2024/25 (default: all years)")
-@click.option(
-    "--include-provisional",
-    is_flag=True,
-    help="Also include the newest year from the NI Executive spending dashboard, flagged provisional",
-)
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["table", "csv", "json"], case_sensitive=False),
-    default="table",
-    help="Output format (default: table)",
-)
-@click.option("--force-refresh", is_flag=True, help="Bypass the cache for the dashboard page")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_public_expenditure_cmd(view, year, include_provisional, output_format, force_refresh, save):
-    """NISRA public expenditure — NI Executive spending by department and spending area.
-
-    Spend in £ thousands (cash terms) by financial year, from PxStat matrix PUBEXP
-    (final outturn). With --include-provisional the newest year from the NI Executive
-    spending dashboard is added, flagged provisional, when PxStat does not yet hold it.
-
-    Source
-    ------
-    https://www.nisra.gov.uk/statistics/business-economy-and-trade/ni-executive-spending
-    """
-    from rich.table import Table
-
-    from .data_sources.nisra import public_expenditure as nisra_public_expenditure
-
-    console = Console()
-
-    try:
-        if view == "departments":
-            data = nisra_public_expenditure.get_department_totals(
-                include_provisional=include_provisional, force_refresh=force_refresh
-            )
-        else:
-            data = nisra_public_expenditure.get_latest_data(
-                include_provisional=include_provisional, force_refresh=force_refresh
-            )
-
-        if year:
-            data = data[data["financial_year"] == year]
-            if data.empty:
-                raise click.ClickException(f"No rows for financial year {year!r}")
-
-        if save:
-            if save.endswith(".json"):
-                data.to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved {len(data)} rows to {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        elif output_format == "csv":
-            click.echo(data.to_csv(index=False), nl=False)
-        else:
-            rich_table = Table(title=f"NI public expenditure ({view})")
-            for col in data.columns:
-                rich_table.add_column(col, style="cyan" if col == "financial_year" else "white")
-            for _, row in data.head(200).iterrows():
-                rich_table.add_row(*[str(v) for v in row])
-            console.print(rich_table)
-            if len(data) > 200:
-                console.print(f"[yellow]Showing 200 of {len(data)} rows; use --format csv or --save for all[/yellow]")
-
-    except click.ClickException:
-        raise
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
         console.print("\n[yellow]Troubleshooting:[/yellow]")
@@ -11199,62 +6240,6 @@ def nisra_disease_prevalence_cmd(register, output_format, force_refresh, save, l
         raise click.Abort() from e
 
 
-def _emit_hsc_frame(console, data, output_format, save, title):
-    """Save or render an HSC frame, formatting dates and numerics generically."""
-    from rich.table import Table as RichTable
-
-    if save:
-        try:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-        except PermissionError:
-            console.print(f"[red]Error: Permission denied writing to {save}[/red]")
-            return
-        except Exception as e:
-            console.print(f"[red]Error saving file: {e}[/red]")
-            return
-
-    if output_format == "json":
-        click.echo(data.to_json(orient="records", indent=2))
-        return
-    if output_format == "csv":
-        click.echo(data.to_csv(index=False), nl=False)
-        return
-
-    rich_table = RichTable(title=title)
-    numeric = [column for column in data.columns if pd.api.types.is_numeric_dtype(data[column])]
-    for column in data.columns:
-        rich_table.add_column(
-            column.replace("_", " ").title(),
-            justify="right" if column in numeric else "left",
-            style="green" if column in numeric else "cyan",
-        )
-
-    for _, row in data.head(200).iterrows():
-        cells = []
-        for column in data.columns:
-            value = row[column]
-            if pd.isna(value):
-                cells.append("-")
-            elif isinstance(value, pd.Timestamp):
-                cells.append(value.date().isoformat())
-            elif column in numeric:
-                # Rates and shares would collapse to 0.1 at one decimal place; the
-                # pay-band view mixes them with absolute WTE in a single column
-                cells.append(f"{value:,.3f}" if 0 < abs(value) < 1 else f"{value:,.1f}")
-            else:
-                cells.append(str(value))
-        rich_table.add_row(*cells)
-
-    console.print(rich_table)
-    if len(data) > 200:
-        console.print(f"[dim](showing first 200 of {len(data):,} rows — use --save to export all)[/dim]")
-
-
 @nisra.command(name="hsc-workforce")
 @click.option(
     "--view",
@@ -11274,16 +6259,9 @@ def _emit_hsc_frame(console, data, output_format, save, title):
     show_default=True,
     help="Turnover series (--view turnover only)",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["table", "csv", "json"], case_sensitive=False),
-    default="table",
-    help="Output format (default: table)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_hsc_workforce_cmd(view, period, sub, measure, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def nisra_hsc_workforce_cmd(view, period, sub, measure, output_format, force_refresh, export):
     r"""NI HSC Workforce Statistics (Department of Health).
 
     \b
@@ -11319,40 +6297,24 @@ def nisra_hsc_workforce_cmd(view, period, sub, measure, output_format, force_ref
     Source:
         https://www.health-ni.gov.uk/articles/staff-numbers
     """
-    console = Console()
+    if view == "summary":
+        data = nisra_hsc_workforce.get_workforce_summary(period=period, force_refresh=force_refresh)
+    elif view == "staff-group":
+        data = nisra_hsc_workforce.get_workforce_by_staff_group(period=period, sub=sub, force_refresh=force_refresh)
+    elif view == "organisation":
+        data = nisra_hsc_workforce.get_workforce_by_organisation(period=period, force_refresh=force_refresh)
+    elif view == "cross-tab":
+        data = nisra_hsc_workforce.get_staff_group_by_organisation(period=period, force_refresh=force_refresh)
+    elif view == "pay-band":
+        data = nisra_hsc_workforce.get_pay_band_distribution(period=period, force_refresh=force_refresh)
+    else:
+        data = nisra_hsc_workforce.get_turnover(period=period, measure=measure, force_refresh=force_refresh)
 
-    try:
-        with console.status("[bold green]Downloading HSC workforce bulletin..."):
-            if view == "summary":
-                data = nisra_hsc_workforce.get_workforce_summary(period=period, force_refresh=force_refresh)
-            elif view == "staff-group":
-                data = nisra_hsc_workforce.get_workforce_by_staff_group(
-                    period=period, sub=sub, force_refresh=force_refresh
-                )
-            elif view == "organisation":
-                data = nisra_hsc_workforce.get_workforce_by_organisation(period=period, force_refresh=force_refresh)
-            elif view == "cross-tab":
-                data = nisra_hsc_workforce.get_staff_group_by_organisation(period=period, force_refresh=force_refresh)
-            elif view == "pay-band":
-                data = nisra_hsc_workforce.get_pay_band_distribution(period=period, force_refresh=force_refresh)
-            else:
-                data = nisra_hsc_workforce.get_turnover(period=period, measure=measure, force_refresh=force_refresh)
+    if data.empty:
+        note("[yellow]No data found for the specified options[/yellow]")
+        return
 
-        if data.empty:
-            console.print("[yellow]No data found for the specified options[/yellow]")
-            return
-
-        console.print("[green]HSC workforce data retrieved successfully[/green]")
-        console.print(f"[cyan]Rows: {len(data):,}[/cyan]")
-
-        _emit_hsc_frame(console, data, output_format, save, f"HSC Workforce ({view})")
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export, title=f"HSC Workforce ({view})")
 
 
 @nisra.command(name="hsc-recruitment")
@@ -11374,16 +6336,9 @@ def nisra_hsc_workforce_cmd(view, period, sub, measure, output_format, force_ref
     show_default=True,
     help="Doctor grade (--view doctors only)",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["table", "csv", "json"], case_sensitive=False),
-    default="table",
-    help="Output format (default: table)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_hsc_recruitment_cmd(view, period, sub, grade, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def nisra_hsc_recruitment_cmd(view, period, sub, grade, output_format, force_refresh, export):
     r"""NI HSC Active Recruitment Statistics (Department of Health).
 
     \b
@@ -11410,49 +6365,29 @@ def nisra_hsc_recruitment_cmd(view, period, sub, grade, output_format, force_ref
 
         Export the profession breakdown::
 
-            bolster nisra hsc-recruitment --view profession --format csv --save vacancies.csv
+            bolster nisra hsc-recruitment --view profession --format csv --export vacancies.csv
 
     Source:
         https://www.health-ni.gov.uk/articles/staff-vacancies
     """
-    console = Console()
+    if view == "pay-band":
+        data = nisra_hsc_recruitment.get_vacancies_by_pay_band(period=period, sub=sub, force_refresh=force_refresh)
+    elif view == "staff-group":
+        data = nisra_hsc_recruitment.get_vacancies_by_staff_group(period=period, sub=sub, force_refresh=force_refresh)
+    elif view == "organisation":
+        data = nisra_hsc_recruitment.get_vacancies_by_organisation(period=period, force_refresh=force_refresh)
+    elif view == "rates":
+        data = nisra_hsc_recruitment.get_vacancy_rates(period=period, sub=sub, force_refresh=force_refresh)
+    elif view == "profession":
+        data = nisra_hsc_recruitment.get_vacancies_by_profession(period=period, force_refresh=force_refresh)
+    else:
+        data = nisra_hsc_recruitment.get_doctor_vacancies(period=period, grade=grade, force_refresh=force_refresh)
 
-    try:
-        with console.status("[bold green]Downloading HSC vacancies bulletin..."):
-            if view == "pay-band":
-                data = nisra_hsc_recruitment.get_vacancies_by_pay_band(
-                    period=period, sub=sub, force_refresh=force_refresh
-                )
-            elif view == "staff-group":
-                data = nisra_hsc_recruitment.get_vacancies_by_staff_group(
-                    period=period, sub=sub, force_refresh=force_refresh
-                )
-            elif view == "organisation":
-                data = nisra_hsc_recruitment.get_vacancies_by_organisation(period=period, force_refresh=force_refresh)
-            elif view == "rates":
-                data = nisra_hsc_recruitment.get_vacancy_rates(period=period, sub=sub, force_refresh=force_refresh)
-            elif view == "profession":
-                data = nisra_hsc_recruitment.get_vacancies_by_profession(period=period, force_refresh=force_refresh)
-            else:
-                data = nisra_hsc_recruitment.get_doctor_vacancies(
-                    period=period, grade=grade, force_refresh=force_refresh
-                )
+    if data.empty:
+        note("[yellow]No data found for the specified options[/yellow]")
+        return
 
-        if data.empty:
-            console.print("[yellow]No data found for the specified options[/yellow]")
-            return
-
-        console.print("[green]HSC vacancy data retrieved successfully[/green]")
-        console.print(f"[cyan]Rows: {len(data):,}[/cyan]")
-
-        _emit_hsc_frame(console, data, output_format, save, f"HSC Vacancies ({view})")
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export, title=f"HSC Vacancies ({view})")
 
 
 @nisra.command(name="gms")
@@ -11491,16 +6426,9 @@ def nisra_hsc_recruitment_cmd(view, period, sub, grade, output_format, force_ref
     show_default=True,
     help="Geography level; use 'none' for topics with a single NI-wide/UK-wide breakdown",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["table", "csv", "json"], case_sensitive=False),
-    default="table",
-    help="Output format (default: table)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_gms_cmd(view, cadence, topic, level, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def nisra_gms_cmd(view, cadence, topic, level, output_format, force_refresh, export):
     r"""NI General Medical Services (GMS) Statistics (BSO/FPS).
 
     \b
@@ -11537,59 +6465,49 @@ def nisra_gms_cmd(view, cadence, topic, level, output_format, force_refresh, sav
     Source:
         https://www.gov.uk/government/collections/general-medical-services-gms-statistics-for-northern-ireland
     """
-    console = Console()
     level_value = None if level == "none" else level
 
     try:
-        with console.status("[bold green]Downloading GMS statistics...[/bold green]"):
-            if view == "list-topics":
-                topics = nisra_gms.list_annual_topics() if cadence == "annual" else nisra_gms.list_quarterly_topics()
-                for topic_name, topic_level in topics:
-                    console.print(f"  {topic_name}" + (f" (level={topic_level})" if topic_level else ""))
-                return
-            if view == "list-size":
-                data = nisra_gms.get_list_size(level=level_value or "trust", force_refresh=force_refresh)
-            elif view == "registered-patients":
-                data = nisra_gms.get_registered_patients(level=level_value or "trust", force_refresh=force_refresh)
-            elif view == "gp-count":
-                data = nisra_gms.get_gp_count(level=level_value or "trust", force_refresh=force_refresh)
-            elif view == "practice-count":
-                data = nisra_gms.get_practice_count(level=level_value or "trust", force_refresh=force_refresh)
-            elif view == "funding":
-                data = nisra_gms.get_funding_per_patient(level=level_value or "trust", force_refresh=force_refresh)
-            elif view == "proximity":
-                data = nisra_gms.get_patient_proximity(level=level_value or "trust", force_refresh=force_refresh)
-            elif view == "by-practice":
-                data = (
-                    nisra_gms.get_latest_registered_patients_by_practice(force_refresh=force_refresh)
-                    if cadence == "annual"
-                    else nisra_gms.get_latest_quarterly_patients_by_practice(force_refresh=force_refresh)
-                )
-            else:
-                if not topic:
-                    raise click.UsageError("--topic is required for --view topic; see --view list-topics")
-                data = (
-                    nisra_gms.get_annual_data(topic, level_value, force_refresh=force_refresh)
-                    if cadence == "annual"
-                    else nisra_gms.get_quarterly_data(topic, level_value, force_refresh=force_refresh)
-                )
+        if view == "list-topics":
+            nisra_gms.list_annual_topics() if cadence == "annual" else nisra_gms.list_quarterly_topics()
+            return
+        if view == "list-size":
+            data = nisra_gms.get_list_size(level=level_value or "trust", force_refresh=force_refresh)
+        elif view == "registered-patients":
+            data = nisra_gms.get_registered_patients(level=level_value or "trust", force_refresh=force_refresh)
+        elif view == "gp-count":
+            data = nisra_gms.get_gp_count(level=level_value or "trust", force_refresh=force_refresh)
+        elif view == "practice-count":
+            data = nisra_gms.get_practice_count(level=level_value or "trust", force_refresh=force_refresh)
+        elif view == "funding":
+            data = nisra_gms.get_funding_per_patient(level=level_value or "trust", force_refresh=force_refresh)
+        elif view == "proximity":
+            data = nisra_gms.get_patient_proximity(level=level_value or "trust", force_refresh=force_refresh)
+        elif view == "by-practice":
+            data = (
+                nisra_gms.get_latest_registered_patients_by_practice(force_refresh=force_refresh)
+                if cadence == "annual"
+                else nisra_gms.get_latest_quarterly_patients_by_practice(force_refresh=force_refresh)
+            )
+        else:
+            if not topic:
+                raise click.UsageError("--topic is required for --view topic; see --view list-topics")
+            data = (
+                nisra_gms.get_annual_data(topic, level_value, force_refresh=force_refresh)
+                if cadence == "annual"
+                else nisra_gms.get_quarterly_data(topic, level_value, force_refresh=force_refresh)
+            )
 
         if data.empty:
-            console.print("[yellow]No data found for the specified options[/yellow]")
+            note("[yellow]No data found for the specified options[/yellow]")
             return
 
-        console.print("[green]GMS data retrieved successfully[/green]")
-        console.print(f"[cyan]Rows: {len(data):,}[/cyan]")
-
-        _emit_hsc_frame(console, data, output_format, save, f"GMS ({view})")
+        emit(data, output_format, export, title=f"GMS ({view})")
 
     except click.UsageError:
         raise
     except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
+        note(f"[bold red]Error:[/bold red] {str(e)}", style="red")
         raise click.Abort() from e
 
 
@@ -11619,16 +6537,9 @@ def nisra_gms_cmd(view, cadence, topic, level, output_format, force_refresh, sav
     help="Breakdown: quarterly activity takes trust, lgd or age_sex; quarterly practices trust or lgd; "
     "annual views trust, lgd, assembly_area or dea",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["table", "csv", "json"], case_sensitive=False),
-    default="table",
-    help="Output format (default: table)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download of the quarterly workbook even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_ophthalmic_cmd(view, measure, level, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def nisra_ophthalmic_cmd(view, measure, level, output_format, force_refresh, export):
     r"""NI General Ophthalmic Services (GOS) Statistics (BSO/FPS).
 
     \b
@@ -11665,42 +6576,26 @@ def nisra_ophthalmic_cmd(view, measure, level, output_format, force_refresh, sav
     Data source:
         https://www.gov.uk/government/collections/general-ophthalmic-services-statistics-for-northern-ireland
     """
-    console = Console()
     level_value = level.lower()
 
-    try:
-        with console.status("[bold green]Downloading ophthalmic services statistics...[/bold green]"):
-            if view == "activity":
-                data = nisra_ophthalmic.get_quarterly_activity(
-                    measure.lower(), level_value, force_refresh=force_refresh
-                )
-            elif view == "practices":
-                data = nisra_ophthalmic.get_quarterly_practices(level_value, force_refresh=force_refresh)
-            elif view == "practitioners":
-                data = nisra_ophthalmic.get_quarterly_practitioners(force_refresh=force_refresh)
-            elif view == "annual-activity":
-                data = nisra_ophthalmic.get_annual_activity(level_value)
-            elif view == "annual-practices":
-                data = nisra_ophthalmic.get_annual_practices(level_value)
-            else:
-                data = nisra_ophthalmic.get_annual_unallocated(level_value)
+    if view == "activity":
+        data = nisra_ophthalmic.get_quarterly_activity(measure.lower(), level_value, force_refresh=force_refresh)
+    elif view == "practices":
+        data = nisra_ophthalmic.get_quarterly_practices(level_value, force_refresh=force_refresh)
+    elif view == "practitioners":
+        data = nisra_ophthalmic.get_quarterly_practitioners(force_refresh=force_refresh)
+    elif view == "annual-activity":
+        data = nisra_ophthalmic.get_annual_activity(level_value)
+    elif view == "annual-practices":
+        data = nisra_ophthalmic.get_annual_practices(level_value)
+    else:
+        data = nisra_ophthalmic.get_annual_unallocated(level_value)
 
-        if data.empty:
-            console.print("[yellow]No data found for the specified options[/yellow]")
-            return
+    if data.empty:
+        note("[yellow]No data found for the specified options[/yellow]")
+        return
 
-        console.print("[green]Ophthalmic services data retrieved successfully[/green]")
-        console.print(f"[cyan]Rows: {len(data):,}[/cyan]")
-
-        _emit_hsc_frame(console, data, output_format, save, f"Ophthalmic services ({view})")
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check the --view and --level combination is one the view supports")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export, title=f"Ophthalmic services ({view})")
 
 
 @nisra.command(name="dental")
@@ -11746,16 +6641,9 @@ def nisra_ophthalmic_cmd(view, measure, level, output_format, force_refresh, sav
     show_default=True,
     help="Annual series to compare with its Northern Ireland total (--view unallocated only)",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["table", "csv", "json"], case_sensitive=False),
-    default="table",
-    help="Output format (default: table)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download of the quarterly workbook even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_dental_cmd(view, measure, level, series, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def nisra_dental_cmd(view, measure, level, series, output_format, force_refresh, export):
     r"""NI General Dental Services (GDS) Statistics (BSO/FPS).
 
     \b
@@ -11793,326 +6681,30 @@ def nisra_dental_cmd(view, measure, level, series, output_format, force_refresh,
     Data source:
         https://www.gov.uk/government/collections/general-dental-services-statistics-for-northern-ireland
     """
-    console = Console()
     level_value = level.lower()
 
-    try:
-        with console.status("[bold green]Downloading dental services statistics...[/bold green]"):
-            if view == "registrations":
-                data = nisra_dental.get_quarterly_registrations(level_value, force_refresh=force_refresh)
-            elif view == "treatments":
-                data = nisra_dental.get_quarterly_treatments(measure.lower(), level_value, force_refresh=force_refresh)
-            elif view == "practices":
-                data = nisra_dental.get_quarterly_practices(level_value, force_refresh=force_refresh)
-            elif view == "dentists":
-                data = nisra_dental.get_quarterly_dentists(level_value, force_refresh=force_refresh)
-            elif view == "annual-registrations":
-                data = nisra_dental.get_annual_registrations(level_value)
-            elif view == "annual-treatments":
-                data = nisra_dental.get_annual_treatments(level_value)
-            elif view == "annual-dentists":
-                data = nisra_dental.get_annual_dentists_and_surgeries(level_value)
-            else:
-                data = nisra_dental.get_annual_unallocated(series.lower(), level_value)
+    if view == "registrations":
+        data = nisra_dental.get_quarterly_registrations(level_value, force_refresh=force_refresh)
+    elif view == "treatments":
+        data = nisra_dental.get_quarterly_treatments(measure.lower(), level_value, force_refresh=force_refresh)
+    elif view == "practices":
+        data = nisra_dental.get_quarterly_practices(level_value, force_refresh=force_refresh)
+    elif view == "dentists":
+        data = nisra_dental.get_quarterly_dentists(level_value, force_refresh=force_refresh)
+    elif view == "annual-registrations":
+        data = nisra_dental.get_annual_registrations(level_value)
+    elif view == "annual-treatments":
+        data = nisra_dental.get_annual_treatments(level_value)
+    elif view == "annual-dentists":
+        data = nisra_dental.get_annual_dentists_and_surgeries(level_value)
+    else:
+        data = nisra_dental.get_annual_unallocated(series.lower(), level_value)
 
-        if data.empty:
-            console.print("[yellow]No data found for the specified options[/yellow]")
-            return
+    if data.empty:
+        note("[yellow]No data found for the specified options[/yellow]")
+        return
 
-        console.print("[green]Dental services data retrieved successfully[/green]")
-        console.print(f"[cyan]Rows: {len(data):,}[/cyan]")
-
-        _emit_hsc_frame(console, data, output_format, save, f"Dental services ({view})")
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check the --view and --level combination is one the view supports")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
-
-
-@nisra.command(name="quarterly-employment-survey")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["table", "csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option(
-    "--adjusted/--unadjusted",
-    default=True,
-    help="Use seasonally adjusted series (default: adjusted)",
-)
-@click.option("--year", type=int, default=None, help="Filter by year")
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_qes_cmd(output_format, adjusted, year, force_refresh, save):
-    r"""NISRA Quarterly Employment Survey (QES).
-
-    \b
-    Employee jobs in Northern Ireland by sector (manufacturing, construction,
-    services, other), Q1 1998 to present. Seasonally adjusted by default.
-
-    Examples:
-        All QES data (seasonally adjusted)::
-
-            bolster nisra quarterly-employment-survey
-
-        Unadjusted series saved as JSON::
-
-            bolster nisra quarterly-employment-survey --unadjusted --format json --save qes.json
-
-        Filter to 2024::
-
-            bolster nisra quarterly-employment-survey --year 2024
-
-    Source:
-        https://www.nisra.gov.uk/statistics/labour-market-and-social-welfare/quarterly-employment-survey
-    """
-    from bolster.data_sources.nisra import quarterly_employment_survey as qes_module
-
-    console = Console()
-    try:
-        with console.status("[bold green]Downloading NISRA Quarterly Employment Survey data..."):
-            data = qes_module.get_latest_qes(force_refresh=force_refresh, adjusted=adjusted)
-
-        if year is not None:
-            data = data[data["year"] == year]
-            if data.empty:
-                console.print(f"[yellow]No data found for year {year}[/yellow]")
-                return
-
-        console.print(f"[cyan]📊 {len(data):,} records[/cyan]")
-
-        if save:
-            if output_format == "json":
-                data.to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]✅ Saved to {save}[/green]")
-        elif output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False))
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
-
-
-@nisra.command(name="claimant-count")
-@click.option(
-    "--breakdown",
-    type=click.Choice(["headline", "age", "lgd", "pca", "ttwa"], case_sensitive=False),
-    default="headline",
-    help="Data breakdown to retrieve (default: headline)",
-)
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["table", "csv", "json"], case_sensitive=False),
-    default="table",
-    help="Output format (default: table)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_claimant_count_cmd(breakdown, output_format, force_refresh, save):
-    r"""NISRA Claimant Count statistics (UC + JSA).
-
-    \b
-    Monthly experimental statistics measuring the number of people claiming
-    Universal Credit (UC) or Jobseeker's Allowance (JSA) principally for
-    the reason of being unemployed. Data covers Northern Ireland with
-    multiple geographic and demographic breakdowns.
-
-    Breakdowns available:
-        headline    NI total by sex, seasonally adjusted + non-SA (from 1997)
-        age         NI total by age band: 16-24, 25-49, 50+ (from 2013)
-        lgd         11 Local Government Districts (current month snapshot)
-        pca         18 Parliamentary Constituency Areas (current month snapshot)
-        ttwa        10 Travel-to-Work Areas (current month snapshot)
-
-    Examples:
-        Show latest headline claimant count in a table::
-
-            bolster nisra claimant-count
-
-        Show age breakdown as CSV::
-
-            bolster nisra claimant-count --breakdown age --format csv
-
-        Save LGD data to file::
-
-            bolster nisra claimant-count --breakdown lgd --save lgd.csv
-
-        Export PCA data as JSON::
-
-            bolster nisra claimant-count --breakdown pca --format json --save pca.json
-
-    Source:
-        https://www.nisra.gov.uk/statistics/labour-market-and-social-welfare/claimant-count
-    """
-    from rich.table import Table
-
-    from bolster.data_sources.nisra import claimant_count as cc_module
-
-    console = Console()
-
-    try:
-        with console.status(f"[bold green]Downloading NISRA claimant count ({breakdown})..."):
-            data = cc_module.get_latest_claimant_count(breakdown=breakdown, force_refresh=force_refresh)
-
-        console.print(f"[green]Claimant count ({breakdown}) retrieved successfully[/green]")
-        console.print(f"[cyan]Rows: {len(data)}[/cyan]")
-
-        if not data.empty and "date" in data.columns:
-            min_date = data["date"].min()
-            max_date = data["date"].max()
-            if pd.notna(min_date) and pd.notna(max_date):
-                console.print(f"[dim]Date range: {min_date.strftime('%b %Y')} – {max_date.strftime('%b %Y')}[/dim]")
-
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    data.to_json(save, orient="records", date_format="iso", indent=2)
-                else:
-                    data.to_csv(save, index=False)
-                console.print(f"[green]Saved to: {save}[/green]")
-                return
-            except PermissionError:
-                console.print(f"[red]Error: Permission denied writing to {save}[/red]")
-                return
-            except Exception as e:
-                console.print(f"[red]Error saving file: {e}[/red]")
-                return
-
-        if output_format == "table":
-            table = Table(title=f"Claimant Count — {breakdown}", show_header=True, header_style="bold cyan")
-            for col in data.columns:
-                table.add_column(str(col))
-            for _, row in data.head(50).iterrows():
-                table.add_row(*[str(v) for v in row.values])
-            console.print(table)
-            if len(data) > 50:
-                console.print(f"\n[yellow]Showing first 50 of {len(data)} rows[/yellow]")
-
-        elif output_format == "csv":
-            click.echo(data.to_csv(index=False))
-
-        elif output_format == "json":
-            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        console.print("   - Visit NISRA website to verify data availability")
-        raise click.Abort() from e
-
-
-@nisra.command(name="armed-forces-veterans")
-@click.option(
-    "--table",
-    default="AFV001",
-    show_default=True,
-    help="Table number to show, e.g. AFV001. Use --list-tables to see the catalogue.",
-)
-@click.option("--list-tables", is_flag=True, help="List the full table catalogue and exit")
-@click.option(
-    "--geography",
-    type=click.Choice(["NI", "LGD", "HSCT"], case_sensitive=False),
-    help="Filter to a single geography level (default: all levels available for the table)",
-)
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_armed_forces_veterans_cmd(table, list_tables, geography, output_format, force_refresh, save):
-    r"""Census 2021: UK Armed Forces Veterans for Northern Ireland.
-
-    \b
-    A one-off Census 2021 topic report estimating NI's veteran population by
-    linking the Ministry of Defence's Service Leavers Database against Census
-    records. Published as 138 separate cross-tabulation tables (age, sex,
-    health, housing, employment and more) at NI, LGD and/or HSCT level.
-
-    \b
-    This is a static snapshot — the underlying data will never change, so
-    downloads are cached indefinitely.
-
-    Examples:
-        Headline veteran/non-veteran population (default table)::
-
-            bolster nisra armed-forces-veterans
-
-        See the full table catalogue::
-
-            bolster nisra armed-forces-veterans --list-tables
-
-        A specific table, filtered to one geography level::
-
-            bolster nisra armed-forces-veterans --table AFV009 --geography LGD
-
-        Save as JSON::
-
-            bolster nisra armed-forces-veterans --table AFV001 --format json --save afv001.json
-
-    Source:
-        https://www.nisra.gov.uk/publications/census-2021-uk-armed-forces-veterans-for-northern-ireland
-    """
-    from rich.table import Table
-
-    console = Console()
-
-    try:
-        if list_tables:
-            catalogue = nisra_armed_forces_veterans.list_tables(force_refresh=force_refresh)
-            table_ui = Table(title="Armed Forces Veterans — Table Catalogue", show_lines=False)
-            table_ui.add_column("Table", style="bold cyan")
-            table_ui.add_column("Title")
-            table_ui.add_column("Geographies", style="dim")
-            for _, row in catalogue.iterrows():
-                table_ui.add_row(str(row["table_number"]), str(row["table_title"]), str(row["geographies"]))
-            console.print(table_ui)
-            return
-
-        with console.status(f"[bold green]Downloading table {table}..."):
-            data = nisra_armed_forces_veterans.get_table(table, geography=geography, force_refresh=force_refresh)
-
-        console.print("[green]Armed Forces Veterans data retrieved successfully[/green]")
-        console.print(f"[cyan]Table: {table} | Rows: {len(data)}[/cyan]")
-
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export, title=f"Dental services ({view})")
 
 
 @nisra.command(name="census-health")
@@ -12131,15 +6723,8 @@ def nisra_armed_forces_veterans_cmd(table, list_tables, geography, output_format
     show_default=True,
     help="Long-term health problem or disability, or general health.",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_census_health_cmd(level, by_age_sex, measure, output_format, save):
+@output_options
+def nisra_census_health_cmd(level, by_age_sex, measure, output_format, export):
     r"""Census 2021 health and disability counts (census day 21 March 2021).
 
     \b
@@ -12162,31 +6747,16 @@ def nisra_census_health_cmd(level, by_age_sex, measure, output_format, save):
     Source:
         https://data.nisra.gov.uk/
     """
-    console = Console()
     try:
         fetch = (
             nisra_census_health.get_disability if measure == "disability" else nisra_census_health.get_general_health
         )
-        with console.status("[bold green]Downloading Census 2021 health data..."):
-            data = fetch(level=level, by_age_sex=by_age_sex)
+        data = fetch(level=level, by_age_sex=by_age_sex)
 
-        console.print(f"[cyan]Measure: {measure} | Level: {level} | Rows: {len(data)}[/cyan]")
-
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
+        emit(data, output_format, export)
 
     except Exception as e:
-        console.print(f"[red]Error: {e}[/red]")
+        note(f"[red]Error: {e}[/red]")
         raise click.ClickException(str(e)) from e
 
 
@@ -12213,16 +6783,9 @@ def nisra_census_health_cmd(level, by_age_sex, measure, output_format, save):
     help="Geography level (workbook-area supports hsct and lgd only).",
 )
 @click.option("--period", default=None, help="PxStat only: a window such as 2022-24 (error if the cube lacks it).")
-@click.option("--force-refresh", is_flag=True, help="Workbook sources: bypass caches.")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_life_expectancy_cmd(source, measure, level, period, force_refresh, output_format, save):
+@refresh_option
+@output_options
+def nisra_life_expectancy_cmd(source, measure, level, period, force_refresh, output_format, export):
     r"""Period life expectancy (rolling three-year windows) for Northern Ireland.
 
     \b
@@ -12250,33 +6813,18 @@ def nisra_life_expectancy_cmd(source, measure, level, period, force_refresh, out
     Source:
         https://www.health-ni.gov.uk/articles/life-expectancy-northern-ireland
     """
-    console = Console()
     try:
-        with console.status("[bold green]Downloading life expectancy data..."):
-            if source == "pxstat":
-                data = nisra_life_expectancy.get_life_expectancy(measure=measure, level=level, period=period)
-            elif source == "workbook-summary":
-                data = nisra_life_expectancy.get_latest_workbook_summary(force_refresh=force_refresh)
-            else:
-                data = nisra_life_expectancy.get_latest_workbook_by_geography(level=level, force_refresh=force_refresh)
-
-        console.print(f"[cyan]Source: {source} | Rows: {len(data)}[/cyan]")
-
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
+        if source == "pxstat":
+            data = nisra_life_expectancy.get_life_expectancy(measure=measure, level=level, period=period)
+        elif source == "workbook-summary":
+            data = nisra_life_expectancy.get_latest_workbook_summary(force_refresh=force_refresh)
         else:
-            click.echo(data.to_csv(index=False), nl=False)
+            data = nisra_life_expectancy.get_latest_workbook_by_geography(level=level, force_refresh=force_refresh)
+
+        emit(data, output_format, export)
 
     except Exception as e:
-        console.print(f"[red]Error: {e}[/red]")
+        note(f"[red]Error: {e}[/red]")
         raise click.ClickException(str(e)) from e
 
 
@@ -12347,209 +6895,15 @@ def nisra_pxstat_search_cmd(pattern, geography, output_format, fuzzy, no_synonym
         click.echo(data.to_csv(index=False), nl=False)
 
 
-@nisra.command(name="pxstat-describe")
-@click.argument("matrix")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format for the category listing (default: csv)",
-)
-def nisra_pxstat_describe_cmd(matrix, output_format):
-    r"""Describe one NISRA PxStat matrix.
-
-    \b
-    Prints the title, last-updated date, row count and period range to
-    stderr, then one row per dimension category (dimension, dimension_label,
-    role, code, label) to stdout. Category labels can change letter case
-    between re-publications, so key analyses on the codes.
-
-    Examples:
-        Describe weekly deaths::
-
-            bolster nisra pxstat-describe WDTHS
-
-    Source:
-        NISRA PxStat: https://data.nisra.gov.uk/
-    """
-    try:
-        info = nisra_pxstat.describe(matrix)
-    except nisra_pxstat.PxStatError as e:
-        raise click.ClickException(str(e)) from e
-
-    click.echo(f"{info.matrix}: {info.label}", err=True)
-    click.echo(
-        f"Updated: {info.updated:%Y-%m-%d} | Rows: {info.rows} | "
-        f"Periods ({info.period_dimension}): {info.period_first} to {info.period_last}",
-        err=True,
-    )
-    if output_format == "json":
-        click.echo(info.dimensions.to_json(orient="records", indent=2))
-    else:
-        click.echo(info.dimensions.to_csv(index=False), nl=False)
-
-
-@nisra.command(name="highest-qualification")
-@click.option(
-    "--topic",
-    type=click.Choice(["levels", "participation", "level-2-3"], case_sensitive=False),
-    default="levels",
-    show_default=True,
-    help="Which measure to show.",
-)
-@click.option(
-    "--breakdown",
-    default="NI",
-    show_default=True,
-    help="For --topic level-2-3: one of LEVEL_2_3_BREAKDOWNS (NI, Male, Female, age bands, Disabled, "
-    "Not_disabled, Deprivation).",
-)
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_highest_qualification_cmd(topic, breakdown, output_format, force_refresh, save):
-    r"""Highest qualification level held and participation in education/training (LFS).
-
-    \b
-    Annual Labour Force Survey release: highest qualification level held
-    (No qualifications through Level 6+) for working-age adults (16-64),
-    the lifelong learning participation indicator (25-64), and a Level 2+/
-    Level 3+ attainment breakdown by Local Government District, sex, age
-    band, disability and deprivation quintile.
-
-    Examples:
-        Qualification levels, NI and UK::
-
-            bolster nisra highest-qualification
-
-        Lifelong learning participation::
-
-            bolster nisra highest-qualification --topic participation
-
-        Level 2+/3+ attainment by LGD::
-
-            bolster nisra highest-qualification --topic level-2-3 --breakdown NI
-
-        Level 2+/3+ attainment for males, saved as JSON::
-
-            bolster nisra highest-qualification --topic level-2-3 --breakdown Male --format json --save male.json
-
-    Source:
-        https://www.nisra.gov.uk/statistics/work-pay-and-benefits/labour-force-survey
-    """
-    console = Console()
-
-    try:
-        if topic == "levels":
-            with console.status("[bold green]Downloading qualification levels..."):
-                data = nisra_highest_qualification.get_qualification_levels(force_refresh=force_refresh)
-        elif topic == "participation":
-            with console.status("[bold green]Downloading participation data..."):
-                data = nisra_highest_qualification.get_participation(force_refresh=force_refresh)
-        else:
-            with console.status(f"[bold green]Downloading Level 2/3 attainment ({breakdown})..."):
-                data = nisra_highest_qualification.get_qualified_level_2_3(breakdown, force_refresh=force_refresh)
-
-        console.print("[green]Highest qualification data retrieved successfully[/green]")
-        console.print(f"[cyan]Topic: {topic} | Rows: {len(data)}[/cyan]")
-
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
-
-
-@psni.command(name="crime")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["table", "csv", "json"], case_sensitive=False),
-    default="table",
-    help="Output format (default: table)",
-)
-@click.option("--save", help="Save data to file (specify filename)")
-def psni_crime_cmd(output_format, save):
-    r"""PSNI historical crime statistics (Apr 2001–Dec 2021).
-
-    \b
-    ⚠️  This data source is STALE. The PSNI no longer publishes the structured
-    OpenDataNI crime statistics dataset used by this module. The data covers
-    April 2001 to December 2021 only and will not be updated.
-
-    For more recent crime data, consult the PSNI's published statistical reports
-    at https://www.psni.police.uk/statistics/
-
-    \b
-    Examples:
-        bolster psni crime --format csv --save crime_history.csv
-        bolster psni crime --format json
-    """
-    from bolster.data_sources.psni import crime_statistics
-
-    console = Console()
-    try:
-        with console.status("[bold yellow]Loading historical PSNI crime data (Apr 2001–Dec 2021)..."):
-            df = crime_statistics.get_historical_crime_statistics()
-
-        console.print("[yellow]⚠️  Data covers Apr 2001–Dec 2021 only (source no longer updated)[/yellow]")
-        console.print(
-            f"[cyan]📊 {len(df):,} records across {df['year_month'].nunique() if 'year_month' in df.columns else '?'} months[/cyan]"
-        )
-
-        if save:
-            if output_format == "json":
-                df.to_json(save, orient="records", indent=2)
-            else:
-                df.to_csv(save, index=False)
-            console.print(f"[green]✅ Saved to {save}[/green]")
-        elif output_format == "json":
-            click.echo(df.to_json(orient="records", indent=2))
-        else:
-            click.echo(df.to_csv(index=False))
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        raise click.Abort() from e
-
-
 @dfc.command(name="neighbourhood-renewal")
 @click.option("--area", help="Area name as shown by --list, e.g. 'Andersonstown'; case and punctuation are ignored.")
 @click.option("--list", "list_only", is_flag=True, help="List the Neighbourhood Renewal Areas and their page URLs.")
 @click.option(
     "--all", "all_areas", is_flag=True, help="Fetch every area (36 pages of about 5 MB each; slow on a cold cache)."
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def dfc_neighbourhood_renewal_cmd(area, list_only, all_areas, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def dfc_neighbourhood_renewal_cmd(area, list_only, all_areas, output_format, force_refresh, export):
     r"""Neighbourhood Renewal Area profiles.
 
     \b
@@ -12569,50 +6923,25 @@ def dfc_neighbourhood_renewal_cmd(area, list_only, all_areas, output_format, for
 
         Every area, saved to file::
 
-            bolster dfc neighbourhood-renewal --all --save nra_profiles.csv
+            bolster dfc neighbourhood-renewal --all --export nra_profiles.csv
 
     Source:
         https://www.communities-ni.gov.uk/articles/neighbourhood-renewal-area-profiles-2026
     """
     from bolster.data_sources.dfc import neighbourhood_renewal_profiles as nra
 
-    console = Console()
-
     if sum([bool(area), list_only, all_areas]) != 1:
         raise click.UsageError("Give exactly one of --area, --list or --all.")
 
-    try:
-        if list_only:
-            areas = nra.list_areas(force_refresh=force_refresh)
-            data = pd.DataFrame({"area": list(areas), "url": list(areas.values())})
-        elif all_areas:
-            with console.status("[bold green]Downloading all 36 profiles (this takes a while)..."):
-                data = nra.get_all_area_profiles(force_refresh=force_refresh)
-        else:
-            with console.status(f"[bold green]Downloading profile for {area}..."):
-                data = nra.get_area_profile(area, force_refresh=force_refresh)
+    if list_only:
+        areas = nra.list_areas(force_refresh=force_refresh)
+        data = pd.DataFrame({"area": list(areas), "url": list(areas.values())})
+    elif all_areas:
+        data = nra.get_all_area_profiles(force_refresh=force_refresh)
+    else:
+        data = nra.get_area_profile(area, force_refresh=force_refresh)
 
-        console.print(f"[cyan]Rows: {len(data)}[/cyan]")
-
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", date_format="iso", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @dfc.command(name="child-maintenance")
@@ -12635,15 +6964,8 @@ def dfc_neighbourhood_renewal_cmd(area, list_only, all_areas, output_format, for
     help="How many releases to merge (with --historical)",
 )
 @click.option("--year", type=int, help="Filter to a single calendar year")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
+@output_options
+@refresh_option
 @click.option("--summary", is_flag=True, help="Show summary statistics instead of full data")
 def dfc_child_maintenance_cmd(
     table,
@@ -12653,7 +6975,7 @@ def dfc_child_maintenance_cmd(
     year,
     output_format,
     force_refresh,
-    save,
+    export,
     summary,
 ):
     r"""Child Maintenance Service statistics for Northern Ireland.
@@ -12685,7 +7007,7 @@ def dfc_child_maintenance_cmd(
 
         Save as CSV::
 
-            bolster dfc child-maintenance --historical --save cms.csv
+            bolster dfc child-maintenance --historical --export cms.csv
 
     Source:
         https://www.communities-ni.gov.uk/topics/child-maintenance-service-statistics
@@ -12701,20 +7023,18 @@ def dfc_child_maintenance_cmd(
         return
 
     try:
-        label = "historical" if historical else "latest"
-        with console.status(f"[bold green]Downloading Child Maintenance Service data ({label})..."):
-            if historical:
-                df = dfc_child_maintenance.get_historical_data(
-                    max_publications=max_publications, force_refresh=force_refresh
-                )
-            else:
-                df = dfc_child_maintenance.get_latest_data(force_refresh=force_refresh)
+        if historical:
+            df = dfc_child_maintenance.get_historical_data(
+                max_publications=max_publications, force_refresh=force_refresh
+            )
+        else:
+            df = dfc_child_maintenance.get_latest_data(force_refresh=force_refresh)
 
         if table != "all":
             available = dfc_child_maintenance.list_tables()
             if table not in available:
-                console.print(f"[red]Unknown table: {table}[/red]")
-                console.print(f"[yellow]Available: {', '.join(available)}[/yellow]")
+                note(f"[red]Unknown table: {table}[/red]")
+                note(f"[yellow]Available: {', '.join(available)}[/yellow]")
                 raise click.Abort()
             df = df[df["table"] == table]
 
@@ -12722,11 +7042,8 @@ def dfc_child_maintenance_cmd(
             df = df[df["year"] == year]
 
         if df.empty:
-            console.print("[yellow]No data matched those filters[/yellow]")
+            note("[yellow]No data matched those filters[/yellow]")
             return
-
-        console.print("[green]Child Maintenance Service data retrieved successfully[/green]")
-        console.print(f"[cyan]Table: {table} | Rows: {len(df)}[/cyan]")
 
         if summary:
             console.print("\n[bold]Summary:[/bold]")
@@ -12735,38 +7052,15 @@ def dfc_child_maintenance_cmd(
             for key, group in df.groupby("table"):
                 span = f"{group['date'].min():%Y-%m} to {group['date'].max():%Y-%m}"
                 console.print(f"   {key:32} {len(group):5,} rows  {span}")
-            if not save:
+            if not export:
                 return
 
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    df.astype(str).to_json(save, orient="records", indent=2)
-                else:
-                    df.to_csv(save, index=False)
-                console.print(f"[green]Saved to: {save}[/green]")
-                return
-            except PermissionError:
-                console.print(f"[red]Error: Permission denied writing to {save}[/red]")
-                return
-            except Exception as e:
-                console.print(f"[red]Error saving file: {e}[/red]")
-                return
-
-        if output_format == "json":
-            click.echo(df.astype(str).to_json(orient="records", indent=2))
-        else:
-            # Not console.print: rich wraps at the terminal width, which corrupts
-            # the CSV when the output is piped.
-            click.echo(df.to_csv(index=False), nl=False)
+        emit(df, output_format, export)
 
     except click.Abort:
         raise
     except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
+        note(f"[bold red]Error:[/bold red] {str(e)}", style="red")
         raise click.Abort() from e
 
 
@@ -12787,17 +7081,10 @@ _VACANCY_AREA_DIMENSIONS = ("annual", "lgd", "assembly-area", "hsct", "dea")
 )
 @click.option("--release", help="Factsheet release as YYYY-MM (default: latest); factsheet dimensions only")
 @click.option("--list-releases", is_flag=True, help="List the available factsheet releases and exit")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
+@output_options
+@refresh_option
 @click.option("--summary", is_flag=True, help="Show a summary instead of the full data")
-def dfc_vacancies_cmd(dimension, release, list_releases, output_format, force_refresh, save, summary):
+def dfc_vacancies_cmd(dimension, release, list_releases, output_format, force_refresh, export, summary):
     """Employment vacancies notified to the Department for Communities.
 
     Vacancy positions that employers notify to DfC through JobApplyNI. These are
@@ -12816,7 +7103,7 @@ def dfc_vacancies_cmd(dimension, release, list_releases, output_format, force_re
 
         Annual figures by district, saved as CSV::
 
-            bolster dfc vacancies --dimension lgd --save vacancies_lgd.csv
+            bolster dfc vacancies --dimension lgd --export vacancies_lgd.csv
 
         A factsheet from an earlier release::
 
@@ -12845,22 +7132,18 @@ def dfc_vacancies_cmd(dimension, release, list_releases, output_format, force_re
         raise click.UsageError("--release applies to factsheet dimensions only; annual PxStat series have no releases")
 
     try:
-        with console.status(f"[bold green]Downloading employment vacancies ({dimension})..."):
-            if dimension == "quarterly":
-                df = vacancies.get_quarterly_vacancies(release=release, force_refresh=force_refresh)
-            elif dimension == "monthly":
-                df = vacancies.get_monthly_vacancies(release=release, force_refresh=force_refresh)
-            elif dimension in _VACANCY_FACTSHEET_DIMENSIONS:
-                df = vacancies.get_vacancy_breakdown(
-                    dimension.replace("-", "_"), release=release, force_refresh=force_refresh
-                )
-            elif dimension == "annual":
-                df = vacancies.get_annual_vacancies()
-            else:
-                df = vacancies.get_vacancies_by_geography(dimension.replace("-", "_"))
-
-        console.print("[green]Employment vacancies retrieved successfully[/green]")
-        console.print(f"[cyan]Dimension: {dimension} | Rows: {len(df)}[/cyan]")
+        if dimension == "quarterly":
+            df = vacancies.get_quarterly_vacancies(release=release, force_refresh=force_refresh)
+        elif dimension == "monthly":
+            df = vacancies.get_monthly_vacancies(release=release, force_refresh=force_refresh)
+        elif dimension in _VACANCY_FACTSHEET_DIMENSIONS:
+            df = vacancies.get_vacancy_breakdown(
+                dimension.replace("-", "_"), release=release, force_refresh=force_refresh
+            )
+        elif dimension == "annual":
+            df = vacancies.get_annual_vacancies()
+        else:
+            df = vacancies.get_vacancies_by_geography(dimension.replace("-", "_"))
 
         if summary:
             console.print("\n[bold]Summary:[/bold]")
@@ -12868,38 +7151,15 @@ def dfc_vacancies_cmd(dimension, release, list_releases, output_format, force_re
             for column in ("financial_year", "quarter_start", "month"):
                 if column in df.columns:
                     console.print(f"   {column}: {df[column].min()} to {df[column].max()}")
-            if not save:
+            if not export:
                 return
 
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    df.astype(str).to_json(save, orient="records", indent=2)
-                else:
-                    df.to_csv(save, index=False)
-                console.print(f"[green]Saved to: {save}[/green]")
-                return
-            except PermissionError:
-                console.print(f"[red]Error: Permission denied writing to {save}[/red]")
-                return
-            except Exception as e:
-                console.print(f"[red]Error saving file: {e}[/red]")
-                return
-
-        if output_format == "json":
-            click.echo(df.astype(str).to_json(orient="records", indent=2))
-        else:
-            # Not console.print: rich wraps at the terminal width, which corrupts
-            # the CSV when the output is piped.
-            click.echo(df.to_csv(index=False), nl=False)
+        emit(df, output_format, export)
 
     except click.Abort:
         raise
     except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
+        note(f"[bold red]Error:[/bold red] {str(e)}", style="red")
         raise click.Abort() from e
 
 
@@ -12923,17 +7183,10 @@ def dfc_vacancies_cmd(dimension, release, list_releases, output_format, force_re
 )
 @click.option("--since", help="With --history: first release as YYYY-MM")
 @click.option("--list-releases", is_flag=True, help="List the available releases and exit")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
+@output_options
+@refresh_option
 @click.option("--summary", is_flag=True, help="Show a summary instead of the full data")
-def dfc_pip_cmd(table, release, show_history, since, list_releases, output_format, force_refresh, save, summary):
+def dfc_pip_cmd(table, release, show_history, since, list_releases, output_format, force_refresh, export, summary):
     """Personal Independence Payment (PIP) statistics from the Department for Communities.
 
     Claims in payment (rounded to 10; suppressed cells are blank) by local government
@@ -12952,7 +7205,7 @@ def dfc_pip_cmd(table, release, show_history, since, list_releases, output_forma
 
         District claims across every release since February 2023::
 
-            bolster dfc pip --table lgd --history --save pip_lgd.csv
+            bolster dfc pip --table lgd --history --export pip_lgd.csv
 
         Monthly registrations, clearances and award rates::
 
@@ -12985,20 +7238,16 @@ def dfc_pip_cmd(table, release, show_history, since, list_releases, output_forma
         raise click.UsageError("--history walks every release; use --since/--history, not --release")
 
     try:
-        with console.status(f"[bold green]Downloading PIP statistics ({table})..."):
-            if show_history:
-                df = pip.history(table.replace("-", "_"), since=since, force_refresh=force_refresh)  # type: ignore[arg-type]
-            elif table == "lgd":
-                df = pip.get_claims_by_lgd(release, force_refresh=force_refresh)
-            elif table == "age-sex":
-                df = pip.get_claims_by_age_sex(release, force_refresh=force_refresh)
-            elif table == "flows":
-                df = pip.get_monthly_flows(release, force_refresh=force_refresh)
-            else:
-                df = pip.get_award_levels(release, force_refresh=force_refresh)
-
-        console.print("[green]PIP statistics retrieved successfully[/green]")
-        console.print(f"[cyan]Table: {table} | Rows: {len(df)}[/cyan]")
+        if show_history:
+            df = pip.history(table.replace("-", "_"), since=since, force_refresh=force_refresh)  # type: ignore[arg-type]
+        elif table == "lgd":
+            df = pip.get_claims_by_lgd(release, force_refresh=force_refresh)
+        elif table == "age-sex":
+            df = pip.get_claims_by_age_sex(release, force_refresh=force_refresh)
+        elif table == "flows":
+            df = pip.get_monthly_flows(release, force_refresh=force_refresh)
+        else:
+            df = pip.get_award_levels(release, force_refresh=force_refresh)
 
         if summary:
             console.print("\n[bold]Summary:[/bold]")
@@ -13006,38 +7255,15 @@ def dfc_pip_cmd(table, release, show_history, since, list_releases, output_forma
             for column in ("release", "as_at", "month"):
                 if column in df.columns:
                     console.print(f"   {column}: {df[column].min()} to {df[column].max()}")
-            if not save:
+            if not export:
                 return
 
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    df.astype(str).to_json(save, orient="records", indent=2)
-                else:
-                    df.to_csv(save, index=False)
-                console.print(f"[green]Saved to: {save}[/green]")
-                return
-            except PermissionError:
-                console.print(f"[red]Error: Permission denied writing to {save}[/red]")
-                return
-            except Exception as e:
-                console.print(f"[red]Error saving file: {e}[/red]")
-                return
-
-        if output_format == "json":
-            click.echo(df.astype(str).to_json(orient="records", indent=2))
-        else:
-            # Not console.print: rich wraps at the terminal width, which corrupts
-            # the CSV when the output is piped.
-            click.echo(df.to_csv(index=False), nl=False)
+        emit(df, output_format, export)
 
     except click.Abort:
         raise
     except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
+        note(f"[bold red]Error:[/bold red] {str(e)}", style="red")
         raise click.Abort() from e
 
 
@@ -13089,17 +7315,10 @@ def dfc_pip_cmd(table, release, show_history, since, list_releases, output_forma
 )
 @click.option("--release", help="Release as YYYY-MM (default: latest)")
 @click.option("--list-releases", is_flag=True, help="List the available releases and exit")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
+@output_options
+@refresh_option
 @click.option("--summary", is_flag=True, help="Show a summary instead of the full data")
-def dfc_universal_credit_cmd(table, release, list_releases, output_format, force_refresh, save, summary):
+def dfc_universal_credit_cmd(table, release, list_releases, output_format, force_refresh, export, summary):
     """Universal Credit statistics from the Department for Communities.
 
     Monthly claimants and households (rounded to 10; suppressed cells are blank), by
@@ -13159,71 +7378,44 @@ def dfc_universal_credit_cmd(table, release, list_releases, output_format, force
         return
 
     try:
-        with console.status(f"[bold green]Downloading Universal Credit statistics ({table})..."):
-            if table == "lgd":
-                df = uc.get_claimants_by_lgd(release, force_refresh=force_refresh)
-            elif table == "age":
-                df = uc.get_claimants_by_age(release, force_refresh=force_refresh)
-            elif table == "age-sex":
-                df = uc.get_claimants_by_age_sex(release, force_refresh=force_refresh)
-            elif table == "move-to-uc-notifications":
-                df = uc.get_move_to_uc_notifications(release, force_refresh=force_refresh)
-            elif table == "move-to-uc-claims":
-                df = uc.get_move_to_uc_claims(release, force_refresh=force_refresh)
-            elif table == "conditionality":
-                df = uc.get_conditionality(release, force_refresh=force_refresh)
-            elif table == "lha-brma":
-                df = uc.get_lha_by_brma(release, force_refresh=force_refresh)
-            elif table.startswith("elements-"):
-                df = uc.get_additional_elements(table[9:].replace("-", "_"), release, force_refresh=force_refresh)  # type: ignore[arg-type]
-            elif table.startswith("housing-"):
-                df = uc.get_housing_support(table[8:].replace("-", "_"), release, force_refresh=force_refresh)  # type: ignore[arg-type]
-            elif table == "cap-lgd":
-                df = uc.get_benefit_cap_by_lgd(release, force_refresh=force_refresh)
-            elif table.startswith("cap-"):
-                df = uc.get_benefit_cap(table[4:].replace("-", "_"), release, force_refresh=force_refresh)  # type: ignore[arg-type]
-            else:
-                df = uc.get_series(table.replace("-", "_"), release, force_refresh=force_refresh)  # type: ignore[arg-type]
-
-        console.print("[green]Universal Credit statistics retrieved successfully[/green]")
-        console.print(f"[cyan]Table: {table} | Rows: {len(df)}[/cyan]")
+        if table == "lgd":
+            df = uc.get_claimants_by_lgd(release, force_refresh=force_refresh)
+        elif table == "age":
+            df = uc.get_claimants_by_age(release, force_refresh=force_refresh)
+        elif table == "age-sex":
+            df = uc.get_claimants_by_age_sex(release, force_refresh=force_refresh)
+        elif table == "move-to-uc-notifications":
+            df = uc.get_move_to_uc_notifications(release, force_refresh=force_refresh)
+        elif table == "move-to-uc-claims":
+            df = uc.get_move_to_uc_claims(release, force_refresh=force_refresh)
+        elif table == "conditionality":
+            df = uc.get_conditionality(release, force_refresh=force_refresh)
+        elif table == "lha-brma":
+            df = uc.get_lha_by_brma(release, force_refresh=force_refresh)
+        elif table.startswith("elements-"):
+            df = uc.get_additional_elements(table[9:].replace("-", "_"), release, force_refresh=force_refresh)  # type: ignore[arg-type]
+        elif table.startswith("housing-"):
+            df = uc.get_housing_support(table[8:].replace("-", "_"), release, force_refresh=force_refresh)  # type: ignore[arg-type]
+        elif table == "cap-lgd":
+            df = uc.get_benefit_cap_by_lgd(release, force_refresh=force_refresh)
+        elif table.startswith("cap-"):
+            df = uc.get_benefit_cap(table[4:].replace("-", "_"), release, force_refresh=force_refresh)  # type: ignore[arg-type]
+        else:
+            df = uc.get_series(table.replace("-", "_"), release, force_refresh=force_refresh)  # type: ignore[arg-type]
 
         if summary:
             console.print("\n[bold]Summary:[/bold]")
             console.print(f"   Rows: {len(df):,}")
             console.print(f"   month: {df['month'].min()} to {df['month'].max()}")
-            if not save:
+            if not export:
                 return
 
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    df.astype(str).to_json(save, orient="records", indent=2)
-                else:
-                    df.to_csv(save, index=False)
-                console.print(f"[green]Saved to: {save}[/green]")
-                return
-            except PermissionError:
-                console.print(f"[red]Error: Permission denied writing to {save}[/red]")
-                return
-            except Exception as e:
-                console.print(f"[red]Error saving file: {e}[/red]")
-                return
-
-        if output_format == "json":
-            click.echo(df.astype(str).to_json(orient="records", indent=2))
-        else:
-            # Not console.print: rich wraps at the terminal width, which corrupts
-            # the CSV when the output is piped.
-            click.echo(df.to_csv(index=False), nl=False)
+        emit(df, output_format, export)
 
     except click.Abort:
         raise
     except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
+        note(f"[bold red]Error:[/bold red] {str(e)}", style="red")
         raise click.Abort() from e
 
 
@@ -13247,18 +7439,11 @@ def dfc_universal_credit_cmd(table, release, list_releases, output_format, force
 @click.option("--list-waves", is_flag=True, help="List the survey waves of the topic and exit")
 @click.option("--list-workbooks", is_flag=True, help="List the workbooks of the wave and exit")
 @click.option("--lenient", is_flag=True, help="Skip tables with an unrecognised layout instead of stopping")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
+@output_options
+@refresh_option
 @click.option("--summary", is_flag=True, help="Show a summary instead of the full data")
 def dfc_young_people_cmd(
-    topic, year, workbook, kind, list_waves, list_workbooks, lenient, output_format, force_refresh, save, summary
+    topic, year, workbook, kind, list_waves, list_workbooks, lenient, output_format, force_refresh, export, summary
 ):
     """Young people's experience of culture, arts, heritage and sport.
 
@@ -13282,7 +7467,7 @@ def dfc_young_people_cmd(
 
         An earlier wave, saved as CSV::
 
-            bolster dfc young-people --year 2022 --save sport_2022.csv
+            bolster dfc young-people --year 2022 --export sport_2022.csv
 
         The waves available::
 
@@ -13309,20 +7494,17 @@ def dfc_young_people_cmd(
                 console.print(f"   {book['key']}  {book['name']}")
             return
 
-        with console.status(f"[bold green]Downloading young people's {topic} data ({kind})..."):
-            if kind.lower() == "comparisons":
-                df = young_people.get_wave_comparisons(
-                    topic, year=year, workbook=workbook, force_refresh=force_refresh, strict=not lenient
-                )
-            else:
-                df = young_people.get_survey_tables(
-                    topic, year=year, workbook=workbook, force_refresh=force_refresh, strict=not lenient
-                )
+        if kind.lower() == "comparisons":
+            df = young_people.get_wave_comparisons(
+                topic, year=year, workbook=workbook, force_refresh=force_refresh, strict=not lenient
+            )
+        else:
+            df = young_people.get_survey_tables(
+                topic, year=year, workbook=workbook, force_refresh=force_refresh, strict=not lenient
+            )
 
-        console.print(f"[green]Young people's {topic} data retrieved successfully[/green]")
-        console.print(f"[cyan]Kind: {kind} | Rows: {len(df)}[/cyan]")
         for skipped in df.attrs.get("skipped_tables", []):
-            console.print(f"[yellow]Skipped {skipped['workbook']} {skipped['sheet']}: {skipped['reason']}[/yellow]")
+            note(f"[yellow]Skipped {skipped['workbook']} {skipped['sheet']}: {skipped['reason']}[/yellow]")
 
         if summary:
             console.print("\n[bold]Summary:[/bold]")
@@ -13332,39 +7514,16 @@ def dfc_young_people_cmd(
                 console.print(
                     f"   Workbooks: {df['workbook'].nunique()} | Tables: {df.groupby('workbook')['table_id'].nunique().sum()}"
                 )
-            if not save:
+            if not export:
                 return
 
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    df.to_json(save, orient="records", indent=2)
-                else:
-                    df.to_csv(save, index=False)
-                console.print(f"[green]Saved to: {save}[/green]")
-                return
-            except PermissionError:
-                console.print(f"[red]Error: Permission denied writing to {save}[/red]")
-                return
-            except Exception as e:
-                console.print(f"[red]Error saving file: {e}[/red]")
-                return
-
-        if output_format == "json":
-            click.echo(df.to_json(orient="records", indent=2))
-        else:
-            # Not console.print: rich wraps at the terminal width, which corrupts
-            # the CSV when the output is piped.
-            click.echo(df.to_csv(index=False), nl=False)
+        emit(df, output_format, export)
 
     except click.Abort:
         raise
     except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        console.print("   - An older wave may use a table layout the module does not read: try --lenient")
+        note(f"[bold red]Error:[/bold red] {str(e)}", style="red")
+        note("   - An older wave may use a table layout the module does not read: try --lenient")
         raise click.Abort() from e
 
 
@@ -13382,16 +7541,9 @@ def dfc_young_people_cmd(
 )
 @click.option("--release", help="Release as YYYY-MM, such as 2026-08 (default: latest)")
 @click.option("--list", "list_only", is_flag=True, help="List the benefits and their tables, then exit")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def dfc_benefit_durations_cmd(benefit, dataset, release, list_only, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def dfc_benefit_durations_cmd(benefit, dataset, release, list_only, output_format, force_refresh, export):
     """How long benefit claimants have been claiming, and claimants by extract date.
 
     Reads the Department for Communities Benefit Statistics Summary workbooks (duration
@@ -13423,11 +7575,8 @@ def dfc_benefit_durations_cmd(benefit, dataset, release, list_only, output_forma
     Source:
         https://www.communities-ni.gov.uk/articles/benefits-statistics-summary
     """
-    from rich.console import Console
-
     from bolster.data_sources.dfc import benefit_statistics_summary as bss
 
-    console = Console()
     try:
         if list_only:
             click.echo(bss.list_benefits().to_csv(index=False), nl=False)
@@ -13437,34 +7586,23 @@ def dfc_benefit_durations_cmd(benefit, dataset, release, list_only, output_forma
         if dataset in ("duration", "retained") and not benefit:
             raise click.UsageError("--benefit is required for this dataset (see --list)")
 
-        with console.status("[bold green]Downloading benefit statistics..."):
-            if dataset == "duration":
-                df = bss.get_duration_of_claim(benefit, release=release, force_refresh=force_refresh)
-            elif dataset == "retained":
-                df = bss.retained_share(benefit, release=release, force_refresh=force_refresh)
-            elif dataset == "extract-dates":
-                df = bss.get_claimants_by_extract_date(benefit, force_refresh=force_refresh)
-            else:
-                df = bss.get_esa_duration_snapshot(
-                    by=dataset.removeprefix("esa-"), release=release, force_refresh=force_refresh
-                )
-
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                df.to_json(save, orient="records", indent=2, date_format="iso")
-            else:
-                df.to_csv(save, index=False)
-            console.print(f"[green]Saved {len(df)} rows to: {save}[/green]")
-        elif output_format == "json":
-            click.echo(df.to_json(orient="records", indent=2, date_format="iso"))
+        if dataset == "duration":
+            df = bss.get_duration_of_claim(benefit, release=release, force_refresh=force_refresh)
+        elif dataset == "retained":
+            df = bss.retained_share(benefit, release=release, force_refresh=force_refresh)
+        elif dataset == "extract-dates":
+            df = bss.get_claimants_by_extract_date(benefit, force_refresh=force_refresh)
         else:
-            # Not console.print: rich wraps at the terminal width, which corrupts piped CSV.
-            click.echo(df.to_csv(index=False), nl=False)
+            df = bss.get_esa_duration_snapshot(
+                by=dataset.removeprefix("esa-"), release=release, force_refresh=force_refresh
+            )
+
+        emit(df, output_format, export)
 
     except click.UsageError:
         raise
     except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
+        note(f"[bold red]Error:[/bold red] {e}", style="red")
         raise click.Abort() from e
 
 
@@ -13475,80 +7613,6 @@ _PENSION_CREDIT_DATASETS = {
     "lgd": "get_take_up_by_lgd",
     "unclaimed-bands": "get_unclaimed_amount_bands",
 }
-
-
-@dfc.command(name="pension-credit-takeup")
-@click.option(
-    "--dataset",
-    type=click.Choice([*_PENSION_CREDIT_DATASETS, "tables"], case_sensitive=False),
-    default="national",
-    show_default=True,
-    help="national: take-up by year (Tables 1-2). family-type, age, lgd, unclaimed-bands: latest year "
-    "(Tables 3-6). tables: list the workbook's tables",
-)
-@click.option("--year", type=int, help="Financial year start, such as 2023 for 2023/24 (default: every year published)")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def dfc_pension_credit_takeup_cmd(dataset, year, output_format, force_refresh, save):
-    r"""Pension Credit take-up estimates for Northern Ireland (Department for Communities).
-
-    Annual estimates of the share of people entitled to Pension Credit who claim it, by caseload and by
-    expenditure. Rates are fractions, amounts are pounds per week, and only point estimates are published.
-    These are Official Statistics in Development: earlier years are revised in each edition.
-
-    \b
-    Examples:
-
-        National take-up for every year in the latest edition::
-
-            bolster dfc pension-credit-takeup
-
-        Take-up by Local Government District::
-
-            bolster dfc pension-credit-takeup --dataset lgd
-
-        The workbook's tables::
-
-            bolster dfc pension-credit-takeup --dataset tables
-
-    Source:
-        https://www.communities-ni.gov.uk/articles/pension-credit-statistics
-    """
-    from rich.console import Console
-
-    from bolster.data_sources.dfc import pension_credit_takeup as pc
-
-    console = Console()
-    try:
-        dataset = dataset.lower()
-        with console.status("[bold green]Downloading Pension Credit take-up estimates..."):
-            if dataset == "tables":
-                df = pc.list_tables(force_refresh=force_refresh)
-            else:
-                df = getattr(pc, _PENSION_CREDIT_DATASETS[dataset])(year=year, force_refresh=force_refresh)
-
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                df.to_json(save, orient="records", indent=2)
-            else:
-                df.to_csv(save, index=False)
-            console.print(f"[green]Saved {len(df)} rows to: {save}[/green]")
-        elif output_format == "json":
-            click.echo(df.to_json(orient="records", indent=2))
-        else:
-            # Not console.print: rich wraps at the terminal width, which corrupts piped CSV.
-            click.echo(df.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
-        raise click.Abort() from e
 
 
 _GAMBLING_DATASETS = ("licences", "industry")
@@ -13567,18 +7631,11 @@ _GAMBLING_DATASETS = ("licences", "industry")
 @click.option("--list-releases", is_flag=True, help="List the available release years and exit")
 @click.option("--category", help="Licences only: keep one category, e.g. bingo_clubs")
 @click.option("--series", help="Industry only: keep one series, e.g. land_based_turnover")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
+@output_options
+@refresh_option
 @click.option("--summary", is_flag=True, help="Show a summary instead of the full data")
 def dfc_gambling_cmd(
-    dataset, release_year, all_releases, list_releases, category, series, output_format, force_refresh, save, summary
+    dataset, release_year, all_releases, list_releases, category, series, output_format, force_refresh, export, summary
 ):
     """Northern Ireland gambling licensing and industry data.
 
@@ -13600,7 +7657,7 @@ def dfc_gambling_cmd(
 
         Industry series, saved as CSV::
 
-            bolster dfc gambling --dataset industry --save gambling_industry.csv
+            bolster dfc gambling --dataset industry --export gambling_industry.csv
 
         Turnover as published in every release, to see revisions::
 
@@ -13637,58 +7694,31 @@ def dfc_gambling_cmd(
         raise click.UsageError(f"Unknown series {series!r}; choose from {gambling.list_series()}")
 
     try:
-        with console.status(f"[bold green]Downloading gambling {dataset} data..."):
-            if all_releases:
-                df = gambling.get_all_releases(force_refresh=force_refresh)[dataset]
-            elif dataset == "licences":
-                df = gambling.get_licences(release_year, force_refresh=force_refresh)
-            else:
-                df = gambling.get_industry(release_year, force_refresh=force_refresh)
-            if category:
-                df = df[df["category"] == category]
-            if series:
-                df = df[df["series"] == series]
-
-        console.print("[green]Gambling data retrieved successfully[/green]")
-        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(df)}[/cyan]")
+        if all_releases:
+            df = gambling.get_all_releases(force_refresh=force_refresh)[dataset]
+        elif dataset == "licences":
+            df = gambling.get_licences(release_year, force_refresh=force_refresh)
+        else:
+            df = gambling.get_industry(release_year, force_refresh=force_refresh)
+        if category:
+            df = df[df["category"] == category]
+        if series:
+            df = df[df["series"] == series]
 
         if summary:
             console.print("\n[bold]Summary:[/bold]")
             console.print(f"   Rows: {len(df):,}")
             console.print(f"   Releases: {sorted(df['release'].unique().tolist())}")
             console.print(f"   Years: {df['year'].min()} to {df['year'].max()}")
-            if not save:
+            if not export:
                 return
 
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    df.astype(str).to_json(save, orient="records", indent=2)
-                else:
-                    df.to_csv(save, index=False)
-                console.print(f"[green]Saved to: {save}[/green]")
-                return
-            except PermissionError:
-                console.print(f"[red]Error: Permission denied writing to {save}[/red]")
-                return
-            except Exception as e:
-                console.print(f"[red]Error saving file: {e}[/red]")
-                return
-
-        if output_format == "json":
-            click.echo(df.astype(str).to_json(orient="records", indent=2))
-        else:
-            # Not console.print: rich wraps at the terminal width, which corrupts
-            # the CSV when the output is piped.
-            click.echo(df.to_csv(index=False), nl=False)
+        emit(df, output_format, export)
 
     except click.Abort:
         raise
     except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
+        note(f"[bold red]Error:[/bold red] {str(e)}", style="red")
         raise click.Abort() from e
 
 
@@ -13700,325 +7730,6 @@ def education():
     Ireland (DE NI), including pupil suspension and expulsion statistics.
     """
     pass
-
-
-@education.command(name="suspensions")
-@click.option("--year", default=None, help="Filter by academic year (e.g. '2023/24')")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-@click.option("--summary", is_flag=True, help="Show summary statistics instead of full data")
-def education_suspensions_cmd(year, output_format, force_refresh, save, summary):
-    r"""NI Pupil Suspensions and Expulsions (Department of Education).
-
-    \b
-    Annual suspension statistics for pupils of compulsory school age in
-    Northern Ireland, covering 2011/12 to present.
-
-    Examples:
-        Full suspension time series::
-
-            bolster education suspensions
-
-        Filter to a single academic year::
-
-            bolster education suspensions --year 2023/24
-
-        Summary overview::
-
-            bolster education suspensions --summary
-
-        Save as CSV::
-
-            bolster education suspensions --save suspensions.csv
-
-    Source:
-        https://www.education-ni.gov.uk/articles/pupil-suspensions-and-expulsions
-    """
-    from rich.console import Console
-
-    console = Console()
-
-    try:
-        with console.status("[bold green]Downloading NI pupil suspensions data..."):
-            data = education_suspensions.get_latest_suspensions(force_refresh=force_refresh)
-
-        if year is not None:
-            data = data[data["academic_year"] == year]
-            if data.empty:
-                console.print(f"[yellow]No data found for academic year '{year}'[/yellow]")
-                return
-
-        console.print("[green]Pupil suspensions data retrieved successfully[/green]")
-        console.print(f"[cyan]Rows: {len(data)}[/cyan]")
-        if not data.empty:
-            console.print(f"[dim]Coverage: {data['academic_year'].iloc[0]} to {data['academic_year'].iloc[-1]}[/dim]")
-
-        if summary:
-            latest = data.iloc[-1]
-            console.print("\n[bold]Latest year:[/bold]")
-            console.print(f"   Academic year: {latest['academic_year']}")
-            console.print(f"   Pupils suspended: {latest['pupils_suspended']:,}")
-            pct = latest["pct_pupils_suspended"]
-            if pct is not None and not pd.isna(pct):
-                console.print(f"   Percentage suspended: {pct:.1%}")
-            if not save:
-                return
-
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    data.to_json(save, orient="records", indent=2)
-                else:
-                    data.to_csv(save, index=False)
-                console.print(f"[green]Saved to: {save}[/green]")
-                return
-            except PermissionError:
-                console.print(f"[red]Error: Permission denied writing to {save}[/red]")
-                return
-            except Exception as e:
-                console.print(f"[red]Error saving file: {e}[/red]")
-                return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
-
-
-@dfe.command(name="apprenticeships-ni")
-@click.option(
-    "--dataset",
-    type=click.Choice(
-        [
-            "lgd",
-            "assembly-area",
-            "lgd-by-type",
-            "stem",
-            "bulletin-starts-level",
-            "bulletin-starts-provider",
-            "bulletin-quarterly",
-            "bulletin-lgd",
-            "bulletin-constituency",
-        ],
-        case_sensitive=False,
-    ),
-    default="lgd",
-    show_default=True,
-    help="lgd: occupancy by district and level. assembly-area: occupancy by Assembly Area and level. "
-    "lgd-by-type: ApprenticeshipsNI plus HLA starts and occupancy by district. stem: narrow-STEM by sex. "
-    "bulletin-*: tables from the latest Excel bulletin (starts by level or provider, quarterly participants, "
-    "participants by district or constituency).",
-)
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Bypass the cache (bulletin-* datasets)")
-@click.option("--save", help="Save data to file (specify filename)")
-def dfe_apprenticeships_ni_cmd(dataset, output_format, force_refresh, save):
-    r"""ApprenticeshipsNI statistics from NISRA PxStat and the DfE Excel bulletin.
-
-    \b
-    Department for the Economy ApprenticeshipsNI occupancy by district,
-    Assembly Area and level, the combined ApprenticeshipsNI/HLA starts
-    and STEM-by-sex series, and starts and participants tables from the
-    latest bulletin workbook.
-
-    Examples:
-        Occupancy by district and level::
-
-            bolster dfe apprenticeships-ni
-
-        Narrow-STEM apprenticeships by sex::
-
-            bolster dfe apprenticeships-ni --dataset stem
-
-        Participants by parliamentary constituency in the latest quarter::
-
-            bolster dfe apprenticeships-ni --dataset bulletin-constituency
-
-    Source:
-        https://www.economy-ni.gov.uk/articles/apprenticeshipsni-statistics
-    """
-    from bolster.data_sources.dfe import apprenticeships_ni as ani
-
-    console = Console()
-
-    getters = {
-        "lgd": ani.get_occupancy_by_lgd,
-        "assembly-area": ani.get_occupancy_by_assembly_area,
-        "lgd-by-type": ani.get_by_lgd_and_type,
-        "stem": ani.get_stem_by_sex,
-    }
-    bulletin_getters = {
-        "bulletin-starts-level": ani.get_bulletin_starts_by_level,
-        "bulletin-starts-provider": ani.get_bulletin_starts_by_provider,
-        "bulletin-quarterly": ani.get_participants_by_quarter,
-        "bulletin-lgd": ani.get_participants_by_lgd,
-        "bulletin-constituency": ani.get_participants_by_constituency,
-    }
-
-    try:
-        with console.status(f"[bold green]Fetching ApprenticeshipsNI ({dataset})..."):
-            if dataset in bulletin_getters:
-                data = bulletin_getters[dataset](force_refresh=force_refresh)
-            else:
-                data = getters[dataset]()
-
-        console.print("[green]ApprenticeshipsNI data retrieved successfully[/green]")
-        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
-
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", date_format="iso", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        raise click.Abort() from e
-
-
-@dfe.command(name="traineeships-ni")
-@click.option(
-    "--dataset",
-    type=click.Choice(
-        [
-            "starts-college",
-            "starts-sex",
-            "starts-age-group",
-            "starts-stem",
-            "starts-deprivation",
-            "starts-lgd",
-            "starts-programme-length",
-            "participants-sex",
-            "participants-lgd",
-            "participants-dependants",
-            "participants-disability",
-            "participants-ethnicity",
-            "participants-marital-status",
-            "participants-religion-brought-up",
-            "participants-religious-belief",
-            "participants-sexual-orientation",
-            "leaving-reasons",
-            "performance",
-            "performance-vocational",
-            "performance-essential-skills",
-            "tables",
-        ],
-        case_sensitive=False,
-    ),
-    default="starts-sex",
-    show_default=True,
-    help="starts-*: starts by FE college, sex, age group, STEM, deprivation quintile, district or programme "
-    "length. participants-*: participants by sex, district or equality group. leaving-reasons: grouped reasons "
-    "for leaving. performance*: final year retention, achievement and success rates. tables: list the "
-    "workbook's tables.",
-)
-@click.option("--year", help="Academic year to keep, e.g. 2025/26 (an unpublished year is an error)")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Bypass the page and download caches")
-@click.option("--save", help="Save data to file (specify filename)")
-def dfe_traineeships_ni_cmd(dataset, year, output_format, force_refresh, save):
-    r"""Traineeships (Level 2) statistics from the DfE Excel tables.
-
-    \b
-    Department for the Economy Traineeships (Level 2) starts, participants,
-    reasons for leaving and final year performance, read from the latest
-    academic-year workbook.
-
-    Examples:
-        Starts by sex for every published academic year::
-
-            bolster dfe traineeships-ni
-
-        Starts by district in 2025/26::
-
-            bolster dfe traineeships-ni --dataset starts-lgd --year 2025/26
-
-    Source:
-        https://www.economy-ni.gov.uk/articles/traineeships-level-2-ni-statistics
-    """
-    from bolster.data_sources.dfe import traineeships_ni as tni
-
-    console = Console()
-
-    try:
-        with console.status(f"[bold green]Fetching Traineeships ({dataset})..."):
-            if dataset == "tables":
-                data = tni.list_tables(force_refresh=force_refresh)
-            elif dataset == "leaving-reasons":
-                data = tni.get_leaving_reasons(academic_year=year, force_refresh=force_refresh)
-            elif dataset == "performance":
-                data = tni.get_performance_rates(force_refresh=force_refresh)
-            elif dataset == "performance-vocational":
-                data = tni.get_vocational_performance_rates(force_refresh=force_refresh)
-            elif dataset == "performance-essential-skills":
-                data = tni.get_essential_skills_performance(force_refresh=force_refresh)
-            elif dataset.startswith("participants-"):
-                data = tni.get_participants_by(
-                    dataset.removeprefix("participants-").replace("-", "_"),
-                    academic_year=year,
-                    force_refresh=force_refresh,
-                )
-            else:
-                data = tni.get_starts_by(
-                    dataset.removeprefix("starts-").replace("-", "_"), academic_year=year, force_refresh=force_refresh
-                )
-
-        console.print("[green]Traineeships data retrieved successfully[/green]")
-        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
-
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", date_format="iso", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        raise click.Abort() from e
 
 
 @dfe.command(name="further-education-activity")
@@ -14055,16 +7766,9 @@ def dfe_traineeships_ni_cmd(dataset, year, output_format, force_refresh, save):
         "college-level tables (college-*), which include 2025/26."
     ),
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Bypass the cache (college-* datasets)")
-@click.option("--save", help="Save data to file (specify filename)")
-def dfe_further_education_activity_cmd(dataset, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def dfe_further_education_activity_cmd(dataset, output_format, force_refresh, export):
     r"""Further Education sector activity from NISRA PxStat and the DfE Excel bulletin.
 
     \b
@@ -14091,8 +7795,6 @@ def dfe_further_education_activity_cmd(dataset, output_format, force_refresh, sa
     """
     from bolster.data_sources.dfe import further_education_activity as fea
 
-    console = Console()
-
     getters = {
         "enrolments-lgd": fea.get_enrolments_by_lgd,
         "enrolments-assembly-area": fea.get_enrolments_by_assembly_area,
@@ -14116,352 +7818,9 @@ def dfe_further_education_activity_cmd(dataset, output_format, force_refresh, sa
         "college-performance": fea.get_college_performance,
     }
 
-    try:
-        with console.status(f"[bold green]Fetching FE sector activity ({dataset})..."):
-            if dataset in bulletin_getters:
-                data = bulletin_getters[dataset](force_refresh=force_refresh)
-            else:
-                data = getters[dataset]()
+    data = bulletin_getters[dataset](force_refresh=force_refresh) if dataset in bulletin_getters else getters[dataset]()
 
-        console.print("[green]FE sector activity data retrieved successfully[/green]")
-        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
-
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", date_format="iso", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        raise click.Abort() from e
-
-
-@dfe.command(name="further-education-outcomes")
-@click.option(
-    "--dataset",
-    type=click.Choice(["outcomes", "lgd", "work-quality"], case_sensitive=False),
-    default="outcomes",
-    show_default=True,
-    help="outcomes: what leavers did next. lgd: where employed leavers work. work-quality: permanent contract, "
-    "guaranteed hours, Real Living Wage.",
-)
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def dfe_further_education_outcomes_cmd(dataset, output_format, force_refresh, save):
-    r"""Further Education Outcomes: what college leavers went on to do.
-
-    \b
-    Annual Department for the Economy survey of FE college leavers,
-    published as an interactive datavis report; the data is read from the
-    files embedded in each figure.
-
-    Examples:
-        What leavers did next::
-
-            bolster dfe further-education-outcomes
-
-        Where employed leavers work::
-
-            bolster dfe further-education-outcomes --dataset lgd
-
-    Source:
-        https://www.economy-ni.gov.uk/publications/further-education-outcomes-202425
-    """
-    from bolster.data_sources.dfe import further_education_outcomes as feo
-
-    console = Console()
-
-    getters = {
-        "outcomes": feo.get_leaver_outcomes,
-        "lgd": feo.get_leavers_working_by_lgd,
-        "work-quality": feo.get_work_quality_indicators,
-    }
-
-    try:
-        with console.status(f"[bold green]Downloading FE outcomes ({dataset})..."):
-            data = getters[dataset](force_refresh=force_refresh)
-
-        console.print("[green]FE outcomes retrieved successfully[/green]")
-        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
-
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", date_format="iso", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
-
-
-@dfe.command(name="enrolments")
-@click.option(
-    "--topic",
-    type=click.Choice(["ni-domiciled", "ni-heis"], case_sensitive=False),
-    default="ni-domiciled",
-    show_default=True,
-    help="ni-domiciled: NI-domiciled students at any UK HEI. ni-heis: all enrolments at NI's own HEIs.",
-)
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def dfe_enrolments_cmd(topic, output_format, force_refresh, save):
-    r"""Enrolments at UK Higher Education Institutions: NI Analysis.
-
-    \b
-    Annual DfE bulletin, sourced from HESA: NI-domiciled students enrolled
-    at any UK HEI (by level, mode and location), and all enrolments at NI's
-    own HEIs regardless of domicile (by level, mode and country of
-    domicile). Academic years 2015/16 to present.
-
-    Examples:
-        NI-domiciled students at any UK HEI::
-
-            bolster dfe enrolments
-
-        All enrolments at NI's own HEIs, by domicile::
-
-            bolster dfe enrolments --topic ni-heis
-
-        Save as JSON::
-
-            bolster dfe enrolments --topic ni-heis --format json --save ni_heis.json
-
-    Source:
-        https://www.economy-ni.gov.uk/articles/higher-education-enrolments
-    """
-    console = Console()
-
-    try:
-        with console.status(f"[bold green]Downloading enrolments data ({topic})..."):
-            if topic == "ni-domiciled":
-                data = dfe_higher_education_enrolments.get_ni_domiciled_enrolments(force_refresh=force_refresh)
-            else:
-                data = dfe_higher_education_enrolments.get_ni_hei_enrolments(force_refresh=force_refresh)
-
-        console.print("[green]Enrolments data retrieved successfully[/green]")
-        console.print(f"[cyan]Topic: {topic} | Rows: {len(data)}[/cyan]")
-
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
-
-
-@dfe.command(name="qualifications")
-@click.option(
-    "--topic",
-    type=click.Choice(["ni-domiciled", "ni-heis"], case_sensitive=False),
-    default="ni-domiciled",
-    show_default=True,
-    help="ni-domiciled: NI-domiciled students gaining qualifications at any UK HEI. "
-    "ni-heis: all qualifications gained at NI's own HEIs.",
-)
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def dfe_qualifications_cmd(topic, output_format, force_refresh, save):
-    r"""Qualifications gained at UK Higher Education Institutions: NI Analysis.
-
-    \b
-    Annual DfE bulletin, sourced from HESA -- the direct companion to
-    `bolster dfe enrolments`: NI-domiciled students gaining qualifications
-    at any UK HEI (by level, mode and location), and all qualifications
-    gained at NI's own HEIs regardless of domicile (by level, mode and
-    country of domicile). Academic years 2015/16 to present.
-
-    Examples:
-        NI-domiciled students at any UK HEI::
-
-            bolster dfe qualifications
-
-        All qualifications gained at NI's own HEIs, by domicile::
-
-            bolster dfe qualifications --topic ni-heis
-
-        Save as JSON::
-
-            bolster dfe qualifications --topic ni-heis --format json --save ni_heis.json
-
-    Source:
-        https://www.economy-ni.gov.uk/articles/higher-education-qualifications
-    """
-    console = Console()
-
-    try:
-        with console.status(f"[bold green]Downloading qualifications data ({topic})..."):
-            if topic == "ni-domiciled":
-                data = dfe_higher_education_qualifications.get_ni_domiciled_qualifications(force_refresh=force_refresh)
-            else:
-                data = dfe_higher_education_qualifications.get_ni_hei_qualifications(force_refresh=force_refresh)
-
-        console.print("[green]Qualifications data retrieved successfully[/green]")
-        console.print(f"[cyan]Topic: {topic} | Rows: {len(data)}[/cyan]")
-
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
-
-
-@dfe.command(name="apprenticeships")
-@click.option(
-    "--table",
-    default="A2",
-    show_default=True,
-    help="Table id to show, e.g. A2. Use --list-tables to see the catalogue.",
-)
-@click.option("--list-tables", is_flag=True, help="List the full table catalogue and exit")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def dfe_apprenticeships_cmd(table, list_tables, output_format, force_refresh, save):
-    r"""Higher Level Apprenticeships (HLA) in Higher Education Institutions NI.
-
-    \b
-    Annual DfE bulletin: HLA (Level 6/7 apprenticeship) starts, participants
-    and qualifiers in NI HEIs since 2018/19, published as 29 tables (A =
-    starts, B = participants, C = qualifiers, S = supplementary
-    demographics for the latest year only) -- by provider, sex, age,
-    level, subject, STEM indicator, deprivation quintile, LGD and
-    Parliamentary Constituency.
-
-    Examples:
-        Starts by sex (default table)::
-
-            bolster dfe apprenticeships
-
-        See the full table catalogue::
-
-            bolster dfe apprenticeships --list-tables
-
-        NI-domiciled starts by Local Government District::
-
-            bolster dfe apprenticeships --table A8
-
-        Qualifiers, saved as JSON::
-
-            bolster dfe apprenticeships --table C1 --format json --save qualifiers.json
-
-    Source:
-        https://www.economy-ni.gov.uk/articles/higher-level-apprenticeships-northern-ireland-heis-statistical-fact-sheets
-    """
-    from rich.table import Table
-
-    console = Console()
-
-    try:
-        if list_tables:
-            catalogue = dfe_higher_level_apprenticeships.list_tables(force_refresh=force_refresh)
-            table_ui = Table(title="Higher Level Apprenticeships — Table Catalogue", show_lines=False)
-            table_ui.add_column("Table", style="bold cyan")
-            table_ui.add_column("Title")
-            for _, row in catalogue.iterrows():
-                table_ui.add_row(str(row["table_id"]), str(row["title"]))
-            console.print(table_ui)
-            return
-
-        with console.status(f"[bold green]Downloading table {table}..."):
-            data = dfe_higher_level_apprenticeships.get_table(table, force_refresh=force_refresh)
-
-        console.print("[green]HLA data retrieved successfully[/green]")
-        console.print(f"[cyan]Table: {table} | Rows: {len(data)}[/cyan]")
-
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @cli.group(name="dfi")
@@ -14490,17 +7849,10 @@ def dfi():
 )
 @click.option("--question", help="Filter to questions containing this text (case-insensitive)")
 @click.option("--list-questions", is_flag=True, help="List available questions and exit")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
+@output_options
+@refresh_option
 @click.option("--summary", is_flag=True, help="Show summary statistics instead of full data")
-def dfi_school_travel_cmd(table, breakdown, question, list_questions, output_format, force_refresh, save, summary):
+def dfi_school_travel_cmd(table, breakdown, question, list_questions, output_format, force_refresh, export, summary):
     r"""YPBAS: travel to and from school.
 
     \b
@@ -14533,265 +7885,41 @@ def dfi_school_travel_cmd(table, breakdown, question, list_questions, output_for
 
     console = Console()
 
-    try:
-        if list_questions:
-            with console.status("[bold green]Downloading YPBAS school travel data..."):
-                questions = dfi_school_travel.list_questions(force_refresh=force_refresh)
-            for text in questions:
-                click.echo(text)
-            return
+    if list_questions:
+        questions = dfi_school_travel.list_questions(force_refresh=force_refresh)
+        for text in questions:
+            click.echo(text)
+        return
 
-        with console.status("[bold green]Downloading YPBAS school travel data..."):
-            if table == "trend":
-                data = dfi_school_travel.get_trend_data(force_refresh=force_refresh)
-            else:
-                data = dfi_school_travel.get_latest_data(force_refresh=force_refresh)
+    if table == "trend":
+        data = dfi_school_travel.get_trend_data(force_refresh=force_refresh)
+    else:
+        data = dfi_school_travel.get_latest_data(force_refresh=force_refresh)
 
-        if breakdown and table == "detail":
-            data = data[data["breakdown_type"] == breakdown.lower()]
+    if breakdown and table == "detail":
+        data = data[data["breakdown_type"] == breakdown.lower()]
 
-        if question:
-            data = data[data["question"].str.contains(question, case=False, na=False)]
+    if question:
+        data = data[data["question"].str.contains(question, case=False, na=False)]
 
-        if data.empty:
-            console.print("[yellow]No rows match those filters[/yellow]")
-            return
+    if data.empty:
+        note("[yellow]No rows match those filters[/yellow]")
+        return
 
-        console.print("[green]School travel data retrieved successfully[/green]")
-        console.print(f"[cyan]Table: {table} | Rows: {len(data)}[/cyan]")
-
-        if summary:
-            console.print("\n[bold]Summary:[/bold]")
-            console.print(f"   Questions: {data['question'].nunique()}")
-            if table == "trend":
-                years = sorted(data["survey_year"].unique().tolist())
-                console.print(f"   Survey years: {', '.join(str(y) for y in years)}")
-            else:
-                console.print(f"   Survey year: {int(data['survey_year'].iloc[0])}")
-                console.print(f"   Breakdowns: {', '.join(sorted(data['breakdown'].unique()))}")
-                console.print(f"   Suppressed cells: {int(data['suppressed'].sum())}")
-            if not save:
-                return
-
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    data.astype(str).to_json(save, orient="records", indent=2)
-                else:
-                    data.to_csv(save, index=False)
-                console.print(f"[green]Saved to: {save}[/green]")
-                return
-            except PermissionError:
-                console.print(f"[red]Error: Permission denied writing to {save}[/red]")
-                return
-            except Exception as e:
-                console.print(f"[red]Error saving file: {e}[/red]")
-                return
-
-        if output_format == "json":
-            click.echo(data.astype(str).to_json(orient="records", indent=2))
+    if summary:
+        console.print("\n[bold]Summary:[/bold]")
+        console.print(f"   Questions: {data['question'].nunique()}")
+        if table == "trend":
+            years = sorted(data["survey_year"].unique().tolist())
+            console.print(f"   Survey years: {', '.join(str(y) for y in years)}")
         else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
-
-
-@dfi.command(name="ev-attitudes")
-@click.option(
-    "--dataset",
-    type=click.Choice(
-        [
-            "car-access",
-            "ev-ownership",
-            "purchase-likelihood",
-            "purchase-timing",
-            "encouragers",
-            "discouragers",
-            "charge-point-distance",
-        ],
-        case_sensitive=False,
-    ),
-    default="purchase-likelihood",
-    show_default=True,
-    help="car-access: own or have access to a car/van. ev-ownership: owned an electric vehicle. "
-    "purchase-likelihood: likelihood of buying one next. purchase-timing: when a purchase is likely. "
-    "encouragers / discouragers: options that would encourage / discourage a purchase. "
-    "charge-point-distance: furthest respondents would travel to a public charge point.",
-)
-@click.option("--survey-year", help="Keep one survey year, e.g. 2025/26 (error if not published)")
-@click.option("--breakdown", help="Keep one breakdown: all, age, sex, settlement, lgd, deprivation, disability, year")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Bypass cached pages and downloads")
-@click.option("--save", help="Save data to file (specify filename)")
-def dfi_ev_attitudes_cmd(dataset, survey_year, breakdown, output_format, force_refresh, save):
-    r"""Attitudes towards electric vehicles (Continuous Household Survey).
-
-    \b
-    Percentage of respondents giving each answer, with the unweighted base,
-    by age, sex, rural/urban, district, deprivation quintile and disability.
-    The workbook publishes no confidence intervals; cells suppressed for
-    disclosure are blank, never zero.
-
-    Examples:
-        Likelihood of buying an electric vehicle next::
-
-            bolster dfi ev-attitudes
-
-        Distance to a public charge point by district::
-
-            bolster dfi ev-attitudes --dataset charge-point-distance --breakdown lgd
-
-    Source:
-        https://www.infrastructure-ni.gov.uk/publications/attitudes-towards-electric-vehicles-northern-ireland-202526
-    """
-    from rich.console import Console
-
-    console = Console()
-    getters = {
-        "car-access": dfi_ev_attitudes.get_car_access,
-        "ev-ownership": dfi_ev_attitudes.get_ev_ownership,
-        "purchase-likelihood": dfi_ev_attitudes.get_purchase_likelihood,
-        "purchase-timing": dfi_ev_attitudes.get_purchase_timing,
-        "encouragers": dfi_ev_attitudes.get_encouragers,
-        "discouragers": dfi_ev_attitudes.get_discouragers,
-        "charge-point-distance": dfi_ev_attitudes.get_charge_point_distance,
-    }
-
-    try:
-        with console.status(f"[bold green]Fetching EV attitudes data ({dataset})..."):
-            data = getters[dataset.lower()](survey_year=survey_year, force_refresh=force_refresh)
-        if breakdown:
-            data = data[data["breakdown"] == breakdown.lower()]
-
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.astype(str).to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
+            console.print(f"   Survey year: {int(data['survey_year'].iloc[0])}")
+            console.print(f"   Breakdowns: {', '.join(sorted(data['breakdown'].unique()))}")
+            console.print(f"   Suppressed cells: {int(data['suppressed'].sum())}")
+        if not export:
             return
 
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
-
-
-@dfi.command(name="mais3-road-casualties")
-@click.option(
-    "--table",
-    type=click.Choice(
-        [
-            "vs-police",
-            "severity",
-            "sex",
-            "age",
-            "road-user",
-            "road-user-comparison",
-            "age-sex",
-            "road-user-severity",
-            "rolling-severity",
-            "rolling-age",
-            "rolling-road-user",
-        ],
-        case_sensitive=False,
-    ),
-    default="vs-police",
-    help="Which table to return (default: vs-police)",
-)
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Bypass the page and download caches")
-@click.option("--save", help="Save data to file (specify filename)")
-def dfi_mais3_cmd(table, output_format, force_refresh, save):
-    r"""Clinically seriously injured (MAIS 3+) road casualties.
-
-    \b
-    Hospital admissions for road traffic collisions scored on the Abbreviated
-    Injury Scale, with the PSNI-reported serious injuries beside them. MAIS 3+
-    is a clinical score and the police figure is a judgement at the scene:
-    they are different measures and are not additive. Northern Ireland only.
-
-    Examples:
-        MAIS 3+ beside police serious injuries, 1999 onwards::
-
-            bolster dfi mais3-road-casualties
-
-        By road user type::
-
-            bolster dfi mais3-road-casualties --table road-user
-
-        Latest five years by age band and sex, or three-year rolling averages::
-
-            bolster dfi mais3-road-casualties --table age-sex
-            bolster dfi mais3-road-casualties --table rolling-severity
-
-    Source:
-        https://www.infrastructure-ni.gov.uk/articles/clinically-serious-injured-mais-3-road-casualties-northern-ireland
-    """
-    from rich.console import Console
-
-    console = Console()
-    accessors = {
-        "vs-police": dfi_mais3.get_mais3_vs_police,
-        "severity": dfi_mais3.get_admissions_by_severity,
-        "sex": dfi_mais3.get_by_sex,
-        "age": dfi_mais3.get_by_age,
-        "road-user": dfi_mais3.get_by_road_user,
-        "road-user-comparison": dfi_mais3.get_road_user_comparison,
-        "age-sex": dfi_mais3.get_by_age_and_sex,
-        "road-user-severity": dfi_mais3.get_admissions_by_road_user_and_severity,
-        "rolling-severity": dfi_mais3.get_rolling_average_by_severity,
-        "rolling-age": dfi_mais3.get_rolling_average_by_age,
-        "rolling-road-user": dfi_mais3.get_rolling_average_by_road_user,
-    }
-
-    try:
-        with console.status("[bold green]Reading MAIS 3+ workbook..."):
-            data = accessors[table.lower()](force_refresh=force_refresh)
-
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @dfi.command(name="planning-statistics")
@@ -14804,16 +7932,9 @@ def dfi_mais3_cmd(table, output_format, force_refresh, save):
     type=click.Choice(["stats-category", "housing-type", "classification", "application-type"], case_sensitive=False),
     help="Split each council and year further (stats-category: Residential is the housing category)",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Bypass the cache and re-download")
-@click.option("--save", help="Save data to file (specify filename)")
-def dfi_planning_statistics_cmd(financial_year, by, output_format, force_refresh, save):  # pragma: no cover
+@output_options
+@refresh_option
+def dfi_planning_statistics_cmd(financial_year, by, output_format, force_refresh, export):  # pragma: no cover
     r"""Planning applications received, decided, approved and withdrawn by council.
 
     \b
@@ -14835,17 +7956,10 @@ def dfi_planning_statistics_cmd(financial_year, by, output_format, force_refresh
     Source:
         https://www.opendatani.gov.uk/@department-for-infrastructure/northern-ireland-planning-statistics-annual-dataset
     """
-    console = Console()
-    try:
-        with console.status("[bold green]Reading planning application datasets..."):
-            data = dfi_planning_statistics.get_activity_by_council(
-                financial_year=financial_year, by=by.replace("-", "_") if by else None, force_refresh=force_refresh
-            )
-        _emit_frame(data, output_format, save, console)
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
-        console.print("   - A year the publisher does not issue is an error, not a fallback")
-        raise click.Abort() from e
+    data = dfi_planning_statistics.get_activity_by_council(
+        financial_year=financial_year, by=by.replace("-", "_") if by else None, force_refresh=force_refresh
+    )
+    emit(data, output_format, export)
 
 
 @cli.group(name="justice")
@@ -14872,18 +7986,11 @@ def justice():
 @click.option("--year", help="Filter to a single financial year, e.g. 2024-25")
 @click.option("--measure", help="Filter to a single measure, e.g. first_count")
 @click.option("--headline", is_flag=True, help="Show the headline first time offender percentage series")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
+@output_options
+@refresh_option
 @click.option("--summary", is_flag=True, help="Show summary statistics instead of full data")
 def justice_first_time_entrants_cmd(
-    breakdown, table, year, measure, headline, output_format, force_refresh, save, summary
+    breakdown, table, year, measure, headline, output_format, force_refresh, export, summary
 ):
     r"""DoJ first time entrants to the criminal justice system.
 
@@ -14921,154 +8028,32 @@ def justice_first_time_entrants_cmd(
 
     console = Console()
 
-    try:
-        with console.status("[bold green]Downloading first time entrants data..."):
-            if headline:
-                data = justice_first_time_entrants.get_headline_series(force_refresh=force_refresh)
-            else:
-                data = justice_first_time_entrants.get_latest_data(breakdown=breakdown, force_refresh=force_refresh)
+    if headline:
+        data = justice_first_time_entrants.get_headline_series(force_refresh=force_refresh)
+    else:
+        data = justice_first_time_entrants.get_latest_data(breakdown=breakdown, force_refresh=force_refresh)
 
-        if table:
-            data = data[data["table"].str.lower() == table.lower()]
-        if year:
-            data = data[data["year"] == year]
-        if measure:
-            data = data[data["measure"] == measure]
+    if table:
+        data = data[data["table"].str.lower() == table.lower()]
+    if year:
+        data = data[data["year"] == year]
+    if measure:
+        data = data[data["measure"] == measure]
 
-        if data.empty:
-            console.print("[yellow]No data matches the requested filters[/yellow]")
+    if data.empty:
+        note("[yellow]No data matches the requested filters[/yellow]")
+        return
+
+    if summary:
+        console.print("\n[bold]Summary:[/bold]")
+        console.print(f"   Coverage: {data['year'].min()} to {data['year'].max()}")
+        console.print(f"   Tables: {data['table'].nunique()}")
+        console.print(f"   Categories: {data['category'].nunique()}")
+        console.print(f"   Measures: {', '.join(sorted(data['measure'].unique()))}")
+        if not export:
             return
 
-        console.print("[green]First time entrants data retrieved successfully[/green]")
-        console.print(f"[cyan]Breakdown: {'headline' if headline else breakdown} | Rows: {len(data)}[/cyan]")
-
-        if summary:
-            console.print("\n[bold]Summary:[/bold]")
-            console.print(f"   Coverage: {data['year'].min()} to {data['year'].max()}")
-            console.print(f"   Tables: {data['table'].nunique()}")
-            console.print(f"   Categories: {data['category'].nunique()}")
-            console.print(f"   Measures: {', '.join(sorted(data['measure'].unique()))}")
-            if not save:
-                return
-
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    data.astype(str).to_json(save, orient="records", indent=2)
-                else:
-                    data.to_csv(save, index=False)
-                console.print(f"[green]Saved to: {save}[/green]")
-                return
-            except PermissionError:
-                console.print(f"[red]Error: Permission denied writing to {save}[/red]")
-                return
-            except Exception as e:
-                console.print(f"[red]Error saving file: {e}[/red]")
-                return
-
-        if output_format == "json":
-            click.echo(data.astype(str).to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
-
-
-@justice.command(name="legal-aid")
-@click.option(
-    "--measure",
-    type=click.Choice(list(justice_legal_aid.MEASURES), case_sensitive=False),
-    default="applications_granted",
-    help="Which table to extract (default: applications_granted).",
-)
-@click.option(
-    "--year",
-    type=int,
-    help="Start of the financial year the edition closes, e.g. 2025 for March 2026 (default: latest)",
-)
-@click.option("--list-tables", is_flag=True, help="List the table titles in the bulletin workbooks and exit")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def justice_legal_aid_cmd(measure, year, list_tables, output_format, force_refresh, save):
-    r"""Legal aid statistics for Northern Ireland (applications granted and expenditure).
-
-    \b
-    Annual Department of Justice figures from the Legal Services Agency NI:
-    applications granted and authorised expenditure by category of service
-    (criminal courts, PACE, civil advice and assistance, representation,
-    exceptional funding) on a financial year basis from 2019/20, plus
-    registered providers, solicitor firms and applications granted by local
-    government district and deprivation quintile.
-
-    Examples:
-        Applications granted by category of service and case type::
-
-            bolster justice legal-aid
-
-        Authorised expenditure in pounds::
-
-            bolster justice legal-aid --measure authorised_expenditure
-
-        Applications granted by local government district (2025/26)::
-
-            bolster justice legal-aid --measure applications_by_lgd
-
-        An earlier edition, as JSON::
-
-            bolster justice legal-aid --year 2023 --format json
-
-    Source:
-        https://www.justice-ni.gov.uk/topics/legal-aid-statistics
-    """
-    from rich.console import Console
-
-    console = Console()
-
-    try:
-        if list_tables:
-            for bulletin in ("annual", "utilisation"):
-                console.print(f"[bold]{bulletin}[/bold]")
-                for title in justice_legal_aid.list_tables(bulletin, year=year, force_refresh=force_refresh):
-                    console.print(f"   {title}")
-            return
-
-        with console.status("[bold green]Downloading legal aid statistics..."):
-            data = justice_legal_aid.get_latest_data(measure, year=year, force_refresh=force_refresh)
-
-        if data.empty:
-            console.print("[yellow]No data returned[/yellow]")
-            return
-
-        console.print(f"[cyan]Measure: {measure} | Rows: {len(data)} | Source: {data.attrs['publication_url']}[/cyan]")
-
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.astype(str).to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.astype(str).to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 _YOUTH_ENGAGEMENT_DATASETS = {
@@ -15090,83 +8075,6 @@ _YOUTH_ENGAGEMENT_DATASETS = {
 }
 
 
-@justice.command(name="youth-engagement")
-@click.option(
-    "--dataset",
-    type=click.Choice(list(_YOUTH_ENGAGEMENT_DATASETS), case_sensitive=False),
-    default="referrals",
-    show_default=True,
-    help="Which table to read; checks compares totals across tables and tables lists the workbook's worksheets",
-)
-@click.option("--year", type=int, help="Start of the edition's financial year, e.g. 2025 for 2025/26 (default: latest)")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def justice_youth_engagement_cmd(dataset, year, output_format, force_refresh, save):
-    r"""Youth Engagement statistics for Northern Ireland (Department of Justice).
-
-    \b
-    Annual counts of cases relating to young people aged 10 to 17 who came into
-    formal contact with the criminal justice system and were prosecuted by the
-    PPS, the referral decision, and the Youth Engagement clinic process that
-    follows. Counts are cases, not people, and exclude informal out of court
-    disposals such as Community Resolution Notices. Cases awaiting a PPS
-    decision have no outcome yet, so the latest year is incomplete.
-
-    \b
-    Examples:
-
-        Referral decisions by financial year::
-
-            bolster justice youth-engagement
-
-        Clinic outcomes by age at the date of offence::
-
-            bolster justice youth-engagement --dataset clinic-outcomes-age
-
-        Check that totals agree across the tables::
-
-            bolster justice youth-engagement --dataset checks
-
-    Source:
-        https://www.justice-ni.gov.uk/topics/statistics-and-research/youth-justice-statistics
-    """
-    from rich.console import Console
-
-    from bolster.data_sources.justice import youth_engagement as ye
-
-    console = Console()
-    try:
-        dataset = dataset.lower()
-        loader = getattr(ye, _YOUTH_ENGAGEMENT_DATASETS[dataset])
-        extra = (
-            {"respondent": dataset.removeprefix("survey-").replace("-", "_")} if dataset.startswith("survey-") else {}
-        )
-        with console.status("[bold green]Downloading Youth Engagement statistics..."):
-            data = loader(year=year, force_refresh=force_refresh, **extra)
-
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved {len(data)} rows to: {save}[/green]")
-        elif output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
-        raise click.Abort() from e
-
-
 @justice.command(name="mortgages")
 @click.option(
     "--table",
@@ -15174,17 +8082,10 @@ def justice_youth_engagement_cmd(dataset, year, output_format, force_refresh, sa
     default="received",
     help="Which table to show (default: received)",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
+@output_options
+@refresh_option
 @click.option("--summary", is_flag=True, help="Show summary statistics instead of full data")
-def justice_mortgages_cmd(table, output_format, force_refresh, save, summary):
+def justice_mortgages_cmd(table, output_format, force_refresh, export, summary):
     r"""NICTS Mortgages: Action for Possession.
 
     \b
@@ -15207,7 +8108,7 @@ def justice_mortgages_cmd(table, output_format, force_refresh, save, summary):
 
         Save as CSV::
 
-            bolster justice mortgages --save mortgages.csv
+            bolster justice mortgages --export mortgages.csv
 
     Source:
         https://www.justice-ni.gov.uk/publications/nicts-mortgages-action-possession
@@ -15216,57 +8117,27 @@ def justice_mortgages_cmd(table, output_format, force_refresh, save, summary):
 
     console = Console()
 
-    try:
-        with console.status("[bold green]Downloading NICTS mortgages data..."):
-            all_data = justice_mortgages.get_latest_data(force_refresh=force_refresh)
+    all_data = justice_mortgages.get_latest_data(force_refresh=force_refresh)
 
-        if table == "final-orders":
-            if "final_orders" not in all_data:
-                console.print("[yellow]Final orders data not available in this bulletin[/yellow]")
-                return
-            data = all_data["final_orders"]
-        else:
-            data = all_data[table]
+    if table == "final-orders":
+        if "final_orders" not in all_data:
+            note("[yellow]Final orders data not available in this bulletin[/yellow]")
+            return
+        data = all_data["final_orders"]
+    else:
+        data = all_data[table]
 
-        console.print("[green]Mortgages data retrieved successfully[/green]")
-        console.print(f"[cyan]Table: {table} | Rows: {len(data)}[/cyan]")
+    if summary and table in ("received", "disposed"):
+        annual = data.groupby("year")["annual_total"].first().dropna()
+        peak_year = int(annual.idxmax())  # ty: ignore[invalid-argument-type]  # pandas types index labels as Hashable
+        console.print("\n[bold]Summary:[/bold]")
+        console.print(f"   Coverage: {int(data['year'].min())}-{int(data['year'].max())}")
+        console.print(f"   Peak year: {peak_year} ({int(annual.max()):,} applications)")  # ty: ignore[invalid-argument-type]  # pandas types Series.max() loosely
+        console.print(f"   Latest complete annual total: {int(annual.iloc[-1]):,} ({int(annual.index[-1])})")
+        if not export:
+            return
 
-        if summary and table in ("received", "disposed"):
-            annual = data.groupby("year")["annual_total"].first().dropna()
-            peak_year = int(annual.idxmax())  # ty: ignore[invalid-argument-type]  # pandas types index labels as Hashable
-            console.print("\n[bold]Summary:[/bold]")
-            console.print(f"   Coverage: {int(data['year'].min())}-{int(data['year'].max())}")
-            console.print(f"   Peak year: {peak_year} ({int(annual.max()):,} applications)")  # ty: ignore[invalid-argument-type]  # pandas types Series.max() loosely
-            console.print(f"   Latest complete annual total: {int(annual.iloc[-1]):,} ({int(annual.index[-1])})")
-            if not save:
-                return
-
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    data.astype(str).to_json(save, orient="records", indent=2)
-                else:
-                    data.to_csv(save, index=False)
-                console.print(f"[green]Saved to: {save}[/green]")
-                return
-            except PermissionError:
-                console.print(f"[red]Error: Permission denied writing to {save}[/red]")
-                return
-            except Exception as e:
-                console.print(f"[red]Error saving file: {e}[/red]")
-                return
-
-        if output_format == "json":
-            click.echo(data.astype(str).to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @justice.command(name="nicts-quarterly")
@@ -15279,17 +8150,12 @@ def justice_mortgages_cmd(table, output_format, force_refresh, save, summary):
 @click.option("--year", type=int, help="Filter to a single calendar year")
 @click.option("--quarter", type=int, help="Filter to a single quarter (1-4); excludes annual totals")
 @click.option("--annual", is_flag=True, help="Show annual totals only, excluding quarterly rows")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
+@output_options
+@refresh_option
 @click.option("--summary", is_flag=True, help="Show summary statistics instead of full data")
-def justice_nicts_quarterly_cmd(court, list_courts, year, quarter, annual, output_format, force_refresh, save, summary):
+def justice_nicts_quarterly_cmd(
+    court, list_courts, year, quarter, annual, output_format, force_refresh, export, summary
+):
     r"""NICTS quarterly provisional court business figures.
 
     \b
@@ -15327,189 +8193,36 @@ def justice_nicts_quarterly_cmd(court, list_courts, year, quarter, annual, outpu
 
     console = Console()
 
-    try:
-        if list_courts:
-            with console.status("[bold green]Downloading NICTS quarterly data..."):
-                courts = justice_nicts_quarterly.list_courts(force_refresh=force_refresh)
-            console.print("[bold]Available courts:[/bold]")
-            for name in courts:
-                console.print(f"   {name}")
+    if list_courts:
+        courts = justice_nicts_quarterly.list_courts(force_refresh=force_refresh)
+        console.print("[bold]Available courts:[/bold]")
+        for name in courts:
+            console.print(f"   {name}")
+        return
+
+    data = justice_nicts_quarterly.get_latest_data(court=court, force_refresh=force_refresh)
+
+    if year is not None:
+        data = data[data["year"] == year]
+    if annual:
+        data = data[data["quarter"].isna()]
+    if quarter is not None:
+        data = data[data["quarter"] == quarter]
+
+    if data.empty:
+        note("[yellow]No data matches the requested filters[/yellow]")
+        return
+
+    if summary:
+        console.print("\n[bold]Summary:[/bold]")
+        console.print(f"   Coverage: {int(data['year'].min())}-{int(data['year'].max())}")
+        console.print(f"   Courts: {data['court'].nunique()}")
+        console.print(f"   Categories: {data['category'].nunique()}")
+        console.print(f"   Periods: {data['period'].nunique()}")
+        if not export:
             return
 
-        with console.status("[bold green]Downloading NICTS quarterly data..."):
-            data = justice_nicts_quarterly.get_latest_data(court=court, force_refresh=force_refresh)
-
-        if year is not None:
-            data = data[data["year"] == year]
-        if annual:
-            data = data[data["quarter"].isna()]
-        if quarter is not None:
-            data = data[data["quarter"] == quarter]
-
-        if data.empty:
-            console.print("[yellow]No data matches the requested filters[/yellow]")
-            return
-
-        console.print("[green]NICTS quarterly data retrieved successfully[/green]")
-        console.print(f"[cyan]Court: {court} | Rows: {len(data)}[/cyan]")
-
-        if summary:
-            console.print("\n[bold]Summary:[/bold]")
-            console.print(f"   Coverage: {int(data['year'].min())}-{int(data['year'].max())}")
-            console.print(f"   Courts: {data['court'].nunique()}")
-            console.print(f"   Categories: {data['category'].nunique()}")
-            console.print(f"   Periods: {data['period'].nunique()}")
-            if not save:
-                return
-
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    data.astype(str).to_json(save, orient="records", indent=2)
-                else:
-                    data.to_csv(save, index=False)
-                console.print(f"[green]Saved to: {save}[/green]")
-                return
-            except PermissionError:
-                console.print(f"[red]Error: Permission denied writing to {save}[/red]")
-                return
-            except Exception as e:
-                console.print(f"[red]Error saving file: {e}[/red]")
-                return
-
-        if output_format == "json":
-            click.echo(data.astype(str).to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
-
-
-@justice.command(name="pbni-caseload")
-@click.option(
-    "--frequency",
-    type=click.Choice(["annual", "quarterly"], case_sensitive=False),
-    default="annual",
-    help="Publication cadence (default: annual)",
-)
-@click.option(
-    "--dimension",
-    default="caseload",
-    help="Breakdown to show, or 'all'. Use --list-dimensions to see the options.",
-)
-@click.option("--list-dimensions", is_flag=True, help="List available dimensions and exit")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-@click.option("--summary", is_flag=True, help="Show summary statistics instead of full data")
-def justice_pbni_caseload_cmd(frequency, dimension, list_dimensions, output_format, force_refresh, save, summary):
-    r"""PBNI: Probation Board NI caseload statistics.
-
-    \b
-    Snapshots of everyone under probation supervision in Northern Ireland -
-    caseload and service-user counts, order types, demographics, ACE/PPANI/SROSH
-    risk assessments, and victims registered with the Victim Information Scheme.
-    Annual bulletins run from 2022; quarterly bulletins from 2024.
-
-    Examples:
-        Annual caseload headline series::
-
-            bolster justice pbni-caseload
-
-        Quarterly series::
-
-            bolster justice pbni-caseload --frequency quarterly
-
-        See what breakdowns are published::
-
-            bolster justice pbni-caseload --list-dimensions
-
-        Order types held by service users::
-
-            bolster justice pbni-caseload --dimension order_type
-
-        Save as CSV::
-
-            bolster justice pbni-caseload --save pbni.csv
-
-    Source:
-        https://www.gov.uk/government/statistics/probation-board-ni-annual-caseload
-    """
-    from rich.console import Console
-
-    console = Console()
-
-    try:
-        if list_dimensions:
-            console.print(f"[bold]{frequency.capitalize()} dimensions:[/bold]")
-            for name in justice_pbni.list_dimensions(frequency):
-                console.print(f"   {name}")
-            return
-
-        with console.status(f"[bold green]Downloading PBNI {frequency} caseload data..."):
-            data = justice_pbni.get_latest_data(dimension=dimension, frequency=frequency, force_refresh=force_refresh)
-
-        if isinstance(data, dict):
-            console.print("[green]PBNI caseload data retrieved successfully[/green]")
-            for name, frame in data.items():
-                console.print(f"\n[bold cyan]{name}[/bold cyan] ({len(frame)} rows)")
-                click.echo(frame.to_csv(index=False), nl=False)
-            return
-
-        console.print("[green]PBNI caseload data retrieved successfully[/green]")
-        console.print(f"[cyan]Frequency: {frequency} | Dimension: {dimension} | Rows: {len(data)}[/cyan]")
-
-        if summary and dimension == "caseload":
-            latest = data.iloc[-1]
-            first = data.iloc[0]
-            change = latest["caseload"] - first["caseload"]
-            console.print("\n[bold]Summary:[/bold]")
-            console.print(f"   Coverage: {first['date']:%Y-%m-%d} to {latest['date']:%Y-%m-%d}")
-            console.print(f"   Latest caseload: {int(latest['caseload']):,}")
-            console.print(f"   Latest service users: {int(latest['service_users']):,}")
-            console.print(f"   Orders per service user: {latest['caseload'] / latest['service_users']:.2f}")
-            console.print(f"   Change over period: {change:+,}")
-            if not save:
-                return
-
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    data.astype(str).to_json(save, orient="records", indent=2)
-                else:
-                    data.to_csv(save, index=False)
-                console.print(f"[green]Saved to: {save}[/green]")
-                return
-            except PermissionError:
-                console.print(f"[red]Error: Permission denied writing to {save}[/red]")
-                return
-            except Exception as e:
-                console.print(f"[red]Error saving file: {e}[/red]")
-                return
-
-        if output_format == "json":
-            click.echo(data.astype(str).to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        console.print("   - Use --list-dimensions to check the dimension name")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @justice.command(name="pps-statistical-bulletin")
@@ -15527,18 +8240,11 @@ def justice_pbni_caseload_cmd(frequency, dimension, list_dimensions, output_form
     default=5,
     help="Number of annual bulletins to combine when --historical is set (default: 5)",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
+@output_options
+@refresh_option
 @click.option("--summary", is_flag=True, help="Show summary statistics instead of full data")
 def justice_pps_statistical_bulletin_cmd(
-    table, list_tables, year, historical, max_publications, output_format, force_refresh, save, summary
+    table, list_tables, year, historical, max_publications, output_format, force_refresh, export, summary
 ):
     r"""Public Prosecution Service statistical bulletin.
 
@@ -15577,70 +8283,39 @@ def justice_pps_statistical_bulletin_cmd(
 
     console = Console()
 
-    try:
-        if list_tables:
-            with console.status("[bold green]Downloading PPS statistical bulletin..."):
-                tables = justice_pps_statistical_bulletin.list_tables(force_refresh=force_refresh)
-            console.print("[bold]Available tables:[/bold]")
-            for name in tables:
-                console.print(f"   {name}")
+    if list_tables:
+        tables = justice_pps_statistical_bulletin.list_tables(force_refresh=force_refresh)
+        console.print("[bold]Available tables:[/bold]")
+        for name in tables:
+            console.print(f"   {name}")
+        return
+
+    if historical:
+        data = justice_pps_statistical_bulletin.get_historical_data(
+            max_publications=max_publications, force_refresh=force_refresh
+        )
+        if table != "all":
+            data = data[data["table"] == table.lower()]
+    else:
+        data = justice_pps_statistical_bulletin.get_latest_data(table=table, force_refresh=force_refresh)
+
+    if year:
+        data = data[data["financial_year"] == year]
+
+    if data.empty:
+        note("[yellow]No data matches the requested filters[/yellow]")
+        return
+
+    if summary:
+        console.print("\n[bold]Summary:[/bold]")
+        console.print(f"   Coverage: {data['financial_year'].min()}-{data['financial_year'].max()}")
+        console.print(f"   Tables: {data['table'].nunique()}")
+        console.print(f"   Categories: {data['category'].nunique()}")
+        console.print(f"   Suppressed cells: {int(data['value'].isna().sum())}")
+        if not export:
             return
 
-        with console.status("[bold green]Downloading PPS statistical bulletin..."):
-            if historical:
-                data = justice_pps_statistical_bulletin.get_historical_data(
-                    max_publications=max_publications, force_refresh=force_refresh
-                )
-                if table != "all":
-                    data = data[data["table"] == table.lower()]
-            else:
-                data = justice_pps_statistical_bulletin.get_latest_data(table=table, force_refresh=force_refresh)
-
-        if year:
-            data = data[data["financial_year"] == year]
-
-        if data.empty:
-            console.print("[yellow]No data matches the requested filters[/yellow]")
-            return
-
-        console.print("[green]PPS statistical bulletin retrieved successfully[/green]")
-        console.print(f"[cyan]Table: {table} | Rows: {len(data)}[/cyan]")
-
-        if summary:
-            console.print("\n[bold]Summary:[/bold]")
-            console.print(f"   Coverage: {data['financial_year'].min()}-{data['financial_year'].max()}")
-            console.print(f"   Tables: {data['table'].nunique()}")
-            console.print(f"   Categories: {data['category'].nunique()}")
-            console.print(f"   Suppressed cells: {int(data['value'].isna().sum())}")
-            if not save:
-                return
-
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    data.astype(str).to_json(save, orient="records", indent=2)
-                else:
-                    data.to_csv(save, index=False)
-                console.print(f"[green]Saved to: {save}[/green]")
-                return
-            except PermissionError:
-                console.print(f"[red]Error: Permission denied writing to {save}[/red]")
-                return
-            except Exception as e:
-                console.print(f"[red]Error saving file: {e}[/red]")
-                return
-
-        if output_format == "json":
-            click.echo(data.astype(str).to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @justice.command(name="pps-thematic-bulletins")
@@ -15660,17 +8335,10 @@ def justice_pps_statistical_bulletin_cmd(
     default=5,
     help="Number of annual bulletins to combine when --historical is set (default: 5)",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
+@output_options
+@refresh_option
 def justice_pps_thematic_bulletins_cmd(
-    series, table, list_tables, trends, year, historical, max_publications, output_format, force_refresh, save
+    series, table, list_tables, trends, year, historical, max_publications, output_format, force_refresh, export
 ):
     r"""Public Prosecution Service thematic bulletins.
 
@@ -15707,56 +8375,38 @@ def justice_pps_thematic_bulletins_cmd(
 
     try:
         if list_tables:
-            with console.status("[bold green]Downloading PPS thematic bulletin..."):
-                tables = justice_pps_thematic_bulletins.list_tables(series, force_refresh=force_refresh)
+            tables = justice_pps_thematic_bulletins.list_tables(series, force_refresh=force_refresh)
             console.print("[bold]Available tables:[/bold]")
             for name in tables:
                 console.print(f"   {name.split(':')[-1]}")
             return
 
-        with console.status("[bold green]Downloading PPS thematic bulletin..."):
-            if trends:
-                if series != "sexual_offences":
-                    raise click.UsageError("--trends is only published for sexual-offences")
-                data = justice_pps_thematic_bulletins.get_overall_trends(force_refresh=force_refresh)
-            elif historical:
-                data = justice_pps_thematic_bulletins.get_historical_data(
-                    series, max_publications=max_publications, force_refresh=force_refresh
-                )
-                if table != "all":
-                    data = data[data["table"] == f"{series}:{table.lower()}"]
-            else:
-                data = justice_pps_thematic_bulletins.get_latest_data(series, table=table, force_refresh=force_refresh)
+        if trends:
+            if series != "sexual_offences":
+                raise click.UsageError("--trends is only published for sexual-offences")
+            data = justice_pps_thematic_bulletins.get_overall_trends(force_refresh=force_refresh)
+        elif historical:
+            data = justice_pps_thematic_bulletins.get_historical_data(
+                series, max_publications=max_publications, force_refresh=force_refresh
+            )
+            if table != "all":
+                data = data[data["table"] == f"{series}:{table.lower()}"]
+        else:
+            data = justice_pps_thematic_bulletins.get_latest_data(series, table=table, force_refresh=force_refresh)
 
         if year:
             data = data[data["financial_year"] == year]
 
         if data.empty:
-            console.print("[yellow]No data matches the requested filters[/yellow]")
+            note("[yellow]No data matches the requested filters[/yellow]")
             return
 
-        console.print(f"[cyan]{series} | Rows: {len(data)} | Tables: {data['table'].nunique()}[/cyan]")
-
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.astype(str).to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.astype(str).to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
+        emit(data, output_format, export)
 
     except click.UsageError:
         raise
     except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
+        note(f"[bold red]Error:[/bold red] {str(e)}", style="red")
         raise click.Abort() from e
 
 
@@ -15775,17 +8425,10 @@ def justice_pps_thematic_bulletins_cmd(
 )
 @click.option("--year", type=int, help="Publication year (default: most recent)")
 @click.option("--list-tables", is_flag=True, help="List the tables in the workbook and exit")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
+@output_options
+@refresh_option
 @click.option("--summary", is_flag=True, help="Show summary statistics instead of full data")
-def justice_prosecutions_convictions_cmd(dataset, by, year, list_tables, output_format, force_refresh, save, summary):
+def justice_prosecutions_convictions_cmd(dataset, by, year, list_tables, output_format, force_refresh, export, summary):
     r"""Court prosecutions, convictions and out of court disposals in NI.
 
     \b
@@ -15823,208 +8466,42 @@ def justice_prosecutions_convictions_cmd(dataset, by, year, list_tables, output_
 
     console = Console()
 
-    try:
-        if list_tables:
-            with console.status("[bold green]Downloading prosecutions and convictions data..."):
-                tables = justice_prosecutions.list_tables(year=year)
-            console.print("[bold]Available tables:[/bold]")
-            for row in tables.to_dict("records"):
-                console.print(f"   {row['table_id']:>4}  {row['table_title']} ({row['records']} records)")
+    if list_tables:
+        tables = justice_prosecutions.list_tables(year=year)
+        console.print("[bold]Available tables:[/bold]")
+        for row in tables.to_dict("records"):
+            console.print(f"   {row['table_id']:>4}  {row['table_title']} ({row['records']} records)")
+        return
+
+    if dataset == "cases":
+        data = justice_prosecutions.get_cases_dealt_with(year=year)
+    elif dataset == "out-of-court":
+        data = justice_prosecutions.get_out_of_court_disposals(year=year)
+    elif dataset == "diversionary":
+        data = justice_prosecutions.get_diversionary_disposals(year=year, by=by)
+    elif dataset == "all":
+        data = justice_prosecutions.get_latest_data(year=year, force_refresh=force_refresh)
+    else:
+        data = justice_prosecutions.get_prosecutions_convictions(year=year)
+
+    if data.empty:
+        note("[yellow]No data returned[/yellow]")
+        return
+
+    if summary:
+        console.print("\n[bold]Summary:[/bold]")
+        if "year" in data.columns:
+            console.print(f"   Coverage: {int(data['year'].min())}-{int(data['year'].max())}")
+        if "conviction_rate" in data.columns:
+            latest = data[data["year"] == data["year"].max()]
+            for row in latest.itertuples():
+                console.print(f"   {row.court}: {row.conviction_rate:.1%} of {int(row.total_findings):,} findings")
+        elif "table_id" in data.columns:
+            console.print(f"   Tables: {data['table_id'].nunique()}")
+        if not export:
             return
 
-        with console.status("[bold green]Downloading prosecutions and convictions data..."):
-            if dataset == "cases":
-                data = justice_prosecutions.get_cases_dealt_with(year=year)
-            elif dataset == "out-of-court":
-                data = justice_prosecutions.get_out_of_court_disposals(year=year)
-            elif dataset == "diversionary":
-                data = justice_prosecutions.get_diversionary_disposals(year=year, by=by)
-            elif dataset == "all":
-                data = justice_prosecutions.get_latest_data(year=year, force_refresh=force_refresh)
-            else:
-                data = justice_prosecutions.get_prosecutions_convictions(year=year)
-
-        if data.empty:
-            console.print("[yellow]No data returned[/yellow]")
-            return
-
-        console.print("[green]Prosecutions and convictions data retrieved successfully[/green]")
-        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
-
-        if summary:
-            console.print("\n[bold]Summary:[/bold]")
-            if "year" in data.columns:
-                console.print(f"   Coverage: {int(data['year'].min())}-{int(data['year'].max())}")
-            if "conviction_rate" in data.columns:
-                latest = data[data["year"] == data["year"].max()]
-                for row in latest.itertuples():
-                    console.print(f"   {row.court}: {row.conviction_rate:.1%} of {int(row.total_findings):,} findings")
-            elif "table_id" in data.columns:
-                console.print(f"   Tables: {data['table_id'].nunique()}")
-            if not save:
-                return
-
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    data.astype(str).to_json(save, orient="records", indent=2)
-                else:
-                    data.to_csv(save, index=False)
-                console.print(f"[green]Saved to: {save}[/green]")
-                return
-            except PermissionError:
-                console.print(f"[red]Error: Permission denied writing to {save}[/red]")
-                return
-            except Exception as e:
-                console.print(f"[red]Error saving file: {e}[/red]")
-                return
-
-        if output_format == "json":
-            click.echo(data.astype(str).to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
-
-
-@justice.command(name="yja-workload")
-@click.option(
-    "--dataset",
-    type=click.Choice(
-        ["referrals", "referral-types", "areas", "custody-age", "custody-population", "pace", "all"],
-        case_sensitive=False,
-    ),
-    default="referrals",
-    help="Which table to extract (default: referrals). 'all' returns the full long frame.",
-)
-@click.option("--year", type=int, help="Start of the financial year to fetch, e.g. 2025 for 2025/26 (default: latest)")
-@click.option("--list-tables", is_flag=True, help="List the tables in the workbook and exit")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-@click.option("--summary", is_flag=True, help="Show summary statistics instead of full data")
-def justice_yja_workload_cmd(dataset, year, list_tables, output_format, force_refresh, save, summary):
-    r"""Youth Justice Agency annual workload statistics for NI.
-
-    \b
-    Annual Department of Justice figures on the Youth Justice Agency's work:
-    referrals of children to the Youth Justice Service (and the rate per 1,000
-    of the 10-17 population), referral type and area, and children held in
-    Woodlands Juvenile Justice Centre by age, legal status and PACE conversion.
-    Financial years from 2008/09.
-
-    Examples:
-        Referrals, children involved and rate per 1,000::
-
-            bolster justice yja-workload
-
-        Referrals by type (diversionary, court ordered, ...)::
-
-            bolster justice yja-workload --dataset referral-types
-
-        Referrals by local government district::
-
-            bolster justice yja-workload --dataset areas
-
-        Children in custody by age band::
-
-            bolster justice yja-workload --dataset custody-age
-
-        Every table in the 2025/26 bulletin, as JSON::
-
-            bolster justice yja-workload --dataset all --year 2025 --format json
-
-    Source:
-        https://www.justice-ni.gov.uk/publications/youth-justice-agency-annual-workload-statistics-2025-26
-    """
-    from rich.console import Console
-
-    console = Console()
-
-    try:
-        if list_tables:
-            with console.status("[bold green]Downloading Youth Justice Agency workload data..."):
-                tables = justice_yja_workload.list_tables(year=year)
-            console.print("[bold]Available tables:[/bold]")
-            for row in tables.to_dict("records"):
-                console.print(f"   {row['table_id']:>4}  {row['table_title']} ({row['records']} records)")
-            return
-
-        with console.status("[bold green]Downloading Youth Justice Agency workload data..."):
-            if dataset == "referral-types":
-                data = justice_yja_workload.get_referrals_by_type(year=year)
-            elif dataset == "areas":
-                data = justice_yja_workload.get_referrals_by_area(year=year)
-            elif dataset == "custody-age":
-                data = justice_yja_workload.get_children_in_custody_by_age(year=year)
-            elif dataset == "custody-population":
-                data = justice_yja_workload.get_custody_population(year=year)
-            elif dataset == "pace":
-                data = justice_yja_workload.get_pace_conversion(year=year)
-            elif dataset == "all":
-                data = justice_yja_workload.get_latest_data(year=year, force_refresh=force_refresh)
-            else:
-                data = justice_yja_workload.get_referrals_summary(year=year)
-
-        if data.empty:
-            console.print("[yellow]No data returned[/yellow]")
-            return
-
-        console.print("[green]Youth Justice Agency workload data retrieved successfully[/green]")
-        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
-
-        if summary:
-            console.print("\n[bold]Summary:[/bold]")
-            if "financial_year" in data.columns:
-                console.print(f"   Coverage: {data['financial_year'].iloc[0]} to {data['financial_year'].iloc[-1]}")
-            if "rate_per_1000" in data.columns:
-                latest = data.iloc[-1]
-                console.print(
-                    f"   {latest.financial_year}: {int(latest.referrals):,} referrals, "
-                    f"{int(latest.children):,} children ({latest.rate_per_1000:.1f} per 1,000)"
-                )
-            elif "table_id" in data.columns:
-                console.print(f"   Tables: {data['table_id'].nunique()}")
-            if not save:
-                return
-
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    data.astype(str).to_json(save, orient="records", indent=2)
-                else:
-                    data.to_csv(save, index=False)
-                console.print(f"[green]Saved to: {save}[/green]")
-                return
-            except PermissionError:
-                console.print(f"[red]Error: Permission denied writing to {save}[/red]")
-                return
-            except Exception as e:
-                console.print(f"[red]Error saving file: {e}[/red]")
-                return
-
-        if output_format == "json":
-            click.echo(data.astype(str).to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @justice.command(name="safe-community-survey")
@@ -16058,16 +8535,9 @@ def justice_yja_workload_cmd(dataset, year, list_tables, output_format, force_re
     "partnerships: confidence in police and partner agencies. justice-system: confidence in the criminal "
     "justice system.",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Bypass cached pages and downloads")
-@click.option("--save", help="Save data to file (specify filename)")
-def justice_safe_community_survey_cmd(dataset, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def justice_safe_community_survey_cmd(dataset, output_format, force_refresh, export):
     r"""Northern Ireland Safe Community Survey findings (Department of Justice).
 
     \b
@@ -16098,9 +8568,6 @@ def justice_safe_community_survey_cmd(dataset, output_format, force_refresh, sav
     Source:
         https://www.justice-ni.gov.uk/publications/experience-crime-and-perceptions-crime-policing-and-justice-and-organised-crime-findings-202425-northern-ireland-safe-community-survey-niscs
     """
-    from rich.console import Console
-
-    console = Console()
     scs = justice_safe_community_survey
     getters = {
         "victimisation": scs.get_victimisation_series,
@@ -16118,145 +8585,9 @@ def justice_safe_community_survey_cmd(dataset, output_format, force_refresh, sav
         "justice-system": scs.get_confidence_in_justice_system,
     }
 
-    try:
-        with console.status(f"[bold green]Fetching Safe Community Survey data ({dataset})..."):
-            data = getters[dataset](force_refresh=force_refresh)
+    data = getters[dataset](force_refresh=force_refresh)
 
-        console.print("[green]Safe Community Survey data retrieved successfully[/green]")
-        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
-
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.astype(str).to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
-
-
-@justice.command(name="reoffending")
-@click.option(
-    "--dataset",
-    type=click.Choice(["rates", "age-gender", "disposal", "offence"], case_sensitive=False),
-    default="rates",
-    help="Which table to extract (default: rates, the annual series for every cohort).",
-)
-@click.option(
-    "--cohort",
-    type=int,
-    help="Start of the cohort year whose workbook to read, e.g. 2023 for 2023/24 (default: latest)",
-)
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-@click.option("--summary", is_flag=True, help="Show summary statistics instead of full data")
-def justice_reoffending_cmd(dataset, cohort, output_format, force_refresh, save, summary):
-    r"""Adult and youth one-year proven reoffending rates for NI.
-
-    \b
-    Annual Department of Justice figures: of everyone given a non-custodial or
-    diversionary disposal, or released from custody, in a financial year (the
-    cohort), the share who committed a further offence within a year that was
-    proven by a court outcome. The annual series runs from the 2010/11 cohort;
-    the other tables cover one cohort by age and gender, disposal, and baseline
-    offence category. Rates are withheld where a cohort is smaller than 50.
-
-    Examples:
-        Annual rates for all offenders, adults and youths::
-
-            bolster justice reoffending
-
-        Latest cohort by disposal::
-
-            bolster justice reoffending --dataset disposal
-
-        The 2022/23 cohort's baseline offence categories, as JSON::
-
-            bolster justice reoffending --dataset offence --cohort 2022 --format json
-
-    Source:
-        https://www.justice-ni.gov.uk/publications/adult-and-youth-reoffending-northern-ireland-202324-cohort
-    """
-    from rich.console import Console
-
-    console = Console()
-
-    try:
-        with console.status("[bold green]Downloading reoffending data..."):
-            if dataset == "age-gender":
-                data = justice_reoffending.get_reoffending_by_age_gender(cohort=cohort, force_refresh=force_refresh)
-            elif dataset == "disposal":
-                data = justice_reoffending.get_reoffending_by_disposal(cohort=cohort, force_refresh=force_refresh)
-            elif dataset == "offence":
-                data = justice_reoffending.get_reoffending_by_offence_category(
-                    cohort=cohort, force_refresh=force_refresh
-                )
-            else:
-                data = justice_reoffending.get_reoffending_rates(cohort=cohort, force_refresh=force_refresh)
-
-        if data.empty:
-            console.print("[yellow]No data returned[/yellow]")
-            return
-
-        console.print("[green]Reoffending data retrieved successfully[/green]")
-        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
-
-        if summary:
-            console.print("\n[bold]Summary:[/bold]")
-            if "cohort" in data.columns:
-                console.print(f"   Coverage: {data['cohort'].iloc[0]} to {data['cohort'].iloc[-1]}")
-                latest = data[data["cohort_start"] == data["cohort_start"].max()]
-                for row in latest.itertuples():
-                    console.print(
-                        f"   {row.cohort} {row.group}: {row.rate_pct:.1f}% ({int(row.reoffenders):,} of {int(row.cohort_size):,})"
-                    )
-            if not save:
-                return
-
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    data.astype(str).to_json(save, orient="records", indent=2)
-                else:
-                    data.to_csv(save, index=False)
-                console.print(f"[green]Saved to: {save}[/green]")
-                return
-            except PermissionError:
-                console.print(f"[red]Error: Permission denied writing to {save}[/red]")
-                return
-            except Exception as e:
-                console.print(f"[red]Error saving file: {e}[/red]")
-                return
-
-        if output_format == "json":
-            click.echo(data.astype(str).to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @cli.command(name="ons-cpi")
@@ -16273,16 +8604,9 @@ def justice_reoffending_cmd(dataset, cohort, output_format, force_refresh, save,
     help="Time resolution (default: monthly).",
 )
 @click.option("--year", type=int, help="Filter data to a single calendar year.")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv).",
-)
-@click.option("--force-refresh", is_flag=True, help="Bypass cache and re-download.")
-@click.option("--save", help="Save data to a file (specify filename).")
-def ons_cpi_cmd(series_code, resolution, year, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def ons_cpi_cmd(series_code, resolution, year, output_format, force_refresh, export):
     r"""ONS UK inflation indices (CPI, CPIH, RPI).
 
     Retrieves headline UK inflation measures from the ONS open time-series API,
@@ -16299,276 +8623,20 @@ def ons_cpi_cmd(series_code, resolution, year, output_format, force_refresh, sav
     Examples:
         bolster ons-cpi --series D7G7 --resolution monthly
         bolster ons-cpi --resolution annual --year 2024
-        bolster ons-cpi --series CZBH --format json --save rpi.json
+        bolster ons-cpi --series CZBH --format json --export rpi.json
 
     Source:
         https://www.ons.gov.uk/economy/inflationandpriceindices
     """
-    console = Console()
-    try:
-        if series_code:
-            data = get_ons_cpi_series(series_code.upper(), resolution=resolution, force_refresh=force_refresh)
-        else:
-            data = get_ons_cpi_latest(resolution=resolution, force_refresh=force_refresh)
-
-        if year:
-            data = data[data["year"] == year]
-
-        if save:
-            if output_format == "json":
-                data.astype(str).to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved {len(data)} rows to {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.astype(str).to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
-
-
-def _emit_frame(data, output_format, save, console):  # pragma: no cover
-    """Print a frame as CSV or JSON, or save it to ``save``."""
-    if save:
-        if output_format == "json" or save.endswith(".json"):
-            data.to_json(save, orient="records", indent=2, date_format="iso")
-        else:
-            data.to_csv(save, index=False)
-        console.print(f"[green]Saved {len(data)} rows to {save}[/green]")
-        return
-    if output_format == "json":
-        click.echo(data.to_json(orient="records", indent=2, date_format="iso"))
+    if series_code:
+        data = get_ons_cpi_series(series_code.upper(), resolution=resolution, force_refresh=force_refresh)
     else:
-        click.echo(data.to_csv(index=False), nl=False)
+        data = get_ons_cpi_latest(resolution=resolution, force_refresh=force_refresh)
 
+    if year:
+        data = data[data["year"] == year]
 
-@cli.command(name="ons-private-rents")
-@click.option(
-    "--dataset",
-    type=click.Choice(["monthly", "historical", "long-run"], case_sensitive=False),
-    default="monthly",
-    show_default=True,
-    help="monthly: PIPR from 2015-01 (all areas). historical: chain-linked series from 2005 (nations and regions). "
-    "long-run: historical before 2015 joined to monthly from 2015.",
-)
-@click.option("--period", help="Month such as 2026-09 (monthly and historical); an unpublished month is an error")
-@click.option(
-    "--area-type",
-    type=click.Choice(["uk", "great_britain", "country", "english_region", "local_authority", "brma"]),
-    help="Keep one kind of area (monthly only); brma includes the eight Northern Ireland areas",
-)
-@click.option(
-    "--breakdown",
-    type=click.Choice(sorted(set(ONS_RENT_BREAKDOWNS.values())) + ["every"]),
-    default="all",
-    show_default=True,
-    help="Bedroom or dwelling-type breakdown (monthly only); every = all breakdowns",
-)
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Bypass cache and re-download.")
-@click.option("--save", help="Save data to file (specify filename)")
-def ons_private_rents_cmd(
-    dataset, period, area_type, breakdown, output_format, force_refresh, save
-):  # pragma: no cover
-    r"""ONS Price Index of Private Rents (UK, nations, regions, local areas).
-
-    \b
-    Rent index (January 2023 = 100), monthly and annual change and average
-    monthly rent (GBP) from the ONS PIPR workbooks. Northern Ireland rents are
-    advertised new lets and lag the other nations by two months (blank, not
-    zero); the eight NI Broad Rental Market Areas have no ONS area code.
-
-    Examples:
-        bolster ons-private-rents --area-type country --period 2026-09
-        bolster ons-private-rents --area-type brma | grep "Northern Ireland"
-        bolster ons-private-rents --dataset long-run --format json
-
-    Source:
-        https://www.ons.gov.uk/economy/inflationandpriceindices/datasets/priceindexofprivaterentsukmonthlypricestatistics
-    """
-    console = Console()
-    try:
-        with console.status("[bold green]Downloading ONS private rents..."):
-            if dataset == "monthly":
-                data = get_ons_private_rents(
-                    period=period,
-                    area_type=area_type,
-                    breakdown=None if breakdown == "every" else breakdown,
-                    force_refresh=force_refresh,
-                )
-            elif dataset == "historical":
-                data = get_ons_historical_rents(period=period, force_refresh=force_refresh)
-            else:
-                data = get_ons_long_run_rents(force_refresh=force_refresh)
-        _emit_frame(data, output_format, save, console)
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
-        console.print("   - A month the publisher does not issue is an error, not a fallback")
-        raise click.Abort() from e
-
-
-@cli.command(name="uk-house-price-index")
-@click.option(
-    "--dataset",
-    type=click.Choice(["countries-regions", "ni-districts"], case_sensitive=False),
-    default="countries-regions",
-    show_default=True,
-    help="countries-regions: monthly index, average price and changes. ni-districts: latest-quarter NI district prices.",
-)
-@click.option("--period", help="Month such as 2026-09 (countries-regions); an unpublished month is an error")
-@click.option(
-    "--area-type",
-    type=click.Choice(["uk", "great_britain", "country", "english_region"]),
-    help="Keep one kind of area (countries-regions only)",
-)
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Bypass cache and re-download.")
-@click.option("--save", help="Save data to file (specify filename)")
-def uk_house_price_index_cmd(dataset, period, area_type, output_format, force_refresh, save):  # pragma: no cover
-    r"""ONS UK House Price Index by country and region, with NI districts.
-
-    \b
-    Index (January 2023 = 100), average price (GBP), annual change and
-    seasonally adjusted monthly change. The Northern Ireland series is the
-    quarterly LPS index copied forward across months (quarterly_source column).
-
-    Examples:
-        bolster uk-house-price-index --area-type country --period 2026-09
-        bolster uk-house-price-index --dataset ni-districts
-
-    Source:
-        https://www.ons.gov.uk/economy/inflationandpriceindices/datasets/ukhousepriceindexmonthlypricestatistics
-    """
-    console = Console()
-    try:
-        with console.status("[bold green]Downloading UK House Price Index..."):
-            if dataset == "ni-districts":
-                data = get_uk_hpi_ni_districts(force_refresh=force_refresh)
-            else:
-                data = get_uk_house_price_index(period=period, area_type=area_type, force_refresh=force_refresh)
-        _emit_frame(data, output_format, save, console)
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
-        console.print("   - A month the publisher does not issue is an error, not a fallback")
-        raise click.Abort() from e
-
-
-@cli.command(name="boe-mortgage-market")
-@click.option(
-    "--dataset",
-    type=click.Choice(["rates", "approvals"], case_sensitive=False),
-    default="rates",
-    show_default=True,
-    help="rates: quoted fixed mortgage rates by LTV. approvals: house purchase and remortgaging approvals.",
-)
-@click.option("--period", help="Month such as 2026-10; an unpublished month is an error")
-@click.option("--start-year", type=int, default=2000, show_default=True, help="First calendar year to request")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Bypass cache and re-download.")
-@click.option("--save", help="Save data to file (specify filename)")
-def boe_mortgage_market_cmd(dataset, period, start_year, output_format, force_refresh, save):  # pragma: no cover
-    r"""Bank of England quoted mortgage rates and mortgage approvals (UK).
-
-    \b
-    Monthly UK series from the Bank of England IADB, each carrying its series
-    code and the Bank's description. Northern Ireland has no separate mortgage
-    rate or approvals series: these are UK aggregates.
-
-    Examples:
-        bolster boe-mortgage-market --period 2026-10
-        bolster boe-mortgage-market --dataset approvals --start-year 2021
-
-    Source:
-        https://www.bankofengland.co.uk/boeapps/database/
-    """
-    console = Console()
-    try:
-        with console.status("[bold green]Downloading Bank of England mortgage data..."):
-            loader = get_boe_mortgage_approvals if dataset == "approvals" else get_boe_quoted_mortgage_rates
-            data = loader(period=period, start_year=start_year, force_refresh=force_refresh)
-        _emit_frame(data, output_format, save, console)
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
-        console.print("   - A month the publisher does not issue is an error, not a fallback")
-        raise click.Abort() from e
-
-
-@cli.command(name="ecb-mortgage-rates")
-@click.option(
-    "--dataset",
-    type=click.Choice(["rates", "volumes"], case_sensitive=False),
-    default="rates",
-    show_default=True,
-    help="rates: new-business house-purchase rate (per cent). volumes: new-business volume (EUR million).",
-)
-@click.option(
-    "--area",
-    "areas",
-    multiple=True,
-    type=click.Choice(sorted(ECB_MORTGAGE_AREAS)),
-    help="ECB area code, repeatable (IE Ireland, U2 euro area); default both",
-)
-@click.option("--period", help="Month such as 2026-10; an unpublished month is an error")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Bypass cache and re-download.")
-@click.option("--save", help="Save data to file (specify filename)")
-def ecb_mortgage_rates_cmd(dataset, areas, period, output_format, force_refresh, save):  # pragma: no cover
-    r"""ECB new-business house-purchase lending rates and volumes (Ireland, euro area).
-
-    \b
-    ECB MFI interest rate statistics (MIR): the annualised agreed rate on new
-    loans to households for house purchase, and the new-business volume.
-    Northern Ireland uses sterling and has no euro mortgage statistics.
-
-    Examples:
-        bolster ecb-mortgage-rates --area IE --period 2026-10
-        bolster ecb-mortgage-rates --dataset volumes
-
-    Source:
-        https://data.ecb.europa.eu/data/datasets/MIR/
-    """
-    console = Console()
-    try:
-        with console.status("[bold green]Downloading ECB MIR data..."):
-            loader = get_ecb_house_purchase_volumes if dataset == "volumes" else get_ecb_house_purchase_rates
-            data = loader(areas=list(areas) or None, period=period, force_refresh=force_refresh)
-        _emit_frame(data, output_format, save, console)
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
-        console.print("   - A month the publisher does not issue is an error, not a fallback")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @cli.command(name="cso-property-market")
@@ -16595,17 +8663,10 @@ def ecb_mortgage_rates_cmd(dataset, areas, period, output_format, force_refresh,
     help="RTB rent frequency",
 )
 @click.option("--period", help="One period (2026-10, 2026Q3, 2025); an unpublished period is an error")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Bypass cache and re-download.")
-@click.option("--save", help="Save data to file (specify filename)")
+@output_options
+@refresh_option
 def cso_property_market_cmd(
-    dataset, area, base, frequency, period, output_format, force_refresh, save
+    dataset, area, base, frequency, period, output_format, force_refresh, export
 ):  # pragma: no cover
     r"""Ireland (Republic) house prices, RTB rents and new dwelling completions (CSO).
 
@@ -16623,203 +8684,26 @@ def cso_property_market_cmd(
     Source:
         https://data.cso.ie/
     """
-    console = Console()
     module = cso_property_market_module
-    try:
-        with console.status("[bold green]Downloading CSO data..."):
-            if dataset == "rppi":
-                data = module.get_residential_property_price_index(
-                    base=base, area=area, period=period, force_refresh=force_refresh
-                )
-            elif dataset == "rppi-status":
-                data = module.get_rppi_by_dwelling_status(period=period, force_refresh=force_refresh)
-            elif dataset == "rents":
-                data = module.get_rtb_average_rents(
-                    frequency=frequency, location=area, period=period, force_refresh=force_refresh
-                )
-            elif dataset == "completions":
-                data = module.get_new_dwelling_completions(period=period, force_refresh=force_refresh)
-            elif dataset == "completions-la":
-                data = module.get_new_dwelling_completions_by_local_authority(
-                    local_authority=area, period=period, force_refresh=force_refresh
-                )
-            else:
-                data = module.get_new_dwelling_completions_annual(period=period, force_refresh=force_refresh)
-        _emit_frame(data, output_format, save, console)
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
-        console.print("   - A period the publisher does not issue is an error, not a fallback")
-        raise click.Abort() from e
-
-
-@cli.command(name="eurostat-housing")
-@click.option(
-    "--dataset",
-    type=click.Choice(["hpi", "rents", "overburden"]),
-    default="hpi",
-    show_default=True,
-    help=(
-        "hpi: house price index and rates of change (prc_hpi_q, quarterly). rents: HICP actual rental payments "
-        "(prc_hicp_minr, monthly). overburden: housing cost overburden rate (ilc_lvho07a, annual)."
-    ),
-)
-@click.option(
-    "--area",
-    "areas",
-    multiple=True,
-    type=click.Choice(sorted(eurostat_housing_module.AREAS)),
-    help="Eurostat geo code, repeatable (default all)",
-)
-@click.option("--period", help="One period (2026Q2, 2026-11, 2025); an unpublished period is an error")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Bypass cache and re-download.")
-@click.option("--save", help="Save data to file (specify filename)")
-def eurostat_housing_cmd(dataset, areas, period, output_format, force_refresh, save):  # pragma: no cover
-    r"""Eurostat housing indicators: EU, euro area, Ireland and large member states.
-
-    \b
-    House price index (annual and quarterly change, new and existing
-    dwellings), HICP actual rentals for housing and the housing cost
-    overburden rate, each with Eurostat's observation flag (p provisional,
-    e estimated, b break in series).
-
-    Examples:
-        bolster eurostat-housing --area IE --area EU27_2020 --period 2026Q2
-        bolster eurostat-housing --dataset overburden --area IE
-
-    Source:
-        https://ec.europa.eu/eurostat/web/main/data/database
-    """
-    console = Console()
-    module = eurostat_housing_module
-    loader = {
-        "hpi": module.get_house_price_index,
-        "rents": module.get_rental_hicp,
-        "overburden": module.get_housing_cost_overburden,
-    }[dataset]
-    try:
-        with console.status("[bold green]Downloading Eurostat data..."):
-            data = loader(areas=list(areas) or None, period=period, force_refresh=force_refresh)
-        _emit_frame(data, output_format, save, console)
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
-        console.print("   - A period the publisher does not issue is an error, not a fallback")
-        raise click.Abort() from e
-
-
-@cli.command(name="hmrc-property-transactions")
-@click.option("--period", help="Month such as 2026-10; an unpublished month is an error")
-@click.option(
-    "--area-code",
-    help="ONS code: N92000002 NI, E92000001 England, S92000003 Scotland, W92000004 Wales, K02000001 UK",
-)
-@click.option(
-    "--property-type",
-    type=click.Choice(sorted(HMRC_PROPERTY_TYPES)),
-    help="residential or non_residential (default both)",
-)
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Bypass cache and re-download.")
-@click.option("--save", help="Save data to file (specify filename)")
-def hmrc_property_transactions_cmd(
-    period, area_code, property_type, output_format, force_refresh, save
-):  # pragma: no cover
-    r"""HMRC monthly property transactions of GBP 40,000 or more (UK and nations).
-
-    \b
-    Residential and non-residential completions, from April 2005. England and
-    Northern Ireland are counted from Stamp Duty Land Tax returns; the latest
-    months are provisional. Seasonally adjusted counts exist for the UK only.
-
-    Examples:
-        bolster hmrc-property-transactions --area-code N92000002 --property-type residential
-        bolster hmrc-property-transactions --period 2026-10
-
-    Source:
-        https://www.gov.uk/government/statistics/monthly-property-transactions-completed-in-the-uk-with-value-40000-or-above
-    """
-    console = Console()
-    try:
-        with console.status("[bold green]Downloading HMRC property transactions..."):
-            data = get_hmrc_property_transactions(
-                period=period, area_code=area_code, property_type=property_type, force_refresh=force_refresh
-            )
-        _emit_frame(data, output_format, save, console)
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
-        console.print("   - A month the publisher does not issue is an error, not a fallback")
-        raise click.Abort() from e
-
-
-@cli.command(name="invest-ni")
-@click.option(
-    "--dataset",
-    type=click.Choice(["lgd", "sector", "published-offers", "published-by-lgd"], case_sensitive=False),
-    default="lgd",
-    show_default=True,
-    help="lgd/sector: ODS total tables incl. undisclosed offers. published-*: the disclosed offers in the XLSX detail.",
-)
-@click.option(
-    "--group-by",
-    type=click.Choice(["type_of_support", "sector", "ownership", "business_size"], case_sensitive=False),
-    help="Extra breakdown (only with --dataset published-by-lgd)",
-)
-@click.option("--financial-year", help="Year such as 2025/26; an unpublished year is an error")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Bypass cache and re-download.")
-@click.option("--save", help="Save data to file (specify filename)")
-def invest_ni_cmd(dataset, group_by, financial_year, output_format, force_refresh, save):  # pragma: no cover
-    r"""Invest NI offers of financial assistance by district and financial year.
-
-    \b
-    Offers approved 2021/22 to 2025/26: number of offers, assistance offered,
-    investment promoted and jobs to be created. An offer is not a payment.
-    The total tables include offers that are not disclosed; the detail file
-    holds only the disclosed ones, so its sums are lower.
-
-    Examples:
-        bolster invest-ni --financial-year 2025/26
-        bolster invest-ni --dataset published-by-lgd --group-by sector
-
-    Source:
-        https://www.opendatani.gov.uk/@invest-northern-ireland/invest-ni-open-data-latest-5year
-    """
-    console = Console()
-    try:
-        with console.status("[bold green]Reading Invest NI open data..."):
-            if dataset == "lgd":
-                data = invest_ni_module.get_offers_by_lgd(financial_year=financial_year, force_refresh=force_refresh)
-            elif dataset == "sector":
-                data = invest_ni_module.get_offers_by_sector(financial_year=financial_year, force_refresh=force_refresh)
-            elif dataset == "published-offers":
-                data = invest_ni_module.get_published_offers(financial_year=financial_year, force_refresh=force_refresh)
-            else:
-                data = invest_ni_module.get_published_offers_by_lgd(
-                    group_by=group_by, financial_year=financial_year, force_refresh=force_refresh
-                )
-        _emit_frame(data, output_format, save, console)
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
-        console.print("   - A year the publisher does not issue is an error, not a fallback")
-        raise click.Abort() from e
+    if dataset == "rppi":
+        data = module.get_residential_property_price_index(
+            base=base, area=area, period=period, force_refresh=force_refresh
+        )
+    elif dataset == "rppi-status":
+        data = module.get_rppi_by_dwelling_status(period=period, force_refresh=force_refresh)
+    elif dataset == "rents":
+        data = module.get_rtb_average_rents(
+            frequency=frequency, location=area, period=period, force_refresh=force_refresh
+        )
+    elif dataset == "completions":
+        data = module.get_new_dwelling_completions(period=period, force_refresh=force_refresh)
+    elif dataset == "completions-la":
+        data = module.get_new_dwelling_completions_by_local_authority(
+            local_authority=area, period=period, force_refresh=force_refresh
+        )
+    else:
+        data = module.get_new_dwelling_completions_annual(period=period, force_refresh=force_refresh)
+    emit(data, output_format, export)
 
 
 @cli.command(name="ecb-interest-rates")
@@ -16841,16 +8725,9 @@ def invest_ni_cmd(dataset, group_by, financial_year, output_format, force_refres
     help="Show the event-based history of rate changes instead of the resampled level series (requires --rate to be a single rate, not 'all').",
 )
 @click.option("--year", type=int, help="Filter data to a single calendar year.")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv).",
-)
-@click.option("--force-refresh", is_flag=True, help="Bypass cache and re-download.")
-@click.option("--save", help="Save data to a file (specify filename).")
-def ecb_interest_rates_cmd(rate, resolution, changes, year, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def ecb_interest_rates_cmd(rate, resolution, changes, year, output_format, force_refresh, export):
     """European Central Bank key interest rates (Eurozone).
 
     Retrieves the ECB's three official policy rates -- Main Refinancing
@@ -16870,7 +8747,6 @@ def ecb_interest_rates_cmd(rate, resolution, changes, year, output_format, force
     Source:
         https://data.ecb.europa.eu/
     """
-    console = Console()
     try:
         if changes:
             if rate == "all":
@@ -16882,98 +8758,12 @@ def ecb_interest_rates_cmd(rate, resolution, changes, year, output_format, force
         if year:
             data = data[data["year"] == year]
 
-        if save:
-            if output_format == "json":
-                data.astype(str).to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved {len(data)} rows to {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.astype(str).to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
+        emit(data, output_format, export)
 
     except click.UsageError:
         raise
     except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
-
-
-@cli.command(name="boe-base-rate")
-@click.option(
-    "--resolution",
-    type=click.Choice(["daily", "monthly", "quarterly", "annual"], case_sensitive=False),
-    default="monthly",
-    help="Time resolution (default: monthly).",
-)
-@click.option(
-    "--changes",
-    is_flag=True,
-    help="Show the event-based history of rate changes (back to 1694) instead of the level series.",
-)
-@click.option("--year", type=int, help="Filter data to a single calendar year.")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv).",
-)
-@click.option("--force-refresh", is_flag=True, help="Bypass cache and re-download.")
-@click.option("--save", help="Save data to a file (specify filename).")
-def boe_base_rate_cmd(resolution, changes, year, output_format, force_refresh, save):
-    """Bank of England official Bank Rate (base rate).
-
-    Retrieves the unified UK base rate from the Bank of England's published
-    spreadsheet. The daily level series runs back to 1973; the event-based
-    history of rate changes (--changes) runs back to 1694.
-
-    The level series shares a fixed schema with the other macroeconomic
-    modules (date, year, quarter, month, resolution, series, value, unit,
-    geography, source) so it can be joined against inflation and other series.
-
-    Examples:
-        bolster boe-base-rate --resolution monthly
-        bolster boe-base-rate --resolution annual --year 2024
-        bolster boe-base-rate --changes --format json --save changes.json
-
-    Source:
-        https://www.bankofengland.co.uk/boeapps/database/Bank-Rate.asp
-    """
-    console = Console()
-    try:
-        if changes:
-            data = get_boe_rate_changes(force_refresh=force_refresh)
-        else:
-            data = get_boe_base_rate(resolution=resolution, force_refresh=force_refresh)
-
-        if year:
-            data = data[data["year"] == year]
-
-        if save:
-            if output_format == "json":
-                data.astype(str).to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved {len(data)} rows to {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.astype(str).to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
+        note(f"[bold red]Error:[/bold red] {str(e)}", style="red")
         raise click.Abort() from e
 
 
@@ -17307,178 +9097,6 @@ def translink_departures_cmd(stop_name, n, with_vehicles, enrich_stops, output_f
         console.print(f"[green]Saved to {save}[/green]")
 
 
-@translink.command(name="vehicles")
-@click.option("--line", help="Filter by line number (e.g. 11E, G1)")
-@click.option("--operator", help="Filter by operator (MET, ULB, GDR)")
-@click.option("--enrich-stops", is_flag=True, help="Resolve ATCOCodes to stop names")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["table", "csv", "json"]),
-    default="table",
-    help="Output format (default: table)",
-)
-@click.option("--save", help="Save output to file (specify filename)")
-def translink_vehicles_cmd(line, operator, enrich_stops, output_format, save):
-    r"""Show live Translink vehicle positions from the VMI feed.
-
-    Examples:
-        bolster translink vehicles
-        bolster translink vehicles --line 11E
-        bolster translink vehicles --operator MET --format csv
-    """
-    from rich.table import Table
-
-    console = Console()
-
-    try:
-        with console.status("[bold green]Fetching live vehicle positions..."):
-            df = get_live_vehicles(line=line, operator=operator, enrich_stops=enrich_stops)
-    except Exception as e:
-        console.print(f"[red]Error:[/red] {e}")
-        raise SystemExit(1) from e
-
-    if df.empty:
-        console.print("[yellow]No vehicles found (outside service hours or no match)[/yellow]")
-        return
-
-    if output_format == "csv":
-        output = df.to_csv(index=False)
-        if save:
-            with open(save, "w") as f:
-                f.write(output)
-            console.print(f"[green]Saved to {save}[/green]")
-        else:
-            click.echo(output)
-        return
-
-    if output_format == "json":
-        output = df.to_json(orient="records", date_format="iso", indent=2)
-        if save:
-            with open(save, "w") as f:
-                f.write(output)  # ty: ignore[invalid-argument-type]  # pandas types to_json() as str | None, but it is str without a path
-            console.print(f"[green]Saved to {save}[/green]")
-        else:
-            click.echo(output)
-        return
-
-    title = "Live Translink Vehicles"
-    if line:
-        title += f" — Line {line.upper()}"
-    if operator:
-        title += f" — Operator {operator.upper()}"
-    table = Table(title=title, show_lines=False)
-    table.add_column("Vehicle ID", style="cyan")
-    table.add_column("Line", style="bold")
-    table.add_column("Direction")
-    table.add_column("Journey")
-    table.add_column("Delay(s)", justify="right")
-    table.add_column("Lat", justify="right")
-    table.add_column("Lon", justify="right")
-    if enrich_stops:
-        table.add_column("Next Stop")
-
-    for _, row in df.iterrows():
-        delay_val = row.get("delay_seconds")
-        delay_str = str(int(delay_val)) if pd.notna(delay_val) else "-"
-        lat = f"{row['latitude']:.5f}" if pd.notna(row.get("latitude")) else "-"
-        lon = f"{row['longitude']:.5f}" if pd.notna(row.get("longitude")) else "-"
-        cols = [
-            str(row.get("vehicle_id", "")),
-            str(row.get("line", "")),
-            str(row.get("direction", "")),
-            str(row.get("journey_id", "")),
-            delay_str,
-            lat,
-            lon,
-        ]
-        if enrich_stops:
-            cols.append(str(row.get("next_stop_name") or "-"))
-        table.add_row(*cols)
-
-    console.print(table)
-    console.print(f"[dim]{len(df)} vehicles[/dim]")
-
-    if save:
-        df.to_csv(save, index=False)
-        console.print(f"[green]Saved to {save}[/green]")
-
-
-@translink.command(name="route")
-@click.argument("origin")
-@click.argument("destination")
-@click.option("--n", default=5, show_default=True, help="Number of journeys to return")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["table", "csv", "json"]),
-    default="table",
-    help="Output format (default: table)",
-)
-@click.option("--save", help="Save output to file (specify filename)")
-def translink_route_cmd(origin, destination, n, output_format, save):
-    r"""Show next N direct journeys between two stops.
-
-    Bails out if no direct service runs between ORIGIN and DESTINATION —
-    does not suggest connections or changes.
-
-    Examples:
-        bolster translink route "Central Library" "Flax Street"
-        bolster translink route "Great Victoria Street" "Lisburn Bus Centre" --n 3
-    """
-    from rich.table import Table
-
-    console = Console()
-
-    try:
-        with console.status(f"[bold green]Finding direct services '{origin}' → '{destination}'..."):
-            df = get_direct_journeys(origin, destination, n=n)
-    except Exception as e:
-        console.print(f"[red]Error:[/red] {e}")
-        raise SystemExit(1) from e
-
-    if output_format == "csv":
-        output = df.to_csv(index=False)
-        if save:
-            with open(save, "w") as f:
-                f.write(output)
-            console.print(f"[green]Saved to {save}[/green]")
-        else:
-            click.echo(output)
-        return
-
-    if output_format == "json":
-        output = df.to_json(orient="records", date_format="iso", indent=2)
-        if save:
-            with open(save, "w") as f:
-                f.write(output)  # ty: ignore[invalid-argument-type]  # pandas types to_json() as str | None, but it is str without a path
-            console.print(f"[green]Saved to {save}[/green]")
-        else:
-            click.echo(output)
-        return
-
-    table = Table(title=f"{df['origin'].iloc[0]} → {df['destination'].iloc[0]}", show_lines=False)
-    table.add_column("Service", style="bold")
-    table.add_column("Departs", style="cyan", no_wrap=True)
-    table.add_column("Arrives", style="cyan", no_wrap=True)
-    table.add_column("Days")
-
-    for _, row in df.iterrows():
-        dep = row["scheduled_departure"]
-        arr = row["scheduled_arrival"]
-        dep_fmt = f"{dep[:2]}:{dep[2:]}" if len(dep) == 4 else dep
-        arr_fmt = f"{arr[:2]}:{arr[2:]}" if len(arr) == 4 else arr
-        days_map = "MTWTFSS"
-        days_str = "".join(d if row["days"][i] == "1" else "·" for i, d in enumerate(days_map))
-        table.add_row(row["service"], dep_fmt, arr_fmt, days_str)
-
-    console.print(table)
-
-    if save:
-        df.to_csv(save, index=False)
-        console.print(f"[green]Saved to {save}[/green]")
-
-
 @translink.command(name="poll")
 @click.option("--operator", help="Filter by operator (MET, ULB, GDR)")
 @click.option("--enrich-stops", is_flag=True, help="Resolve ATCOCodes to stop names before storing")
@@ -17786,92 +9404,6 @@ def translink_board_cmd(stop, n, output_format, save):
         console.print(f"[green]Saved to {save}[/green]")
 
 
-@translink.command(name="find-stop")
-@click.argument("query")
-@click.option("--n", default=5, show_default=True, help="Maximum number of distinct stop names to match")
-@click.option(
-    "--cutoff",
-    default=0.6,
-    show_default=True,
-    help="Minimum similarity score (0-1) to include a match",
-)
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["table", "csv", "json"]),
-    default="table",
-    help="Output format (default: table)",
-)
-@click.option("--save", help="Save output to file (specify filename)")
-def translink_find_stop_cmd(query, n, cutoff, output_format, save):
-    r"""Fuzzy-search for a Translink stop by name, entirely locally.
-
-    Matches against the local CIF stop table (no live request beyond the cached CIF
-    download) — unlike the stop resolution used by `departures`/`board`/`vehicles`,
-    which forwards to Translink's own live search and inherits whatever matching
-    their server does. Only finds stops present in the CIF table: around 15% of stops
-    seen in the live VMI feed aren't in it (newer stops) and won't show up here even
-    though they're real.
-
-    Examples:
-        bolster translink find-stop "victoria sq"
-        bolster translink find-stop "cambria steet" --cutoff 0.4
-    """
-    console = Console()
-
-    try:
-        with console.status(f"[bold green]Searching stops for '{query}'..."):
-            results = find_stop_fuzzy(query, n=n, cutoff=cutoff)
-    except Exception as e:
-        console.print(f"[red]Error:[/red] {e}")
-        raise SystemExit(1) from e
-
-    if not results:
-        console.print(
-            f"[yellow]No stops matched '{query}' at cutoff {cutoff}[/yellow] "
-            "(try a lower --cutoff, or `bolster translink board` which uses Translink's own live search)"
-        )
-        return
-
-    df = pd.DataFrame(results)
-
-    if output_format == "csv":
-        output = df.to_csv(index=False)
-        if save:
-            with open(save, "w") as f:
-                f.write(output)
-            console.print(f"[green]Saved to {save}[/green]")
-        else:
-            click.echo(output)
-        return
-
-    if output_format == "json":
-        output = df.to_json(orient="records", indent=2)
-        if save:
-            with open(save, "w") as f:
-                f.write(output)  # ty: ignore[invalid-argument-type]  # pandas types to_json() as str | None, but it is str without a path
-            console.print(f"[green]Saved to {save}[/green]")
-        else:
-            click.echo(output)
-        return
-
-    from rich.table import Table
-
-    table = Table(title=f"Stop search — '{query}'", show_lines=False)
-    table.add_column("ATCO Code", style="cyan")
-    table.add_column("Name", style="bold")
-    table.add_column("Score", justify="right")
-
-    for _, row in df.iterrows():
-        table.add_row(row["atco_code"], row["name"], f"{row['score']:.2f}")
-
-    console.print(table)
-
-    if save:
-        df.to_csv(save, index=False)
-        console.print(f"[green]Saved to {save}[/green]")
-
-
 _UNCATEGORISED = "OTHER"
 
 _SOURCE_CATEGORIES: tuple[tuple[str, tuple[str, ...]], ...] = (
@@ -17949,8 +9481,8 @@ def list_sources():
 
     click.echo("\nUSAGE EXAMPLES")
     click.echo("  bolster water-quality BT1 5GS              # Water quality by postcode")
-    click.echo("  bolster nisra deaths --dimension totals    # Weekly death registrations")
-    click.echo("  bolster dva --latest --summary             # DVA test statistics summary")
+    click.echo("  bolster nisra deaths --by totals           # Weekly death registrations")
+    click.echo("  bolster dva --period latest --summary      # DVA test statistics summary")
     click.echo("  bolster rss nisra-statistics               # Browse NISRA publications")
     click.echo("  bolster ni-executive --format json         # Executive data as JSON")
     click.echo("  bolster companies-house farset             # Search for Farset companies")
@@ -17958,6 +9490,9 @@ def list_sources():
     click.echo("  bolster <command> --help                   # Command-specific help")
 
     click.echo(f"\nBolster v{__version__} - Northern Ireland & UK Data Sources")
+
+
+register_all(cli)
 
 
 if __name__ == "__main__":

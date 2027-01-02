@@ -428,7 +428,7 @@ class TestAgeAndSex:
 
     def test_cli_table_name(self, build):
         with build():
-            result = CliRunner().invoke(cli, ["dfi", "mais3-road-casualties", "--table", "age-sex"])
+            result = CliRunner().invoke(cli, ["dfi", "mais3-road-casualties", "--format", "csv", "--table", "age-sex"])
         assert result.exit_code == 0, result.output
         assert "police_serious_injuries" in result.output
 
@@ -512,7 +512,9 @@ class TestAdmissionsByRoadUserAndSeverity:
 
     def test_cli_table_name(self, build):
         with build():
-            result = CliRunner().invoke(cli, ["dfi", "mais3-road-casualties", "--table", "road-user-severity"])
+            result = CliRunner().invoke(
+                cli, ["dfi", "mais3-road-casualties", "--format", "csv", "--table", "road-user-severity"]
+            )
         assert result.exit_code == 0, result.output
         assert "pedestrian" in result.output
 
@@ -638,7 +640,7 @@ class TestRollingAverages:
     @pytest.mark.parametrize("table", ["rolling-severity", "rolling-age", "rolling-road-user"])
     def test_cli_table_names(self, build, table):
         with build():
-            result = CliRunner().invoke(cli, ["dfi", "mais3-road-casualties", "--table", table])
+            result = CliRunner().invoke(cli, ["dfi", "mais3-road-casualties", "--format", "csv", "--table", table])
         assert result.exit_code == 0, result.output
         assert "window_end" in result.output
 
@@ -772,23 +774,25 @@ class TestDiscovery:
 class TestCli:
     def test_command_prints_table(self, build):
         with build():
-            result = CliRunner().invoke(cli, ["dfi", "mais3-road-casualties", "--table", "vs-police"])
+            result = CliRunner().invoke(
+                cli, ["dfi", "mais3-road-casualties", "--format", "csv", "--table", "vs-police", "--format", "csv"]
+            )
         assert result.exit_code == 0, result.output
         assert "2024,568.0,50.0,939.0" in result.output
 
     @pytest.mark.parametrize("table", ["severity", "sex", "age", "road-user", "road-user-comparison"])
     def test_every_table_selectable(self, build, table):
         with build():
-            result = CliRunner().invoke(cli, ["dfi", "mais3-road-casualties", "--table", table])
+            result = CliRunner().invoke(cli, ["dfi", "mais3-road-casualties", "--format", "csv", "--table", table])
         assert result.exit_code == 0, result.output
 
     def test_json_output_and_error_exit(self, build):
         with build():
-            result = CliRunner().invoke(cli, ["dfi", "mais3-road-casualties", "--format", "json"])
+            result = CliRunner().invoke(cli, ["dfi", "mais3-road-casualties", "--format", "csv", "--format", "json"])
         assert result.exit_code == 0
         assert '"mais3_plus"' in result.output
         with patch.object(m, "get_mais3_vs_police", side_effect=Mais3DataNotFoundError("gone")):
-            result = CliRunner().invoke(cli, ["dfi", "mais3-road-casualties"])
+            result = CliRunner().invoke(cli, ["dfi", "mais3-road-casualties", "--format", "csv"])
         assert result.exit_code != 0
 
 

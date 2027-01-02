@@ -199,12 +199,14 @@ class TestCli:
             FEACHMAA=aa_fixture("FEACHMn"),
         )
         with patch(_PATCH, side_effect=reader):
-            result = CliRunner().invoke(cli, ["dfe", "further-education-activity", "--dataset", dataset])
+            result = CliRunner().invoke(
+                cli, ["dfe", "further-education-activity", "--format", "csv", "--dataset", dataset]
+            )
         assert result.exit_code == 0, result.output
         assert "academic_year" in result.output
 
     def test_json_and_save(self, tmp_path):
-        base = ["dfe", "further-education-activity", "--dataset", "enrolments-assembly-area"]
+        base = ["dfe", "further-education-activity", "--format", "csv", "--dataset", "enrolments-assembly-area"]
         with patch(_PATCH, return_value=aa_fixture()):
             out = tmp_path / "o.json"
             result = CliRunner().invoke(cli, [*base, "--save", str(out)])
@@ -218,7 +220,7 @@ class TestCli:
 
     def test_error_aborts(self):
         with patch(_PATCH, side_effect=PxStatError("nope")):
-            result = CliRunner().invoke(cli, ["dfe", "further-education-activity"])
+            result = CliRunner().invoke(cli, ["dfe", "further-education-activity", "--format", "csv"])
         assert result.exit_code != 0
 
 
@@ -314,7 +316,9 @@ class TestDeaAndHsct:
             FEACHMHSCT=hsct_fixture("FEACHMn"),
         )
         with patch(_PATCH, side_effect=reader):
-            result = CliRunner().invoke(cli, ["dfe", "further-education-activity", "--dataset", dataset])
+            result = CliRunner().invoke(
+                cli, ["dfe", "further-education-activity", "--format", "csv", "--dataset", dataset]
+            )
         assert result.exit_code == 0, result.output
         assert "academic_year" in result.output
 

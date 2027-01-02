@@ -478,18 +478,23 @@ class TestCli:
         runner = CliRunner()
         frame = parse(COUNTS)
         with patch.object(ypbas_gambling, "get_participation", return_value=frame) as part:
-            result = runner.invoke(cli, ["nisra", "ypbas-gambling"])
+            result = runner.invoke(cli, ["nisra", "ypbas-gambling", "--format", "csv"])
             assert result.exit_code == 0, result.output
             assert "Yes" in result.output
             part.assert_called_once()
         with patch.object(ypbas_gambling, "get_tables", return_value=frame) as get:
-            assert runner.invoke(cli, ["nisra", "ypbas-gambling", "--all-tables", "--format", "json"]).exit_code == 0
-            assert runner.invoke(cli, ["nisra", "ypbas-gambling", "--table", "2"]).exit_code == 0
+            assert (
+                runner.invoke(
+                    cli, ["nisra", "ypbas-gambling", "--format", "csv", "--all-tables", "--format", "json"]
+                ).exit_code
+                == 0
+            )
+            assert runner.invoke(cli, ["nisra", "ypbas-gambling", "--format", "csv", "--table", "2"]).exit_code == 0
             assert get.call_count == 2
         with patch.object(ypbas_gambling, "list_tables", return_value=frame):
-            assert runner.invoke(cli, ["nisra", "ypbas-gambling", "--list-tables"]).exit_code == 0
+            assert runner.invoke(cli, ["nisra", "ypbas-gambling", "--format", "csv", "--list-tables"]).exit_code == 0
         with patch.object(ypbas_gambling, "get_participation", side_effect=NISRADataNotFoundError("gone")):
-            assert runner.invoke(cli, ["nisra", "ypbas-gambling"]).exit_code != 0
+            assert runner.invoke(cli, ["nisra", "ypbas-gambling", "--format", "csv"]).exit_code != 0
 
     def test_substance_variants_and_save(self, tmp_path):
         runner = CliRunner()
@@ -500,14 +505,31 @@ class TestCli:
             patch.object(ypbas_substance_use, "get_tables", return_value=frame),
             patch.object(ypbas_substance_use, "list_tables", return_value=frame),
         ):
-            assert runner.invoke(cli, ["nisra", "ypbas-substance-use"]).exit_code == 0
-            assert runner.invoke(cli, ["nisra", "ypbas-substance-use", "--theme", "drugs"]).exit_code == 0
+            assert runner.invoke(cli, ["nisra", "ypbas-substance-use", "--format", "csv"]).exit_code == 0
+            assert (
+                runner.invoke(cli, ["nisra", "ypbas-substance-use", "--format", "csv", "--theme", "drugs"]).exit_code
+                == 0
+            )
             theme.assert_called_once()
-            assert runner.invoke(cli, ["nisra", "ypbas-substance-use", "--table", "2"]).exit_code == 0
-            assert runner.invoke(cli, ["nisra", "ypbas-substance-use", "--list-tables"]).exit_code == 0
+            assert (
+                runner.invoke(cli, ["nisra", "ypbas-substance-use", "--format", "csv", "--table", "2"]).exit_code == 0
+            )
+            assert (
+                runner.invoke(cli, ["nisra", "ypbas-substance-use", "--format", "csv", "--list-tables"]).exit_code == 0
+            )
             csv_path, json_path = tmp_path / "o.csv", tmp_path / "o.json"
-            assert runner.invoke(cli, ["nisra", "ypbas-substance-use", "--save", str(csv_path)]).exit_code == 0
-            assert runner.invoke(cli, ["nisra", "ypbas-substance-use", "--save", str(json_path)]).exit_code == 0
+            assert (
+                runner.invoke(
+                    cli, ["nisra", "ypbas-substance-use", "--format", "csv", "--save", str(csv_path)]
+                ).exit_code
+                == 0
+            )
+            assert (
+                runner.invoke(
+                    cli, ["nisra", "ypbas-substance-use", "--format", "csv", "--save", str(json_path)]
+                ).exit_code
+                == 0
+            )
             assert csv_path.exists() and json_path.exists()
 
 

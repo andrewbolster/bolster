@@ -784,60 +784,41 @@ CLI Integration
 Adding CLI Commands
 -------------------
 
-If your data source would benefit from CLI access, add commands to ``src/bolster/cli.py``:
+Declare the dataset; do not write a ``click`` command. Add a ``Dataset`` to the spec module for its group in
+``src/bolster/cli_specs/`` (``nisra.py``, ``dfc.py``, ``general.py`` for top-level commands, ...):
 
 .. code-block:: python
 
-    @cli.command("get-<dataset>")
-    @click.option(
-        "--output",
-        "-o",
-        type=click.Path(),
-        default="<dataset>.csv",
-        help="Output CSV file path",
+    from bolster.cli_spec import Choice, Dataset, Filter, Time
+    from bolster.data_sources.nisra import deaths
+
+    Dataset(
+        "deaths",
+        deaths.get_latest_deaths,
+        choices=(Choice("by", ["totals", "demographics", "geography", "place", "all"], param="dimension"),),
+        time=Time("week_ending"),
     )
-    @click.option(
-        "--year",
-        type=int,
-        help="Filter to specific year",
-    )
-    @click.option(
-        "--force-refresh",
-        is_flag=True,
-        help="Force download fresh data (bypass cache)",
-    )
-    def get_<dataset>_cli(output, year, force_refresh):
-        """Download <dataset> data from <source>.
 
-        Examples:
+``bolster.cli_spec.build_command`` derives the rest: options (with types, ``Literal`` choices and help) from the
+loader's signature and ``Args:`` docstring, ``--period/--from/--to`` from ``Time``, ``--release`` from ``Release``,
+column filters from ``Filter``, ``--list``, ``--summary``, and ``--format table|csv|json``, ``--export`` and
+``--force-refresh`` for every command. The loader's docstring is the command's help, so document the loader.
 
-            # Download latest data to default file
-            bolster get-<dataset>
+Common shapes:
 
-            # Download data for specific year
-            bolster get-<dataset> --year 2024
+- one loader, a selector that is one of its parameters: ``Choice("by", [...], param="dimension")``
+- a selector that picks a whole function: ``Choice("table", {"name": get_a, "other": get_b})`` or
+  ``accessors(module, {"name": "get_a"})``
+- an option with a different name from the loader's parameter: ``Param("table", "table_number")``
+- positional arguments: ``arguments=("query",)``
+- anything unusual on the result: ``post=`` (receives the data and the options)
 
-            # Force fresh download
-            bolster get-<dataset> --force-refresh
-        """
-        try:
-            click.echo(f"Fetching <dataset> data...")
+Vocabulary is shared, so use it: ``--period`` (``2025``, ``2025Q3``, ``2026-10``, ``2025-03-07``, ``2023/24``,
+``all``, ``latest``), ``--from``/``--to``, ``--release`` (the published edition), ``--table`` (different measures or
+shapes), ``--by`` (breakdowns of one measure), ``--list [WHAT]``, ``--summary``.
 
-            # Get data
-            df = get_latest_<dataset>(force_refresh=force_refresh)
-
-            # Apply filters
-            if year:
-                df = df[df["year"] == year]
-                click.echo(f"Filtered to year {year}: {len(df)} records")
-
-            # Save to file
-            df.to_csv(output, index=False)
-            click.echo(f"✓ Saved {len(df)} records to {output}")
-
-        except Exception as e:
-            click.echo(f"Error: {e}", err=True)
-            raise click.Abort()
+A command that is not a dataset (a live feed, an image download, a search) stays an ordinary ``@click.command``
+in ``cli.py``; use ``output_options``/``refresh_option`` from ``bolster.cli_options`` and ``emit()`` to print.
 
 Python Compatibility
 ====================

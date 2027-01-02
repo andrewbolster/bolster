@@ -509,13 +509,17 @@ class TestCli:
     def test_bulletin_datasets(self, serve, dataset, column):
         url_patch, download_patch = serve()
         with url_patch, download_patch:
-            result = CliRunner().invoke(cli, ["dfe", "apprenticeships-ni", "--dataset", dataset, "--force-refresh"])
+            result = CliRunner().invoke(
+                cli, ["dfe", "apprenticeships-ni", "--format", "csv", "--table", dataset, "--force-refresh"]
+            )
         assert result.exit_code == 0, result.output
         assert column in result.output
 
     def test_missing_workbook_aborts(self):
         with patch.object(ani, "get_bulletin_url", side_effect=DfEDataNotFoundError("none")):
-            result = CliRunner().invoke(cli, ["dfe", "apprenticeships-ni", "--dataset", "bulletin-lgd"])
+            result = CliRunner().invoke(
+                cli, ["dfe", "apprenticeships-ni", "--format", "csv", "--table", "bulletin-lgd"]
+            )
         assert result.exit_code != 0
 
 

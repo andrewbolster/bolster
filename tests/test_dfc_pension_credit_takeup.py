@@ -484,26 +484,33 @@ def test_label_of_a_one_column_sheet_is_blank():
 class TestCli:
     def test_csv_json_and_tables(self, offline):
         runner = CliRunner()
-        csv = runner.invoke(cli, ["dfc", "pension-credit-takeup", "--dataset", "lgd"])
+        csv = runner.invoke(cli, ["dfc", "pension-credit-takeup", "--format", "csv", "--table", "lgd"])
         assert csv.exit_code == 0 and "N09000003" in csv.output
-        as_json = runner.invoke(cli, ["dfc", "pension-credit-takeup", "--format", "json", "--year", "2023"])
+        as_json = runner.invoke(
+            cli, ["dfc", "pension-credit-takeup", "--format", "csv", "--format", "json", "--period", "2023"]
+        )
         assert as_json.exit_code == 0 and '"caseload_take_up_rate":0.738' in as_json.output
-        tables = runner.invoke(cli, ["dfc", "pension-credit-takeup", "--dataset", "tables"])
+        tables = runner.invoke(cli, ["dfc", "pension-credit-takeup", "--format", "csv", "--table", "tables"])
         assert tables.exit_code == 0 and "PC5" in tables.output
 
     def test_save(self, offline, tmp_path):
         out = tmp_path / "out.csv"
         runner = CliRunner()
         assert (
-            runner.invoke(cli, ["dfc", "pension-credit-takeup", "--dataset", "age", "--save", str(out)]).exit_code == 0
+            runner.invoke(
+                cli, ["dfc", "pension-credit-takeup", "--format", "csv", "--table", "age", "--export", str(out)]
+            ).exit_code
+            == 0
         )
         assert "Over 75" in out.read_text()
         js = tmp_path / "out.json"
-        assert runner.invoke(cli, ["dfc", "pension-credit-takeup", "--save", str(js)]).exit_code == 0
+        assert (
+            runner.invoke(cli, ["dfc", "pension-credit-takeup", "--format", "csv", "--export", str(js)]).exit_code == 0
+        )
         assert "2023\\/24" in js.read_text()
 
     def test_unpublished_year_aborts(self, offline):
-        result = CliRunner().invoke(cli, ["dfc", "pension-credit-takeup", "--year", "2010"])
+        result = CliRunner().invoke(cli, ["dfc", "pension-credit-takeup", "--format", "csv", "--period", "2010"])
         assert result.exit_code != 0
 
 

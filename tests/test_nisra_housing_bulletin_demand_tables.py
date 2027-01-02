@@ -446,7 +446,7 @@ class TestAccessors:
 
 class TestCli:
     def test_list_tables_names_the_new_tables(self):
-        result = CliRunner().invoke(cli, ["nisra", "housing-bulletin", "--list-tables"])
+        result = CliRunner().invoke(cli, ["nisra", "housing-bulletin", "--format", "csv", "--list", "tables"])
         assert result.exit_code == 0
         for name in ("presentations-reason", "acceptances-household-type", "waiting-list-individuals"):
             assert name in result.output
