@@ -128,19 +128,6 @@ def test_table_cells_drop_midnight_and_pluralise():
     assert "1 row" in out and "1 rows" not in out
 
 
-def test_table_is_capped_but_csv_is_not():
-    big = pd.DataFrame({"x": range(250)})
-
-    @click.command()
-    @click.option("--fmt", default="table")
-    def c(fmt):
-        emit(big, fmt)
-
-    table = CliRunner().invoke(c).output
-    assert "showing the first 200 of 250 rows" in table
-    assert len(CliRunner().invoke(c, ["--fmt", "csv"]).output.splitlines()) == 251
-
-
 def test_unexpected_errors_are_reported_on_stderr_and_abort():
     @click.command()
     @output_options
@@ -151,7 +138,6 @@ def test_unexpected_errors_are_reported_on_stderr_and_abort():
     r = CliRunner().invoke(boom, [])
     assert r.exit_code == 1
     assert "source is down" in r.output
-    assert "--force-refresh" in r.output
 
 
 def test_click_exceptions_pass_through_the_guard():

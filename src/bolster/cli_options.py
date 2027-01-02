@@ -29,7 +29,6 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
 FORMATS = ("table", "csv", "json")
-TABLE_MAX_ROWS = 200
 ROLE_OUTPUT = "output"
 ROLE_CACHE = "cache"
 
@@ -92,8 +91,6 @@ def output_options(func: Callable) -> Callable:
             raise
         except Exception as e:
             note(f"[bold red]Error:[/bold red] {escape(str(e))}")
-            if kwargs.get("force_refresh") is False:
-                note("[dim]Try again with --force-refresh to bypass the cache.[/dim]")
             raise click.Abort() from e
 
     decorators = (
@@ -143,30 +140,17 @@ def _cell(value: Any) -> str:
     return str(value)
 
 
-def _wide_console() -> Console:
-    """A console for tables: the terminal's width, or 200 columns when piped so headers do not fold."""
-    console = Console()
-    if not console.is_terminal:
-        console = Console(width=200)
-    return console
-
-
 def _render_table(df: pd.DataFrame, console: Console, title: str | None = None) -> None:
     if df.empty:
         note("[yellow]No rows.[/yellow]")
         return
-    shown = df.head(TABLE_MAX_ROWS)
-    table = Table(title=title, title_justify="left", header_style="bold", row_styles=["", "dim"])
-    for i, col in enumerate(shown.columns):
-        numeric = pd.api.types.is_numeric_dtype(shown[col])
-        table.add_column(str(col), justify="right" if numeric else "left", overflow="fold", no_wrap=i == 0)
-    for row in shown.itertuples(index=False):
+    table = Table(title=title)
+    for col in df.columns:
+        table.add_column(str(col))
+    for row in df.itertuples(index=False):
         table.add_row(*(_cell(v) for v in row))
     console.print(table)
-    count = f"{len(df):,} row{'' if len(df) == 1 else 's'}"
-    if len(df) > TABLE_MAX_ROWS:
-        count = f"showing the first {TABLE_MAX_ROWS} of {count}; use --format csv or --export for all"
-    console.print(f"[dim]{count}[/dim]")
+    console.print(f"{len(df):,} row{'' if len(df) == 1 else 's'}")
 
 
 def _export(frames: Mapping[str, pd.DataFrame] | pd.DataFrame, path: str, output_format: str) -> list[str]:
@@ -217,6 +201,6 @@ def emit(
                 click.echo(f"# {name}")
             click.echo(df.to_csv(index=False), nl=False)
     else:
-        console = console or _wide_console()
+        console = console or Console()
         for name, df in frames.items():
             _render_table(df, console, title=name or title)
