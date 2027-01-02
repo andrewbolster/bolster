@@ -89,6 +89,41 @@ def _fetch_vmi() -> list[dict]:
     return data
 
 
+#: Column dtypes of a populated vehicles frame, so an empty one (no service: overnight, bank holidays) has the
+#: same columns and dtypes and callers can filter or validate it without special-casing.
+_VEHICLE_DTYPES = {
+    "id": "object",
+    "vehicle_id": "object",
+    "operator": "object",
+    "operator_raw": "object",
+    "line": "object",
+    "direction": "object",
+    "journey_id": "object",
+    "day_of_operation": "object",
+    "longitude": "float64",
+    "latitude": "float64",
+    "longitude_prev": "float64",
+    "latitude_prev": "float64",
+    "timestamp": "datetime64[ns, UTC]",
+    "timestamp_prev": "datetime64[ns, UTC]",
+    "delay_seconds": "Int64",
+    "current_stop": "object",
+    "next_stop": "object",
+    "is_at_stop": "bool",
+    "realtime_available": "bool",
+    "mot_code": "Int64",
+}
+
+
+def _empty_vehicles(enrich_stops: bool = False) -> pd.DataFrame:
+    """An empty vehicles frame with every documented column, for a feed with no vehicles in it."""
+    dtypes = dict(_VEHICLE_DTYPES)
+    if enrich_stops:
+        dtypes["current_stop_name"] = "object"
+        dtypes["next_stop_name"] = "object"
+    return pd.DataFrame({column: pd.Series(dtype=dtype) for column, dtype in dtypes.items()})
+
+
 def _parse_vmi(raw: list[dict], enrich_stops: bool = False) -> pd.DataFrame:
     """Convert raw VMI feed records to a clean DataFrame.
 
@@ -107,6 +142,7 @@ def _parse_vmi(raw: list[dict], enrich_stops: bool = False) -> pd.DataFrame:
         ``current_stop``, ``next_stop``, ``is_at_stop``, ``realtime_available``,
         ``mot_code``.
         Plus ``current_stop_name`` and ``next_stop_name`` if ``enrich_stops=True``.
+        A feed with no vehicles gives an empty frame with the same columns.
     """
     rows = []
     for v in raw:
@@ -140,7 +176,7 @@ def _parse_vmi(raw: list[dict], enrich_stops: bool = False) -> pd.DataFrame:
         )
 
     if not rows:
-        return pd.DataFrame()
+        return _empty_vehicles(enrich_stops)
 
     df = pd.DataFrame(rows)
     df["delay_seconds"] = pd.to_numeric(df["delay_seconds"], errors="coerce").astype("Int64")
@@ -171,7 +207,8 @@ def get_live_vehicles(
                       table on first call (~1.3 MB download).
 
     Returns:
-        DataFrame with one row per active vehicle.  Columns:
+        DataFrame with one row per active vehicle (empty, with the same columns, when no
+        vehicles are running, for example overnight or on a bank holiday).  Columns:
         ``id``, ``vehicle_id``, ``operator``, ``operator_raw``, ``line``,
         ``direction``, ``journey_id``, ``day_of_operation``, ``longitude``,
         ``latitude``, ``longitude_prev``, ``latitude_prev``,
