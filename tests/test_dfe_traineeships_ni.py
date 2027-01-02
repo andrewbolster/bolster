@@ -4,6 +4,7 @@ Offline tests build small workbooks in code with the layouts of the real tables;
 the real workbook.
 """
 
+import re
 from unittest.mock import patch
 
 import openpyxl
@@ -454,7 +455,7 @@ class TestCli:
         with url_patch, download_patch:
             result = CliRunner().invoke(cli, ["dfe", "traineeships-ni", "--dataset", dataset, "--force-refresh"])
         assert result.exit_code == 0, result.output
-        assert "Rows:" in result.output
+        assert re.search(r"\d+ rows?", result.output), result.output
 
     def test_json_and_save(self, serve, tmp_path):
         url_patch, download_patch = serve()

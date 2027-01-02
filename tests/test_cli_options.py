@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 from click.testing import CliRunner
 
-from bolster.cli_options import ROLE_CACHE, ROLE_OUTPUT, emit, output_options, parameter_role, refresh_option
+from bolster.cli_options import ROLE_CACHE, ROLE_OUTPUT, emit, note, output_options, parameter_role, refresh_option
 
 DF = pd.DataFrame({"name": ["a", "b"], "n": [1, 2], "when": pd.to_datetime(["2024-01-01", "2024-01-08"])})
 
@@ -139,3 +139,46 @@ def test_table_is_capped_but_csv_is_not():
     table = CliRunner().invoke(c).output
     assert "showing the first 200 of 250 rows" in table
     assert len(CliRunner().invoke(c, ["--fmt", "csv"]).output.splitlines()) == 251
+
+
+def test_unexpected_errors_are_reported_on_stderr_and_abort():
+    @click.command()
+    @output_options
+    @refresh_option
+    def boom(output_format, export, force_refresh):
+        raise ValueError("source is down")
+
+    r = CliRunner().invoke(boom, [])
+    assert r.exit_code == 1
+    assert "source is down" in r.output
+    assert "--force-refresh" in r.output
+
+
+def test_click_exceptions_pass_through_the_guard():
+    @click.command()
+    @output_options
+    def bad(output_format, export):
+        raise click.UsageError("nope")
+
+    r = CliRunner().invoke(bad, [])
+    assert r.exit_code == 2 and "nope" in r.output
+
+
+def test_note_goes_to_stderr_not_stdout():
+    @click.command()
+    def c():
+        note("hello")
+        click.echo("data")
+
+    r = CliRunner().invoke(c, [])
+    assert r.stdout == "data\n"
+    assert "hello" in r.stderr
+
+
+def test_empty_frame_is_reported_not_rendered():
+    @click.command()
+    def c():
+        emit(pd.DataFrame({"x": []}), "table")
+
+    r = CliRunner().invoke(c, [])
+    assert "No rows" in r.stderr and r.stdout.strip() == ""

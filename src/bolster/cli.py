@@ -10,12 +10,11 @@ from typing import Any
 import click
 import pandas as pd
 from rich.console import Console
-from rich.markup import escape
 from rich.panel import Panel
 from rich.text import Text
 
 from . import __version__
-from .cli_options import emit, output_options, refresh_option
+from .cli_options import emit, note, output_options, refresh_option
 from .data_sources import cso_property_market as cso_property_market_module
 from .data_sources import daera_agricultural_census as agri_census
 from .data_sources import daera_air_quality as aq
@@ -804,7 +803,7 @@ def gender_pay_gap_cmd(year, all_years, postcode_prefix, output_format, export, 
             df = gender_pay_gap.get_data(year=target_year, postcode_prefix=postcode_prefix)
 
         if df.empty:
-            console.print("[yellow]⚠️  No data found for the specified filters[/yellow]")
+            note("[yellow]⚠️  No data found for the specified filters[/yellow]")
             return
 
         if summary:
@@ -835,20 +834,15 @@ def gender_pay_gap_cmd(year, all_years, postcode_prefix, output_format, export, 
 
             return
 
-        console.print(f"[green]✅ Retrieved {len(df):,} employer records[/green]")
-
         emit(df, output_format, export)
 
     except gender_pay_gap.GenderPayGapDataNotFoundError as e:
-        console.print(f"[bold red]❌ Year not available:[/bold red] {e}")
-        available = gender_pay_gap.get_available_years()
-        console.print(f"[yellow]Available years: {min(available)}–{max(available)}[/yellow]")
+        note(f"[bold red]❌ Year not available:[/bold red] {e}")
+        gender_pay_gap.get_available_years()
         raise click.Abort() from e
     except Exception as e:
-        console.print(f"[bold red]❌ Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]💡 Troubleshooting:[/yellow]")
-        console.print("   • Check your internet connection")
-        console.print("   • Try --year with a specific year (e.g. --year 2023)")
+        note(f"[bold red]❌ Error:[/bold red] {str(e)}", style="red")
+        note("   • Try --year with a specific year (e.g. --year 2023)")
         raise click.Abort() from e
 
 
@@ -2845,30 +2839,14 @@ def nisra_school_enrolments_cmd(
     Source:
         https://www.education-ni.gov.uk/articles/school-enrolments
     """
-    console = Console()
+    if dataset == "equality":
+        data = nisra_school_enrolments.get_equality_profile(measure=measure, academic_year=academic_year)
+    elif dataset == "provisional":
+        data = nisra_school_enrolments.get_provisional_headlines(force_refresh=force_refresh)
+    else:
+        data = nisra_school_enrolments.get_enrolments(sector=sector, geography=geography, academic_year=academic_year)
 
-    try:
-        with console.status(f"[bold green]Downloading school enrolments ({dataset})..."):
-            if dataset == "equality":
-                data = nisra_school_enrolments.get_equality_profile(measure=measure, academic_year=academic_year)
-            elif dataset == "provisional":
-                data = nisra_school_enrolments.get_provisional_headlines(force_refresh=force_refresh)
-            else:
-                data = nisra_school_enrolments.get_enrolments(
-                    sector=sector, geography=geography, academic_year=academic_year
-                )
-
-        console.print("[green]School enrolments retrieved successfully[/green]")
-        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - A year the source does not publish is an error, not a fallback")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 _SCHOOL_LEVEL_DATASETS = {
@@ -2930,36 +2908,34 @@ def nisra_school_level_enrolments_cmd(dataset, year, school_refs, measures, outp
     Source:
         https://www.education-ni.gov.uk/articles/school-enrolments-school-level-data
     """
-    console = Console()
     sl = nisra_school_level_enrolments
 
     try:
         dataset = dataset.lower()
-        with console.status("[bold green]Downloading school-level enrolments..."):
-            if dataset == "editions":
-                data = pd.DataFrame(sl.list_editions(force_refresh=force_refresh))
-            elif dataset == "totals":
-                data = sl.get_ni_totals(list(year) or None, force_refresh=force_refresh)
-            elif dataset == "history":
-                data = sl.get_enrolment_history(
-                    list(school_refs) or None,
-                    list(year) or None,
-                    list(measures) or ("total_enrolment",),
-                    force_refresh=force_refresh,
-                )
-            else:
-                if len(year) > 1:
-                    raise click.UsageError("Give one --year for this dataset")
-                wanted = year[0] if year else sl.list_editions(force_refresh=force_refresh)[-1]["year_start"]
-                data = getattr(sl, _SCHOOL_LEVEL_DATASETS[dataset])(wanted, force_refresh=force_refresh)
+        if dataset == "editions":
+            data = pd.DataFrame(sl.list_editions(force_refresh=force_refresh))
+        elif dataset == "totals":
+            data = sl.get_ni_totals(list(year) or None, force_refresh=force_refresh)
+        elif dataset == "history":
+            data = sl.get_enrolment_history(
+                list(school_refs) or None,
+                list(year) or None,
+                list(measures) or ("total_enrolment",),
+                force_refresh=force_refresh,
+            )
+        else:
+            if len(year) > 1:
+                raise click.UsageError("Give one --year for this dataset")
+            wanted = year[0] if year else sl.list_editions(force_refresh=force_refresh)[-1]["year_start"]
+            data = getattr(sl, _SCHOOL_LEVEL_DATASETS[dataset])(wanted, force_refresh=force_refresh)
 
         emit(data, output_format, export)
 
     except click.UsageError:
         raise
     except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
-        console.print("   - A year or measure the publisher does not issue is an error, not a fallback")
+        note(f"[bold red]Error:[/bold red] {e}", style="red")
+        note("   - A year or measure the publisher does not issue is an error, not a fallback")
         raise click.Abort() from e
 
 
@@ -3847,47 +3823,31 @@ def nisra_population_cmd(area, year, output_format, force_refresh, export):
     ------
     https://www.nisra.gov.uk/statistics/people-and-communities/population
     """
-    console = Console()
+    data = nisra_population.get_latest_population(area=area, force_refresh=force_refresh)
 
-    try:
-        with console.status("[bold green]Downloading latest NISRA population estimates..."):
-            data = nisra_population.get_latest_population(area=area, force_refresh=force_refresh)
-
-        # Filter by year if specified
-        if year:
-            data = data[data["year"] == year]
-            if data.empty:
-                console.print(f"[red]❌ No data found for year {year}[/red]")
-                return
-
-        console.print("[green]✅ Retrieved population estimates successfully[/green]")
-        console.print(f"[cyan]📊 Total records: {len(data)}[/cyan]")
-
-        if not data.empty:
-            years = sorted(data["year"].unique())
-            console.print(f"[dim]Years: {years[0]} to {years[-1]} ({len(years)} years)[/dim]")
-
-            # Show total population for latest year if NI overall
-            if area == "Northern Ireland":
-                latest_year = data["year"].max()
-                total_pop = data[(data["year"] == latest_year) & (data["sex"] == "All persons")]["population"].sum()
-                console.print(f"[dim]{latest_year} NI population: {total_pop:,}[/dim]")
-
-        # Handle file saving
-        if export:
-            emit(data, output_format, export)
+    # Filter by year if specified
+    if year:
+        data = data[data["year"] == year]
+        if data.empty:
+            note(f"[red]❌ No data found for year {year}[/red]")
             return
 
-        # Output to console in requested format
-        emit(data, output_format, export)
+    if not data.empty:
+        sorted(data["year"].unique())
 
-    except Exception as e:
-        console.print(f"[bold red]❌ Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]💡 Troubleshooting:[/yellow]")
-        console.print("   • Check your internet connection")
-        console.print("   • Try again with --force-refresh to bypass cache")
-        console.print("   • Visit NISRA website to verify data availability")
-        raise click.Abort() from e
+        # Show total population for latest year if NI overall
+        if area == "Northern Ireland":
+            latest_year = data["year"].max()
+            total_pop = data[(data["year"] == latest_year) & (data["sex"] == "All persons")]["population"].sum()
+            note(f"[dim]{latest_year} NI population: {total_pop:,}[/dim]")
+
+    # Handle file saving
+    if export:
+        emit(data, output_format, export)
+        return
+
+    # Output to console in requested format
+    emit(data, output_format, export)
 
 
 @nisra.command(name="population-projections")
@@ -3906,25 +3866,15 @@ def nisra_population_projections_cmd(start_year, end_year, output_format, force_
         bolster nisra population-projections
         bolster nisra population-projections --start-year 2025 --end-year 2035
     """
-    from rich.console import Console
+    data = nisra_projections.get_latest_projections(
+        start_year=start_year,
+        end_year=end_year,
+        force_refresh=force_refresh,
+    )
+    base = data["base_year"].iloc[0] if not data.empty else "?"
+    note(f"[bold]NI Population Projections ({base}-based)[/bold] — {data['year'].min()}–{data['year'].max()}")
 
-    console = Console()
-    try:
-        data = nisra_projections.get_latest_projections(
-            start_year=start_year,
-            end_year=end_year,
-            force_refresh=force_refresh,
-        )
-        base = data["base_year"].iloc[0] if not data.empty else "?"
-        console.print(
-            f"[bold]NI Population Projections ({base}-based)[/bold] — {data['year'].min()}–{data['year'].max()}"
-        )
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]❌ Error:[/bold red] {str(e)}", style="red")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @nisra.command(name="marriages")
@@ -3989,56 +3939,40 @@ def nisra_marriages_cmd(year, output_format, force_refresh, export):
     ------
     https://www.nisra.gov.uk/statistics/births-deaths-and-marriages/marriages
     """
-    console = Console()
+    data = nisra_marriages.get_latest_marriages(force_refresh=force_refresh)
 
-    try:
-        with console.status("[bold green]Downloading latest NISRA marriages data..."):
-            data = nisra_marriages.get_latest_marriages(force_refresh=force_refresh)
-
-        # Filter by year if specified
-        if year:
-            data = nisra_marriages.get_marriages_by_year(data, year)
-            if data.empty:
-                console.print(f"[yellow]⚠️  No data found for year {year}[/yellow]")
-                return
-
-        console.print("[green]✅ Retrieved marriages data successfully[/green]")
-        console.print(f"[cyan]📊 Total records: {len(data)}[/cyan]")
-
-        if not data.empty:
-            earliest_date = data["date"].min()
-            latest_date = data["date"].max()
-            console.print(f"[dim]Period: {earliest_date.strftime('%b %Y')} to {latest_date.strftime('%b %Y')}[/dim]")
-
-            # Show summary statistics
-            total_marriages = data["marriages"].sum()
-            avg_per_month = data["marriages"].mean()
-
-            console.print("\n[bold]Summary:[/bold]")
-            if year:
-                console.print(f"   Total marriages in {year}: {total_marriages:,.0f}")
-                console.print(f"   Average per month: {avg_per_month:,.0f}")
-            else:
-                years_available = data["year"].nunique()
-                console.print(f"   Years available: {years_available}")
-                console.print(f"   Total marriages (all years): {total_marriages:,.0f}")
-                console.print(f"   Average per month: {avg_per_month:,.0f}")
-
-        # Handle file saving
-        if export:
-            emit(data, output_format, export)
+    # Filter by year if specified
+    if year:
+        data = nisra_marriages.get_marriages_by_year(data, year)
+        if data.empty:
+            note(f"[yellow]⚠️  No data found for year {year}[/yellow]")
             return
 
-        # Output to console in requested format
-        emit(data, output_format, export)
+    if not data.empty:
+        data["date"].min()
+        data["date"].max()
 
-    except Exception as e:
-        console.print(f"[bold red]❌ Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]💡 Troubleshooting:[/yellow]")
-        console.print("   • Check your internet connection")
-        console.print("   • Try again with --force-refresh to bypass cache")
-        console.print("   • Visit NISRA website to verify data availability")
-        raise click.Abort() from e
+        # Show summary statistics
+        total_marriages = data["marriages"].sum()
+        avg_per_month = data["marriages"].mean()
+
+        note("\n[bold]Summary:[/bold]")
+        if year:
+            note(f"   Total marriages in {year}: {total_marriages:,.0f}")
+            note(f"   Average per month: {avg_per_month:,.0f}")
+        else:
+            years_available = data["year"].nunique()
+            note(f"   Years available: {years_available}")
+            note(f"   Total marriages (all years): {total_marriages:,.0f}")
+            note(f"   Average per month: {avg_per_month:,.0f}")
+
+    # Handle file saving
+    if export:
+        emit(data, output_format, export)
+        return
+
+    # Output to console in requested format
+    emit(data, output_format, export)
 
 
 @nisra.command(name="civil-partnerships")
@@ -4095,68 +4029,54 @@ def nisra_civil_partnerships_cmd(latest, year, output_format, force_refresh, exp
         console.print("[yellow]Use --latest to retrieve data or --summary for statistics[/yellow]")
         return
 
-    try:
-        with console.status("[bold green]Downloading latest NISRA civil partnerships data..."):
-            data = nisra_marriages.get_latest_civil_partnerships(force_refresh=force_refresh)
+    data = nisra_marriages.get_latest_civil_partnerships(force_refresh=force_refresh)
 
-        # Filter by year if specified
+    # Filter by year if specified
+    if year:
+        data = nisra_marriages.get_civil_partnerships_by_year(data, year)
+        if data.empty:
+            note(f"[yellow]No data found for year {year}[/yellow]")
+            return
+
+    # Summary mode
+    if summary:
+        console.print("\n[bold cyan]Civil Partnerships Summary[/bold cyan]")
+        console.print("=" * 45)
+
+        yearly_summary = nisra_marriages.get_civil_partnerships_summary_by_year(data)
+        console.print(f"\n{'Year':<8} {'Total':>8} {'Avg/Month':>10} {'Months':>8}")
+        console.print("-" * 38)
+
+        for _, row in yearly_summary.tail(10).iterrows():
+            console.print(
+                f"{int(row['year']):<8} {int(row['total_civil_partnerships']):>8} "
+                f"{row['avg_per_month']:>10.1f} {int(row['months_reported']):>8}"
+            )
+        return
+
+    if not data.empty:
+        data["date"].min()
+        data["date"].max()
+
+        total = data["civil_partnerships"].sum()
+        avg_per_month = data["civil_partnerships"].mean()
+
+        note("\n[bold]Summary:[/bold]")
         if year:
-            data = nisra_marriages.get_civil_partnerships_by_year(data, year)
-            if data.empty:
-                console.print(f"[yellow]No data found for year {year}[/yellow]")
-                return
+            note(f"   Total civil partnerships in {year}: {total}")
+        else:
+            years_available = data["year"].nunique()
+            note(f"   Years available: {years_available}")
+            note(f"   Total civil partnerships: {total}")
+        note(f"   Average per month: {avg_per_month:.1f}")
 
-        # Summary mode
-        if summary:
-            console.print("\n[bold cyan]Civil Partnerships Summary[/bold cyan]")
-            console.print("=" * 45)
-
-            yearly_summary = nisra_marriages.get_civil_partnerships_summary_by_year(data)
-            console.print(f"\n{'Year':<8} {'Total':>8} {'Avg/Month':>10} {'Months':>8}")
-            console.print("-" * 38)
-
-            for _, row in yearly_summary.tail(10).iterrows():
-                console.print(
-                    f"{int(row['year']):<8} {int(row['total_civil_partnerships']):>8} "
-                    f"{row['avg_per_month']:>10.1f} {int(row['months_reported']):>8}"
-                )
-            return
-
-        console.print("[green]Retrieved civil partnerships data successfully[/green]")
-        console.print(f"[cyan]Total records: {len(data)}[/cyan]")
-
-        if not data.empty:
-            earliest_date = data["date"].min()
-            latest_date = data["date"].max()
-            console.print(f"[dim]Period: {earliest_date.strftime('%b %Y')} to {latest_date.strftime('%b %Y')}[/dim]")
-
-            total = data["civil_partnerships"].sum()
-            avg_per_month = data["civil_partnerships"].mean()
-
-            console.print("\n[bold]Summary:[/bold]")
-            if year:
-                console.print(f"   Total civil partnerships in {year}: {total}")
-            else:
-                years_available = data["year"].nunique()
-                console.print(f"   Years available: {years_available}")
-                console.print(f"   Total civil partnerships: {total}")
-            console.print(f"   Average per month: {avg_per_month:.1f}")
-
-        # Handle file saving
-        if export:
-            emit(data, output_format, export)
-            return
-
-        # Output to console
+    # Handle file saving
+    if export:
         emit(data, output_format, export)
+        return
 
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   • Check your internet connection")
-        console.print("   • Try again with --force-refresh to bypass cache")
-        console.print("   • Visit NISRA website to verify data availability")
-        raise click.Abort() from e
+    # Output to console
+    emit(data, output_format, export)
 
 
 @nisra.command(name="occupancy")
@@ -4274,154 +4194,136 @@ def nisra_occupancy_cmd(latest, year, accommodation, data_type, output_format, f
         console.print("[yellow]Use --latest to retrieve data, --summary for statistics, or --compare[/yellow]")
         return
 
-    try:
-        # Handle comparison mode
-        if compare:
-            with console.status("[bold green]Downloading hotel and SSA occupancy data..."):
-                combined = nisra_occupancy.get_combined_occupancy(force_refresh=force_refresh)
+    if compare:
+        combined = nisra_occupancy.get_combined_occupancy(force_refresh=force_refresh)
 
-            console.print("\n[bold cyan]Hotel vs SSA Occupancy Comparison[/bold cyan]")
-            console.print("=" * 60)
+        console.print("\n[bold cyan]Hotel vs SSA Occupancy Comparison[/bold cyan]")
+        console.print("=" * 60)
 
-            comparison = nisra_occupancy.compare_accommodation_types(combined)
+        comparison = nisra_occupancy.compare_accommodation_types(combined)
 
-            # Exclude COVID years from summary
-            non_covid = comparison[~comparison["year"].isin([2020, 2021])]
+        # Exclude COVID years from summary
+        non_covid = comparison[~comparison["year"].isin([2020, 2021])]
 
-            console.print(f"\n{'Year':<8} {'Hotel':>12} {'SSA':>12} {'Difference':>12}")
+        console.print(f"\n{'Year':<8} {'Hotel':>12} {'SSA':>12} {'Difference':>12}")
+        console.print("-" * 48)
+
+        for _, row in comparison.tail(10).iterrows():
+            hotel_pct = f"{row['hotel_room_occupancy']:.1%}" if row["hotel_room_occupancy"] else "N/A"
+            ssa_pct = f"{row['ssa_room_occupancy']:.1%}" if row["ssa_room_occupancy"] else "N/A"
+            diff = row["difference"]
+            diff_str = f"{diff:+.1%}" if diff else "N/A"
+            console.print(f"{int(row['year']):<8} {hotel_pct:>12} {ssa_pct:>12} {diff_str:>12}")
+
+        # Average summary
+        avg_hotel = non_covid["hotel_room_occupancy"].mean()
+        avg_ssa = non_covid["ssa_room_occupancy"].mean()
+        avg_diff = non_covid["difference"].mean()
+
+        console.print("\n[bold]Average (excl. COVID years):[/bold]")
+        console.print(f"   Hotel: {avg_hotel:.1%}")
+        console.print(f"   SSA: {avg_ssa:.1%}")
+        console.print(f"   Difference: {avg_diff:+.1%}")
+        return
+
+    # Determine accommodation type and status message
+    acc_label = {
+        "hotel": "hotel",
+        "ssa": "SSA (B&B/guest house)",
+        "combined": "combined hotel and SSA",
+    }[accommodation]
+
+    if accommodation == "combined":
+        if data_type == "sold":
+            note("[yellow]Note: Combined mode only supports rates, not sold data[/yellow]")
+        data = nisra_occupancy.get_combined_occupancy(force_refresh=force_refresh)
+    elif accommodation == "ssa":
+        if data_type == "sold":
+            data = nisra_occupancy.get_latest_ssa_rooms_beds_sold(force_refresh=force_refresh)
+        else:
+            data = nisra_occupancy.get_latest_ssa_occupancy(force_refresh=force_refresh)
+    else:  # hotel (default)
+        if data_type == "sold":
+            data = nisra_occupancy.get_latest_rooms_beds_sold(force_refresh=force_refresh)
+        else:
+            data = nisra_occupancy.get_latest_hotel_occupancy(force_refresh=force_refresh)
+
+    # Filter by year if specified
+    if year:
+        data = nisra_occupancy.get_occupancy_by_year(data, year)
+        if data.empty:
+            note(f"[yellow]No data found for year {year}[/yellow]")
+            return
+
+    # Summary mode
+    if summary:
+        console.print(f"\n[bold cyan]{acc_label.title()} Occupancy Summary[/bold cyan]")
+        console.print("=" * 50)
+
+        if data_type == "rates":
+            yearly_summary = nisra_occupancy.get_occupancy_summary_by_year(data)
+            console.print(f"\n{'Year':<8} {'Room Occ':>10} {'Bed Occ':>10} {'Months':>8}")
+            console.print("-" * 40)
+
+            for _, row in yearly_summary.tail(10).iterrows():
+                room_pct = f"{row['avg_room_occupancy']:.1%}" if row["avg_room_occupancy"] else "N/A"
+                bed_pct = f"{row['avg_bed_occupancy']:.1%}" if row["avg_bed_occupancy"] else "N/A"
+                console.print(f"{int(row['year']):<8} {room_pct:>10} {bed_pct:>10} {int(row['months_reported']):>8}")
+
+            # Seasonal patterns
+            console.print("\n[bold]Seasonal Patterns (All Years):[/bold]")
+            seasonal = nisra_occupancy.get_seasonal_patterns(data)
+            peak = seasonal.loc[seasonal["avg_room_occupancy"].idxmax()]
+            low = seasonal.loc[seasonal["avg_room_occupancy"].idxmin()]
+            console.print(f"   Peak month: {peak['month']} ({peak['avg_room_occupancy']:.1%})")
+            console.print(f"   Low month: {low['month']} ({low['avg_room_occupancy']:.1%})")
+        else:
+            # Rooms/beds sold summary
+            yearly = (
+                data.groupby("year")
+                .agg(
+                    total_rooms=("rooms_sold", "sum"),
+                    total_beds=("beds_sold", "sum"),
+                    months=("rooms_sold", lambda x: x.notna().sum()),
+                )
+                .reset_index()
+            )
+
+            console.print(f"\n{'Year':<8} {'Rooms Sold':>14} {'Beds Sold':>14} {'Months':>8}")
             console.print("-" * 48)
 
-            for _, row in comparison.tail(10).iterrows():
-                hotel_pct = f"{row['hotel_room_occupancy']:.1%}" if row["hotel_room_occupancy"] else "N/A"
-                ssa_pct = f"{row['ssa_room_occupancy']:.1%}" if row["ssa_room_occupancy"] else "N/A"
-                diff = row["difference"]
-                diff_str = f"{diff:+.1%}" if diff else "N/A"
-                console.print(f"{int(row['year']):<8} {hotel_pct:>12} {ssa_pct:>12} {diff_str:>12}")
-
-            # Average summary
-            avg_hotel = non_covid["hotel_room_occupancy"].mean()
-            avg_ssa = non_covid["ssa_room_occupancy"].mean()
-            avg_diff = non_covid["difference"].mean()
-
-            console.print("\n[bold]Average (excl. COVID years):[/bold]")
-            console.print(f"   Hotel: {avg_hotel:.1%}")
-            console.print(f"   SSA: {avg_ssa:.1%}")
-            console.print(f"   Difference: {avg_diff:+.1%}")
-            return
-
-        # Determine accommodation type and status message
-        acc_label = {
-            "hotel": "hotel",
-            "ssa": "SSA (B&B/guest house)",
-            "combined": "combined hotel and SSA",
-        }[accommodation]
-
-        with console.status(f"[bold green]Downloading latest NISRA {acc_label} occupancy data..."):
-            if accommodation == "combined":
-                if data_type == "sold":
-                    console.print("[yellow]Note: Combined mode only supports rates, not sold data[/yellow]")
-                data = nisra_occupancy.get_combined_occupancy(force_refresh=force_refresh)
-            elif accommodation == "ssa":
-                if data_type == "sold":
-                    data = nisra_occupancy.get_latest_ssa_rooms_beds_sold(force_refresh=force_refresh)
-                else:
-                    data = nisra_occupancy.get_latest_ssa_occupancy(force_refresh=force_refresh)
-            else:  # hotel (default)
-                if data_type == "sold":
-                    data = nisra_occupancy.get_latest_rooms_beds_sold(force_refresh=force_refresh)
-                else:
-                    data = nisra_occupancy.get_latest_hotel_occupancy(force_refresh=force_refresh)
-
-        # Filter by year if specified
-        if year:
-            data = nisra_occupancy.get_occupancy_by_year(data, year)
-            if data.empty:
-                console.print(f"[yellow]No data found for year {year}[/yellow]")
-                return
-
-        # Summary mode
-        if summary:
-            console.print(f"\n[bold cyan]{acc_label.title()} Occupancy Summary[/bold cyan]")
-            console.print("=" * 50)
-
-            if data_type == "rates":
-                yearly_summary = nisra_occupancy.get_occupancy_summary_by_year(data)
-                console.print(f"\n{'Year':<8} {'Room Occ':>10} {'Bed Occ':>10} {'Months':>8}")
-                console.print("-" * 40)
-
-                for _, row in yearly_summary.tail(10).iterrows():
-                    room_pct = f"{row['avg_room_occupancy']:.1%}" if row["avg_room_occupancy"] else "N/A"
-                    bed_pct = f"{row['avg_bed_occupancy']:.1%}" if row["avg_bed_occupancy"] else "N/A"
-                    console.print(
-                        f"{int(row['year']):<8} {room_pct:>10} {bed_pct:>10} {int(row['months_reported']):>8}"
-                    )
-
-                # Seasonal patterns
-                console.print("\n[bold]Seasonal Patterns (All Years):[/bold]")
-                seasonal = nisra_occupancy.get_seasonal_patterns(data)
-                peak = seasonal.loc[seasonal["avg_room_occupancy"].idxmax()]
-                low = seasonal.loc[seasonal["avg_room_occupancy"].idxmin()]
-                console.print(f"   Peak month: {peak['month']} ({peak['avg_room_occupancy']:.1%})")
-                console.print(f"   Low month: {low['month']} ({low['avg_room_occupancy']:.1%})")
-            else:
-                # Rooms/beds sold summary
-                yearly = (
-                    data.groupby("year")
-                    .agg(
-                        total_rooms=("rooms_sold", "sum"),
-                        total_beds=("beds_sold", "sum"),
-                        months=("rooms_sold", lambda x: x.notna().sum()),
-                    )
-                    .reset_index()
+            for _, row in yearly.tail(10).iterrows():
+                console.print(
+                    f"{int(row['year']):<8} {row['total_rooms']:>14,.0f} "
+                    f"{row['total_beds']:>14,.0f} {int(row['months']):>8}"
                 )
+        return
 
-                console.print(f"\n{'Year':<8} {'Rooms Sold':>14} {'Beds Sold':>14} {'Months':>8}")
-                console.print("-" * 48)
+    if not data.empty:
+        data["date"].min()
+        data["date"].max()
 
-                for _, row in yearly.tail(10).iterrows():
-                    console.print(
-                        f"{int(row['year']):<8} {row['total_rooms']:>14,.0f} "
-                        f"{row['total_beds']:>14,.0f} {int(row['months']):>8}"
-                    )
-            return
+        # Show quick stats
+        if data_type == "rates":
+            avg_room = data["room_occupancy"].mean()
+            avg_bed = data["bed_occupancy"].mean()
+            note("\n[bold]Average Occupancy:[/bold]")
+            note(f"   Room: {avg_room:.1%}")
+            note(f"   Bed: {avg_bed:.1%}")
+        else:
+            total_rooms = data["rooms_sold"].sum()
+            total_beds = data["beds_sold"].sum()
+            note("\n[bold]Totals:[/bold]")
+            note(f"   Rooms sold: {total_rooms:,.0f}")
+            note(f"   Beds sold: {total_beds:,.0f}")
 
-        console.print(f"[green]Retrieved {acc_label} occupancy data successfully[/green]")
-        console.print(f"[cyan]Total records: {len(data)}[/cyan]")
-
-        if not data.empty:
-            earliest_date = data["date"].min()
-            latest_date = data["date"].max()
-            console.print(f"[dim]Period: {earliest_date.strftime('%b %Y')} to {latest_date.strftime('%b %Y')}[/dim]")
-
-            # Show quick stats
-            if data_type == "rates":
-                avg_room = data["room_occupancy"].mean()
-                avg_bed = data["bed_occupancy"].mean()
-                console.print("\n[bold]Average Occupancy:[/bold]")
-                console.print(f"   Room: {avg_room:.1%}")
-                console.print(f"   Bed: {avg_bed:.1%}")
-            else:
-                total_rooms = data["rooms_sold"].sum()
-                total_beds = data["beds_sold"].sum()
-                console.print("\n[bold]Totals:[/bold]")
-                console.print(f"   Rooms sold: {total_rooms:,.0f}")
-                console.print(f"   Beds sold: {total_beds:,.0f}")
-
-        # Handle file saving
-        if export:
-            emit(data, output_format, export)
-            return
-
-        # Output to console in requested format
+    # Handle file saving
+    if export:
         emit(data, output_format, export)
+        return
 
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   • Check your internet connection")
-        console.print("   • Try again with --force-refresh to bypass cache")
-        console.print("   • Visit NISRA website to verify data availability")
-        raise click.Abort() from e
+    # Output to console in requested format
+    emit(data, output_format, export)
 
 
 @nisra.command(name="visitors")
@@ -4732,65 +4634,51 @@ def nisra_migration_cmd(year, start_year, end_year, output_format, force_refresh
     """
     console = Console()
 
-    try:
-        with console.status("[bold green]Calculating migration estimates from demographic components..."):
-            data = nisra_migration.get_latest_migration(force_refresh=force_refresh)
+    data = nisra_migration.get_latest_migration(force_refresh=force_refresh)
 
-        # Filter by year if specified
-        if year:
-            data = nisra_migration.get_migration_by_year(data, year)
-            if data.empty:
-                console.print(f"[yellow]⚠️  No data found for year {year}[/yellow]")
-                return
-
-        console.print("[green]✅ Migration estimates calculated successfully[/green]")
-        console.print(f"[cyan]📊 Total years: {len(data)}[/cyan]")
-
-        if not data.empty:
-            earliest_year = data["year"].min()
-            latest_year = data["year"].max()
-            console.print(f"[dim]Period: {earliest_year} to {latest_year}[/dim]")
-
-            # Show validation
-            console.print("\n[bold]Validation:[/bold]")
-            try:
-                nisra_migration.validate_demographic_equation(data)
-                console.print("   ✓ Demographic equation validated (ΔPop = Births - Deaths + Migration)")
-            except Exception as e:
-                console.print(f"   [red]✗ Validation failed: {e}[/red]")
-
-        # Show summary statistics if requested
-        if summary:
-            stats = nisra_migration.get_migration_summary_statistics(data, start_year=start_year, end_year=end_year)
-
-            period = f"{start_year or data['year'].min()}-{end_year or data['year'].max()}"
-            console.print(f"\n[bold]Summary Statistics ({period}):[/bold]")
-            console.print(f"   Total years: {stats['total_years']}")
-            console.print(f"   Average net migration: {stats['avg_net_migration']:+,.0f}")
-            console.print(f"   Average migration rate: {stats['avg_migration_rate']:+.2f} per 1,000")
-            console.print(f"   Years with net immigration: {stats['positive_years']}")
-            console.print(f"   Years with net emigration: {stats['negative_years']}")
-            console.print(f"\n   Peak immigration: {stats['max_immigration_year']} ({stats['max_immigration']:+,})")
-            console.print(f"   Peak emigration: {stats['max_emigration_year']} ({stats['max_emigration']:+,})")
-
-            if not export:
-                return  # Don't output data if only showing summary
-
-        # Handle file saving
-        if export:
-            emit(data, output_format, export)
+    # Filter by year if specified
+    if year:
+        data = nisra_migration.get_migration_by_year(data, year)
+        if data.empty:
+            note(f"[yellow]⚠️  No data found for year {year}[/yellow]")
             return
 
-        # Output to console in requested format
-        emit(data, output_format, export)
+    if not data.empty:
+        data["year"].min()
+        data["year"].max()
 
-    except Exception as e:
-        console.print(f"[bold red]❌ Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]💡 Troubleshooting:[/yellow]")
-        console.print("   • Check your internet connection")
-        console.print("   • Try again with --force-refresh to bypass cache")
-        console.print("   • Ensure births, deaths, and population data are available")
-        raise click.Abort() from e
+        # Show validation
+        note("\n[bold]Validation:[/bold]")
+        try:
+            nisra_migration.validate_demographic_equation(data)
+            note("   ✓ Demographic equation validated (ΔPop = Births - Deaths + Migration)")
+        except Exception as e:
+            note(f"   [red]✗ Validation failed: {e}[/red]")
+
+    # Show summary statistics if requested
+    if summary:
+        stats = nisra_migration.get_migration_summary_statistics(data, start_year=start_year, end_year=end_year)
+
+        period = f"{start_year or data['year'].min()}-{end_year or data['year'].max()}"
+        console.print(f"\n[bold]Summary Statistics ({period}):[/bold]")
+        console.print(f"   Total years: {stats['total_years']}")
+        console.print(f"   Average net migration: {stats['avg_net_migration']:+,.0f}")
+        console.print(f"   Average migration rate: {stats['avg_migration_rate']:+.2f} per 1,000")
+        console.print(f"   Years with net immigration: {stats['positive_years']}")
+        console.print(f"   Years with net emigration: {stats['negative_years']}")
+        console.print(f"\n   Peak immigration: {stats['max_immigration_year']} ({stats['max_immigration']:+,})")
+        console.print(f"   Peak emigration: {stats['max_emigration_year']} ({stats['max_emigration']:+,})")
+
+        if not export:
+            return  # Don't output data if only showing summary
+
+    # Handle file saving
+    if export:
+        emit(data, output_format, export)
+        return
+
+    # Output to console in requested format
+    emit(data, output_format, export)
 
 
 @nisra.command(name="index-of-services")
@@ -4870,63 +4758,50 @@ def nisra_index_of_services_cmd(
     """
     console = Console()
 
-    try:
-        with console.status("[bold green]Fetching Index of Services data..."):
-            data = nisra_ios.get_latest_ios(force_refresh=force_refresh)
+    data = nisra_ios.get_latest_ios(force_refresh=force_refresh)
 
-        # Add growth rates if requested
-        if growth:
-            data = nisra_ios.get_ios_growth(data)
+    # Add growth rates if requested
+    if growth:
+        data = nisra_ios.get_ios_growth(data)
 
-        # Filter by year and/or quarter if specified
-        if year:
-            data = nisra_ios.get_ios_by_year(data, year)
-            if quarter:
-                quarter_num = int(quarter.lstrip("Qq"))
-                data = nisra_ios.get_ios_by_quarter(data, quarter_num, year)
+    # Filter by year and/or quarter if specified
+    if year:
+        data = nisra_ios.get_ios_by_year(data, year)
+        if quarter:
+            quarter_num = int(quarter.lstrip("Qq"))
+            data = nisra_ios.get_ios_by_quarter(data, quarter_num, year)
 
-        if data.empty:
-            console.print("[yellow]⚠️  No data found for the specified filters[/yellow]")
+    if data.empty:
+        note("[yellow]⚠️  No data found for the specified filters[/yellow]")
+        return
+
+    if not data.empty:
+        data.iloc[0]["quarter_label"]
+        data.iloc[-1]["quarter_label"]
+
+    # Show summary statistics if requested
+    if summary:
+        stats = nisra_ios.get_ios_summary_statistics(data, start_year=start_year, end_year=end_year)
+
+        console.print(f"\n[bold]Summary Statistics ({stats['period']}):[/bold]")
+        console.print(f"   Total quarters: {stats['quarters_count']}")
+        console.print("\n   NI Services Index:")
+        console.print(f"     Mean: {stats['ni_mean']:.1f}")
+        console.print(f"     Range: {stats['ni_min']:.1f} - {stats['ni_max']:.1f}")
+        console.print("\n   UK Services Index:")
+        console.print(f"     Mean: {stats['uk_mean']:.1f}")
+        console.print(f"     Range: {stats['uk_min']:.1f} - {stats['uk_max']:.1f}")
+
+        if not export:
             return
 
-        console.print("[green]✅ Index of Services data fetched successfully[/green]")
-        console.print(f"[cyan]📊 Total quarters: {len(data)}[/cyan]")
-
-        if not data.empty:
-            earliest = data.iloc[0]["quarter_label"]
-            latest_q = data.iloc[-1]["quarter_label"]
-            console.print(f"[dim]Period: {earliest} to {latest_q}[/dim]")
-
-        # Show summary statistics if requested
-        if summary:
-            stats = nisra_ios.get_ios_summary_statistics(data, start_year=start_year, end_year=end_year)
-
-            console.print(f"\n[bold]Summary Statistics ({stats['period']}):[/bold]")
-            console.print(f"   Total quarters: {stats['quarters_count']}")
-            console.print("\n   NI Services Index:")
-            console.print(f"     Mean: {stats['ni_mean']:.1f}")
-            console.print(f"     Range: {stats['ni_min']:.1f} - {stats['ni_max']:.1f}")
-            console.print("\n   UK Services Index:")
-            console.print(f"     Mean: {stats['uk_mean']:.1f}")
-            console.print(f"     Range: {stats['uk_min']:.1f} - {stats['uk_max']:.1f}")
-
-            if not export:
-                return
-
-        # Handle file saving
-        if export:
-            emit(data, output_format, export)
-            return
-
-        # Output to console
+    # Handle file saving
+    if export:
         emit(data, output_format, export)
+        return
 
-    except Exception as e:
-        console.print(f"[bold red]❌ Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]💡 Troubleshooting:[/yellow]")
-        console.print("   • Check your internet connection")
-        console.print("   • Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    # Output to console
+    emit(data, output_format, export)
 
 
 @nisra.command(name="index-of-production")
@@ -5005,63 +4880,50 @@ def nisra_index_of_production_cmd(
     """
     console = Console()
 
-    try:
-        with console.status("[bold green]Fetching Index of Production data..."):
-            data = nisra_iop.get_latest_iop(force_refresh=force_refresh)
+    data = nisra_iop.get_latest_iop(force_refresh=force_refresh)
 
-        # Add growth rates if requested
-        if growth:
-            data = nisra_iop.get_iop_growth(data)
+    # Add growth rates if requested
+    if growth:
+        data = nisra_iop.get_iop_growth(data)
 
-        # Filter by year and/or quarter if specified
-        if year:
-            data = nisra_iop.get_iop_by_year(data, year)
-            if quarter:
-                quarter_num = int(quarter.lstrip("Qq"))
-                data = nisra_iop.get_iop_by_quarter(data, quarter_num, year)
+    # Filter by year and/or quarter if specified
+    if year:
+        data = nisra_iop.get_iop_by_year(data, year)
+        if quarter:
+            quarter_num = int(quarter.lstrip("Qq"))
+            data = nisra_iop.get_iop_by_quarter(data, quarter_num, year)
 
-        if data.empty:
-            console.print("[yellow]⚠️  No data found for the specified filters[/yellow]")
+    if data.empty:
+        note("[yellow]⚠️  No data found for the specified filters[/yellow]")
+        return
+
+    if not data.empty:
+        data.iloc[0]["quarter_label"]
+        data.iloc[-1]["quarter_label"]
+
+    # Show summary statistics if requested
+    if summary:
+        stats = nisra_iop.get_iop_summary_statistics(data, start_year=start_year, end_year=end_year)
+
+        console.print(f"\n[bold]Summary Statistics ({stats['period']}):[/bold]")
+        console.print(f"   Total quarters: {stats['quarters_count']}")
+        console.print("\n   NI Production Index:")
+        console.print(f"     Mean: {stats['ni_mean']:.1f}")
+        console.print(f"     Range: {stats['ni_min']:.1f} - {stats['ni_max']:.1f}")
+        console.print("\n   UK Production Index:")
+        console.print(f"     Mean: {stats['uk_mean']:.1f}")
+        console.print(f"     Range: {stats['uk_min']:.1f} - {stats['uk_max']:.1f}")
+
+        if not export:
             return
 
-        console.print("[green]✅ Index of Production data fetched successfully[/green]")
-        console.print(f"[cyan]📊 Total quarters: {len(data)}[/cyan]")
-
-        if not data.empty:
-            earliest = data.iloc[0]["quarter_label"]
-            latest_q = data.iloc[-1]["quarter_label"]
-            console.print(f"[dim]Period: {earliest} to {latest_q}[/dim]")
-
-        # Show summary statistics if requested
-        if summary:
-            stats = nisra_iop.get_iop_summary_statistics(data, start_year=start_year, end_year=end_year)
-
-            console.print(f"\n[bold]Summary Statistics ({stats['period']}):[/bold]")
-            console.print(f"   Total quarters: {stats['quarters_count']}")
-            console.print("\n   NI Production Index:")
-            console.print(f"     Mean: {stats['ni_mean']:.1f}")
-            console.print(f"     Range: {stats['ni_min']:.1f} - {stats['ni_max']:.1f}")
-            console.print("\n   UK Production Index:")
-            console.print(f"     Mean: {stats['uk_mean']:.1f}")
-            console.print(f"     Range: {stats['uk_min']:.1f} - {stats['uk_max']:.1f}")
-
-            if not export:
-                return
-
-        # Handle file saving
-        if export:
-            emit(data, output_format, export)
-            return
-
-        # Output to console
+    # Handle file saving
+    if export:
         emit(data, output_format, export)
+        return
 
-    except Exception as e:
-        console.print(f"[bold red]❌ Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]💡 Troubleshooting:[/yellow]")
-        console.print("   • Check your internet connection")
-        console.print("   • Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    # Output to console
+    emit(data, output_format, export)
 
 
 @nisra.command(name="construction-output")
@@ -5142,65 +5004,52 @@ def nisra_construction_output_cmd(
     """
     console = Console()
 
-    try:
-        with console.status("[bold green]Fetching Construction Output data..."):
-            data = nisra_construction.get_latest_construction_output(force_refresh=force_refresh)
+    data = nisra_construction.get_latest_construction_output(force_refresh=force_refresh)
 
-        # Add growth rates if requested
-        if growth:
-            data = nisra_construction.calculate_growth_rates(data)
+    # Add growth rates if requested
+    if growth:
+        data = nisra_construction.calculate_growth_rates(data)
 
-        # Filter by year and/or quarter if specified
-        if year:
-            data = nisra_construction.get_construction_by_year(data, year)
-            if quarter:
-                data = nisra_construction.get_construction_by_quarter(data, quarter, year)
+    # Filter by year and/or quarter if specified
+    if year:
+        data = nisra_construction.get_construction_by_year(data, year)
+        if quarter:
+            data = nisra_construction.get_construction_by_quarter(data, quarter, year)
 
-        if data.empty:
-            console.print("[yellow]⚠️  No data found for the specified filters[/yellow]")
+    if data.empty:
+        note("[yellow]⚠️  No data found for the specified filters[/yellow]")
+        return
+
+    if not data.empty:
+        f"{data.iloc[0]['quarter']} {data.iloc[0]['year']}"
+        f"{data.iloc[-1]['quarter']} {data.iloc[-1]['year']}"
+
+    # Show summary statistics if requested
+    if summary:
+        stats = nisra_construction.get_summary_statistics(data, start_year=start_year, end_year=end_year)
+
+        console.print(f"\n[bold]Summary Statistics ({stats['period']}):[/bold]")
+        console.print(f"   Total quarters: {stats['quarters_count']}")
+        console.print("\n   All Work Index:")
+        console.print(f"     Mean: {stats['all_work_mean']:.1f}")
+        console.print(f"     Range: {stats['all_work_min']:.1f} - {stats['all_work_max']:.1f}")
+        console.print("\n   New Work Index:")
+        console.print(f"     Mean: {stats['new_work_mean']:.1f}")
+        console.print(f"     Range: {stats['new_work_min']:.1f} - {stats['new_work_max']:.1f}")
+        console.print("\n   Repair & Maintenance Index:")
+        console.print(f"     Mean: {stats['repair_maintenance_mean']:.1f}")
+        console.print(f"     Range: {stats['repair_maintenance_min']:.1f} - {stats['repair_maintenance_max']:.1f}")
+
+        if not export:
             return
 
-        console.print("[green]✅ Construction Output data fetched successfully[/green]")
-        console.print(f"[cyan]📊 Total quarters: {len(data)}[/cyan]")
-
-        if not data.empty:
-            earliest = f"{data.iloc[0]['quarter']} {data.iloc[0]['year']}"
-            latest_q = f"{data.iloc[-1]['quarter']} {data.iloc[-1]['year']}"
-            console.print(f"[dim]Period: {earliest} to {latest_q}[/dim]")
-
-        # Show summary statistics if requested
-        if summary:
-            stats = nisra_construction.get_summary_statistics(data, start_year=start_year, end_year=end_year)
-
-            console.print(f"\n[bold]Summary Statistics ({stats['period']}):[/bold]")
-            console.print(f"   Total quarters: {stats['quarters_count']}")
-            console.print("\n   All Work Index:")
-            console.print(f"     Mean: {stats['all_work_mean']:.1f}")
-            console.print(f"     Range: {stats['all_work_min']:.1f} - {stats['all_work_max']:.1f}")
-            console.print("\n   New Work Index:")
-            console.print(f"     Mean: {stats['new_work_mean']:.1f}")
-            console.print(f"     Range: {stats['new_work_min']:.1f} - {stats['new_work_max']:.1f}")
-            console.print("\n   Repair & Maintenance Index:")
-            console.print(f"     Mean: {stats['repair_maintenance_mean']:.1f}")
-            console.print(f"     Range: {stats['repair_maintenance_min']:.1f} - {stats['repair_maintenance_max']:.1f}")
-
-            if not export:
-                return
-
-        # Handle file saving
-        if export:
-            emit(data, output_format, export)
-            return
-
-        # Output to console
+    # Handle file saving
+    if export:
         emit(data, output_format, export)
+        return
 
-    except Exception as e:
-        console.print(f"[bold red]❌ Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]💡 Troubleshooting:[/yellow]")
-        console.print("   • Check your internet connection")
-        console.print("   • Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    # Output to console
+    emit(data, output_format, export)
 
 
 @nisra.command(name="ashe")
@@ -5374,84 +5223,56 @@ def nisra_ashe_cmd(metric, dimension, basis, year, release_year, output_format, 
         Source: NISRA Economic & Labour Market Statistics Branch
         https://www.nisra.gov.uk/statistics/work-pay-and-benefits/annual-survey-hours-and-earnings
     """
-    console = Console()
+    if dimension == "geography":
+        data = nisra_ashe.get_latest_ashe_geography(basis=basis, force_refresh=force_refresh, year=release_year)
+    elif dimension == "sector":
+        data = nisra_ashe.get_latest_ashe_sector(force_refresh=force_refresh, year=release_year)
+    elif dimension == "real-earnings":
+        data = nisra_ashe.get_real_earnings(force_refresh=force_refresh, year=release_year)
+    elif dimension == "real-earnings-change":
+        data = nisra_ashe.get_real_earnings_change_by_pattern(force_refresh=force_refresh, year=release_year)
+    elif dimension == "real-earnings-index":
+        data = nisra_ashe.get_real_earnings_index_by_sector(force_refresh=force_refresh, year=release_year)
+    elif dimension == "occupation-change":
+        data = nisra_ashe.get_annual_change_by_occupation(force_refresh=force_refresh, year=release_year)
+    elif dimension == "industry-change":
+        data = nisra_ashe.get_annual_change_by_industry(force_refresh=force_refresh, year=release_year)
+    elif dimension == "pay-distribution":
+        data = nisra_ashe.get_pay_distribution_timeseries(force_refresh=force_refresh, year=release_year)
+    elif dimension == "pay-distribution-by-classification":
+        data = nisra_ashe.get_pay_distribution_by_classification(force_refresh=force_refresh, year=release_year)
+    elif dimension == "headline":
+        data = nisra_ashe.get_ashe_headline_results(year=release_year, force_refresh=force_refresh)
+    elif dimension == "lgd":
+        data = nisra_ashe.get_ashe_lgd_earnings(year=release_year, basis=basis, force_refresh=force_refresh)
+    elif dimension == "sector-table":
+        data = nisra_ashe.get_ashe_sector_earnings(year=release_year, force_refresh=force_refresh)
+    else:
+        # Default to timeseries
+        data = nisra_ashe.get_latest_ashe_timeseries(metric=metric, force_refresh=force_refresh)
 
-    try:
-        # Determine what data to fetch
-        if dimension == "geography":
-            with console.status(f"[bold green]Fetching ASHE geographic earnings ({basis})..."):
-                data = nisra_ashe.get_latest_ashe_geography(basis=basis, force_refresh=force_refresh, year=release_year)
-        elif dimension == "sector":
-            with console.status("[bold green]Fetching ASHE sector earnings..."):
-                data = nisra_ashe.get_latest_ashe_sector(force_refresh=force_refresh, year=release_year)
-        elif dimension == "real-earnings":
-            with console.status("[bold green]Fetching ASHE real earnings (Figure 2)..."):
-                data = nisra_ashe.get_real_earnings(force_refresh=force_refresh, year=release_year)
-        elif dimension == "real-earnings-change":
-            with console.status("[bold green]Fetching ASHE real earnings change by pattern (Figure 3)..."):
-                data = nisra_ashe.get_real_earnings_change_by_pattern(force_refresh=force_refresh, year=release_year)
-        elif dimension == "real-earnings-index":
-            with console.status("[bold green]Fetching ASHE real earnings index by sector (Figure 6)..."):
-                data = nisra_ashe.get_real_earnings_index_by_sector(force_refresh=force_refresh, year=release_year)
-        elif dimension == "occupation-change":
-            with console.status("[bold green]Fetching ASHE earnings change by occupation (Figure 7)..."):
-                data = nisra_ashe.get_annual_change_by_occupation(force_refresh=force_refresh, year=release_year)
-        elif dimension == "industry-change":
-            with console.status("[bold green]Fetching ASHE earnings change by industry (Figure 8)..."):
-                data = nisra_ashe.get_annual_change_by_industry(force_refresh=force_refresh, year=release_year)
-        elif dimension == "pay-distribution":
-            with console.status("[bold green]Fetching ASHE pay distribution timeseries (Figure 11)..."):
-                data = nisra_ashe.get_pay_distribution_timeseries(force_refresh=force_refresh, year=release_year)
-        elif dimension == "pay-distribution-by-classification":
-            with console.status("[bold green]Fetching ASHE pay distribution by classification (Figure 12)..."):
-                data = nisra_ashe.get_pay_distribution_by_classification(force_refresh=force_refresh, year=release_year)
-        elif dimension == "headline":
-            with console.status("[bold green]Fetching ASHE headline results..."):
-                data = nisra_ashe.get_ashe_headline_results(year=release_year, force_refresh=force_refresh)
-        elif dimension == "lgd":
-            with console.status(f"[bold green]Fetching ASHE earnings by LGD ({basis})..."):
-                data = nisra_ashe.get_ashe_lgd_earnings(year=release_year, basis=basis, force_refresh=force_refresh)
-        elif dimension == "sector-table":
-            with console.status("[bold green]Fetching ASHE public/private sector earnings..."):
-                data = nisra_ashe.get_ashe_sector_earnings(year=release_year, force_refresh=force_refresh)
-        else:
-            # Default to timeseries
-            with console.status(f"[bold green]Fetching ASHE {metric} earnings..."):
-                data = nisra_ashe.get_latest_ashe_timeseries(metric=metric, force_refresh=force_refresh)
+        # Add growth rates if requested (only for timeseries)
+        if growth:
+            data = nisra_ashe.calculate_growth_rates(data)
 
-            # Add growth rates if requested (only for timeseries)
-            if growth:
-                data = nisra_ashe.calculate_growth_rates(data)
+    # Filter by year if specified
+    if year:
+        data = nisra_ashe.get_earnings_by_year(data, year)
 
-        # Filter by year if specified
-        if year:
-            data = nisra_ashe.get_earnings_by_year(data, year)
+    if data.empty:
+        note("[yellow]⚠️  No data found for the specified filters[/yellow]")
+        return
 
-        if data.empty:
-            console.print("[yellow]⚠️  No data found for the specified filters[/yellow]")
-            return
+    if not data.empty and "year" in data.columns:
+        data["year"].unique()
 
-        console.print("[green]✅ ASHE data fetched successfully[/green]")
-        console.print(f"[cyan]📊 Total records: {len(data)}[/cyan]")
-
-        if not data.empty and "year" in data.columns:
-            years = data["year"].unique()
-            console.print(f"[dim]Years: {min(years)} - {max(years)}[/dim]")
-
-        # Handle file saving
-        if export:
-            emit(data, output_format, export)
-            return
-
-        # Output to console
+    # Handle file saving
+    if export:
         emit(data, output_format, export)
+        return
 
-    except Exception as e:
-        console.print(f"[bold red]❌ Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]💡 Troubleshooting:[/yellow]")
-        console.print("   • Check your internet connection")
-        console.print("   • Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    # Output to console
+    emit(data, output_format, export)
 
 
 @nisra.command(name="composite-index")
@@ -5724,85 +5545,67 @@ def nisra_wellbeing_cmd(dimension, metric_deprecated, year, output_format, force
     Note:
         Source: https://www.nisra.gov.uk/statistics/wellbeing/individual-wellbeing-northern-ireland
     """
-    console = Console()
-
     if metric_deprecated is not None:
-        click.echo("Warning: --metric is deprecated, use --dimension instead", err=True)
+        note("Warning: --metric is deprecated, use --dimension instead", err=True)
         dimension = metric_deprecated
 
-    try:
-        with console.status("[bold green]Downloading latest NISRA wellbeing data..."):
-            if dimension == "personal":
-                data = nisra_wellbeing.get_latest_personal_wellbeing(force_refresh=force_refresh)
-            elif dimension == "loneliness":
-                data = nisra_wellbeing.get_latest_loneliness(force_refresh=force_refresh)
-            elif dimension == "self-efficacy":
-                data = nisra_wellbeing.get_latest_self_efficacy(force_refresh=force_refresh)
-            elif dimension == "summary":
-                data = nisra_wellbeing.get_wellbeing_summary(force_refresh=force_refresh)
+    if dimension == "personal":
+        data = nisra_wellbeing.get_latest_personal_wellbeing(force_refresh=force_refresh)
+    elif dimension == "loneliness":
+        data = nisra_wellbeing.get_latest_loneliness(force_refresh=force_refresh)
+    elif dimension == "self-efficacy":
+        data = nisra_wellbeing.get_latest_self_efficacy(force_refresh=force_refresh)
+    elif dimension == "summary":
+        data = nisra_wellbeing.get_wellbeing_summary(force_refresh=force_refresh)
 
-        # Filter by year if specified
-        if year and dimension == "personal":
-            data = nisra_wellbeing.get_personal_wellbeing_by_year(data, year)
-            if data.empty:
-                console.print(f"[yellow]⚠️  No data found for year {year}[/yellow]")
-                return
-        elif year and dimension != "summary":
-            data = data[data["year"] == year]
-            if data.empty:
-                console.print(f"[yellow]⚠️  No data found for year {year}[/yellow]")
-                return
-
-        console.print(f"[green]✅ Retrieved {dimension} wellbeing data successfully[/green]")
-        console.print(f"[cyan]📊 Total records: {len(data)}[/cyan]")
-
-        if not data.empty:
-            years = data["year"].unique()
-            if len(years) > 1:
-                console.print(f"[dim]Years: {years[0]} - {years[-1]}[/dim]")
-            else:
-                console.print(f"[dim]Year: {years[0]}[/dim]")
-
-            # Show summary based on dimension type
-            if dimension == "personal":
-                latest_row = data.iloc[-1]
-                console.print("\n[bold]Latest Values:[/bold]")
-                console.print(f"   Life Satisfaction: {latest_row['life_satisfaction']:.1f}/10")
-                console.print(f"   Worthwhile: {latest_row['worthwhile']:.1f}/10")
-                console.print(f"   Happiness: {latest_row['happiness']:.1f}/10")
-                console.print(f"   Anxiety: {latest_row['anxiety']:.1f}/10 (lower is better)")
-            elif dimension == "loneliness":
-                latest_row = data.iloc[-1]
-                console.print("\n[bold]Latest Values:[/bold]")
-                console.print(f"   Lonely (some of time): {latest_row['lonely_some_of_time']:.1%}")
-            elif dimension == "self-efficacy":
-                latest_row = data.iloc[-1]
-                console.print("\n[bold]Latest Values:[/bold]")
-                console.print(f"   Self-efficacy mean: {latest_row['self_efficacy_mean']:.1f}/25")
-            elif dimension == "summary":
-                row = data.iloc[0]
-                console.print("\n[bold]Wellbeing Summary:[/bold]")
-                console.print(f"   Life Satisfaction: {row['life_satisfaction']:.1f}/10")
-                console.print(f"   Worthwhile: {row['worthwhile']:.1f}/10")
-                console.print(f"   Happiness: {row['happiness']:.1f}/10")
-                console.print(f"   Anxiety: {row['anxiety']:.1f}/10")
-                console.print(f"   Lonely (some of time): {row['lonely_some_of_time']:.1%}")
-                console.print(f"   Self-efficacy: {row['self_efficacy_mean']:.1f}/25")
-
-        # Handle file saving
-        if export:
-            emit(data, output_format, export)
+    # Filter by year if specified
+    if year and dimension == "personal":
+        data = nisra_wellbeing.get_personal_wellbeing_by_year(data, year)
+        if data.empty:
+            note(f"[yellow]⚠️  No data found for year {year}[/yellow]")
+            return
+    elif year and dimension != "summary":
+        data = data[data["year"] == year]
+        if data.empty:
+            note(f"[yellow]⚠️  No data found for year {year}[/yellow]")
             return
 
-        # Output to console
-        emit(data, output_format, export)
+    if not data.empty:
+        data["year"].unique()
 
-    except Exception as e:
-        console.print(f"[bold red]❌ Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]💡 Troubleshooting:[/yellow]")
-        console.print("   • Check your internet connection")
-        console.print("   • Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+        # Show summary based on dimension type
+        if dimension == "personal":
+            latest_row = data.iloc[-1]
+            note("\n[bold]Latest Values:[/bold]")
+            note(f"   Life Satisfaction: {latest_row['life_satisfaction']:.1f}/10")
+            note(f"   Worthwhile: {latest_row['worthwhile']:.1f}/10")
+            note(f"   Happiness: {latest_row['happiness']:.1f}/10")
+            note(f"   Anxiety: {latest_row['anxiety']:.1f}/10 (lower is better)")
+        elif dimension == "loneliness":
+            latest_row = data.iloc[-1]
+            note("\n[bold]Latest Values:[/bold]")
+            note(f"   Lonely (some of time): {latest_row['lonely_some_of_time']:.1%}")
+        elif dimension == "self-efficacy":
+            latest_row = data.iloc[-1]
+            note("\n[bold]Latest Values:[/bold]")
+            note(f"   Self-efficacy mean: {latest_row['self_efficacy_mean']:.1f}/25")
+        elif dimension == "summary":
+            row = data.iloc[0]
+            note("\n[bold]Wellbeing Summary:[/bold]")
+            note(f"   Life Satisfaction: {row['life_satisfaction']:.1f}/10")
+            note(f"   Worthwhile: {row['worthwhile']:.1f}/10")
+            note(f"   Happiness: {row['happiness']:.1f}/10")
+            note(f"   Anxiety: {row['anxiety']:.1f}/10")
+            note(f"   Lonely (some of time): {row['lonely_some_of_time']:.1%}")
+            note(f"   Self-efficacy: {row['self_efficacy_mean']:.1f}/25")
+
+    # Handle file saving
+    if export:
+        emit(data, output_format, export)
+        return
+
+    # Output to console
+    emit(data, output_format, export)
 
 
 @nisra.command(name="cancer-waiting-times")
@@ -5966,45 +5769,25 @@ def nisra_diagnostic_waiting_times_cmd(trust, year, output_format, export, force
 
     Source: https://www.health-ni.gov.uk/articles/diagnostic-waiting-times
     """
-    console = Console()
+    data = nisra_diagnostic.get_latest_diagnostic_waiting_times(
+        trust=trust,
+        year=year,
+        force_refresh=force_refresh,
+    )
 
-    try:
-        with console.status("[bold green]Downloading latest NISRA diagnostic waiting times data..."):
-            data = nisra_diagnostic.get_latest_diagnostic_waiting_times(
-                trust=trust,
-                year=year,
-                force_refresh=force_refresh,
-            )
+    if not data.empty:
+        sorted(data["year"].unique())
 
-        console.print(f"[green]✅ Retrieved {len(data):,} records[/green]")
+        # Show latest quarter summary
+        latest_quarter = data["quarter"].max()
+        latest = data[data["quarter"] == latest_quarter]
+        total = latest["total_waiting"].sum()
+        latest["over_9_weeks"].sum()
+        latest["over_26_weeks"].sum()
+        note(f"\n[bold]Latest Quarter ({latest_quarter}) — NI total:[/bold]")
+        note(f"   Total waiting: {total:,.0f}")
 
-        if not data.empty:
-            years = sorted(data["year"].unique())
-            if len(years) > 1:
-                console.print(f"[dim]Years: {years[0]} – {years[-1]}[/dim]")
-            else:
-                console.print(f"[dim]Year: {years[0]}[/dim]")
-
-            # Show latest quarter summary
-            latest_quarter = data["quarter"].max()
-            latest = data[data["quarter"] == latest_quarter]
-            total = latest["total_waiting"].sum()
-            over_9 = latest["over_9_weeks"].sum()
-            over_26 = latest["over_26_weeks"].sum()
-            console.print(f"\n[bold]Latest Quarter ({latest_quarter}) — NI total:[/bold]")
-            console.print(f"   Total waiting: {total:,.0f}")
-            if total > 0:
-                console.print(f"   Over 9 weeks:  {over_9:,.0f} ({over_9 / total:.1%})")
-                console.print(f"   Over 26 weeks: {over_26:,.0f} ({over_26 / total:.1%})")
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]❌ Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]💡 Troubleshooting:[/yellow]")
-        console.print("   • Check your internet connection")
-        console.print("   • Try with --trust to limit the data volume")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @nisra.command(name="emergency-care")
@@ -6190,54 +5973,37 @@ def nisra_elective_waiting_times_cmd(waiting_type, trust, year, output_format, f
         https://www.health-ni.gov.uk/articles/inpatient-waiting-times
         https://www.health-ni.gov.uk/articles/outpatient-waiting-times
     """
-    from rich.console import Console
-
     from bolster.data_sources.health_ni import elective_waiting_times as ewt
 
-    console = Console()
+    data = ewt.get_latest_elective_waiting_times(force_refresh=force_refresh)
 
-    try:
-        with console.status("[bold green]Downloading latest elective waiting times data..."):
-            data = ewt.get_latest_elective_waiting_times(force_refresh=force_refresh)
+    # Filter by waiting_type
+    if waiting_type != "all":
+        data = data[data["waiting_type"] == waiting_type]
+        if data.empty:
+            note(f"[yellow]No data found for waiting_type='{waiting_type}'[/yellow]")
+            return
 
-        # Filter by waiting_type
-        if waiting_type != "all":
-            data = data[data["waiting_type"] == waiting_type]
-            if data.empty:
-                console.print(f"[yellow]No data found for waiting_type='{waiting_type}'[/yellow]")
-                return
+    # Filter by trust
+    if trust:
+        data = data[data["trust"].str.contains(trust, case=False, na=False)]
+        if data.empty:
+            note(f"[yellow]No data found for trust matching '{trust}'[/yellow]")
+            return
 
-        # Filter by trust
-        if trust:
-            data = data[data["trust"].str.contains(trust, case=False, na=False)]
-            if data.empty:
-                console.print(f"[yellow]No data found for trust matching '{trust}'[/yellow]")
-                return
+    # Filter by year
+    if year:
+        data = data[data["year"] == year]
+        if data.empty:
+            note(f"[yellow]No data found for year {year}[/yellow]")
+            return
 
-        # Filter by year
-        if year:
-            data = data[data["year"] == year]
-            if data.empty:
-                console.print(f"[yellow]No data found for year {year}[/yellow]")
-                return
+    if not data.empty:
+        int(data["year"].min())
+        int(data["year"].max())
+        data["patients_waiting"].sum()
 
-        console.print(f"[green]Retrieved {len(data):,} records[/green]")
-
-        if not data.empty:
-            min_year = int(data["year"].min())
-            max_year = int(data["year"].max())
-            console.print(f"[dim]Years: {min_year} - {max_year}[/dim]")
-            total_waiting = data["patients_waiting"].sum()
-            console.print(f"[dim]Total patient-band records: {total_waiting:,.0f}[/dim]")
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   • Check your internet connection")
-        console.print("   • Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @nisra.command(name="hospital-activity")
@@ -6281,8 +6047,6 @@ def nisra_hospital_activity_cmd(dataset, output_format, force_refresh, export):
     """
     from bolster.data_sources.health_ni import hospital_activity as ha
 
-    console = Console()
-
     getters = {
         "specialty": ha.get_bed_activity_by_specialty,
         "treatment-function": ha.get_bed_activity_by_treatment_function,
@@ -6290,21 +6054,9 @@ def nisra_hospital_activity_cmd(dataset, output_format, force_refresh, export):
         "theatres": ha.get_theatre_usage,
     }
 
-    try:
-        with console.status(f"[bold green]Downloading hospital activity data ({dataset})..."):
-            data = getters[dataset](force_refresh=force_refresh)
+    data = getters[dataset](force_refresh=force_refresh)
 
-        console.print("[green]Hospital activity data retrieved successfully[/green]")
-        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @nisra.command(name="health-visiting-reviews")
@@ -6352,8 +6104,6 @@ def nisra_health_visiting_reviews_cmd(dataset, year, output_format, force_refres
     """
     from bolster.data_sources.health_ni import health_visiting_reviews as hvr
 
-    console = Console()
-
     if year is not None and dataset.endswith("series"):
         raise click.UsageError("--year applies to the outcomes and quarterly datasets, not to the stitched series")
 
@@ -6364,21 +6114,9 @@ def nisra_health_visiting_reviews_cmd(dataset, year, output_format, force_refres
         "quarterly-series": lambda: hvr.get_quarterly_on_time_series(force_refresh=force_refresh),
     }
 
-    try:
-        with console.status(f"[bold green]Downloading health visiting review data ({dataset})..."):
-            data = getters[dataset]()
+    data = getters[dataset]()
 
-        console.print("[green]Health visiting review data retrieved successfully[/green]")
-        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @nisra.command(name="direct-payments")
@@ -6412,24 +6150,11 @@ def nisra_direct_payments_cmd(dataset, output_format, export, force_refresh):
     """
     from bolster.data_sources.health_ni import direct_payments as dp
 
-    console = Console()
     getters = {"trust": dp.get_by_trust, "client-group": dp.get_by_client_group}
 
-    try:
-        with console.status(f"[bold green]Fetching Direct Payment data ({dataset})..."):
-            data = getters[dataset](force_refresh=force_refresh)
+    data = getters[dataset](force_refresh=force_refresh)
 
-        console.print("[green]Direct Payment data retrieved successfully[/green]")
-        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @nisra.command(name="smoking-cessation")
@@ -6498,8 +6223,6 @@ def nisra_smoking_cessation_cmd(dataset, output_format, export, force_refresh):
     """
     from bolster.data_sources.health_ni import smoking_cessation as sc
 
-    console = Console()
-
     getters = {
         "national": sc.get_national_series,
         "trust": sc.get_by_trust,
@@ -6520,20 +6243,9 @@ def nisra_smoking_cessation_cmd(dataset, output_format, export, force_refresh):
         "bulletin-52w-deprivation": lambda: sc.get_bulletin_52w_by_deprivation(force_refresh=force_refresh),
     }
 
-    try:
-        with console.status(f"[bold green]Fetching stop smoking service data ({dataset})..."):
-            data = getters[dataset]()
+    data = getters[dataset]()
 
-        console.print("[green]Stop smoking service data retrieved successfully[/green]")
-        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @nisra.command(name="ypbas-gambling")
@@ -6572,24 +6284,15 @@ def nisra_ypbas_gambling_cmd(tables, all_tables, list_only, survey_year, output_
     """
     from bolster.data_sources.health_ni import ypbas_gambling as yg
 
-    console = Console()
-    try:
-        with console.status("[bold green]Fetching YPBAS gambling tables..."):
-            if list_only:
-                data = yg.list_tables(force_refresh=force_refresh)
-            elif all_tables:
-                data = yg.get_tables(None, survey_year, force_refresh)
-            elif tables:
-                data = yg.get_tables(list(tables), survey_year, force_refresh)
-            else:
-                data = yg.get_participation(survey_year, force_refresh)
-        emit(data, output_format, export, title="YPBAS gambling data")
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    if list_only:
+        data = yg.list_tables(force_refresh=force_refresh)
+    elif all_tables:
+        data = yg.get_tables(None, survey_year, force_refresh)
+    elif tables:
+        data = yg.get_tables(list(tables), survey_year, force_refresh)
+    else:
+        data = yg.get_participation(survey_year, force_refresh)
+    emit(data, output_format, export, title="YPBAS gambling data")
 
 
 @nisra.command(name="ypbas-substance-use")
@@ -6631,24 +6334,15 @@ def nisra_ypbas_substance_use_cmd(theme, tables, list_only, survey_year, output_
     """
     from bolster.data_sources.health_ni import ypbas_substance_use as ys
 
-    console = Console()
-    try:
-        with console.status("[bold green]Fetching YPBAS substance use tables..."):
-            if list_only:
-                data = ys.list_tables(force_refresh=force_refresh)
-            elif tables:
-                data = ys.get_tables(list(tables), survey_year, force_refresh)
-            elif theme == "trends":
-                data = ys.get_trends(survey_year, force_refresh)
-            else:
-                data = ys.get_theme(theme, survey_year, force_refresh)
-        emit(data, output_format, export, title="YPBAS substance use data")
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    if list_only:
+        data = ys.list_tables(force_refresh=force_refresh)
+    elif tables:
+        data = ys.get_tables(list(tables), survey_year, force_refresh)
+    elif theme == "trends":
+        data = ys.get_trends(survey_year, force_refresh)
+    else:
+        data = ys.get_theme(theme, survey_year, force_refresh)
+    emit(data, output_format, export, title="YPBAS substance use data")
 
 
 @nisra.command(name="nics-pay")
@@ -6687,8 +6381,6 @@ def nisra_nics_pay_cmd(dataset, output_format, force_refresh, export):
     """
     from bolster.data_sources.nisra import nics_pay
 
-    console = Console()
-
     getters = {
         "pay-by-grade": nics_pay.get_pay_by_grade,
         "trend": nics_pay.get_pay_trend,
@@ -6698,21 +6390,9 @@ def nisra_nics_pay_cmd(dataset, output_format, force_refresh, export):
         "uk-comparison": nics_pay.get_uk_pay_comparison,
     }
 
-    try:
-        with console.status(f"[bold green]Downloading NICS pay data ({dataset})..."):
-            data = getters[dataset](force_refresh=force_refresh)
+    data = getters[dataset](force_refresh=force_refresh)
 
-        console.print("[green]NICS pay data retrieved successfully[/green]")
-        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @nisra.command(name="teacher-vacancies-absence")
@@ -6763,8 +6443,6 @@ def nisra_teacher_vacancies_absence_cmd(dataset, output_format, force_refresh, e
     """
     from bolster.data_sources.nisra import teacher_vacancies_absence as tva
 
-    console = Console()
-
     getters = {
         "vacancies": tva.get_vacancies_by_school_type,
         "vacancies-by-grade": tva.get_vacancies_by_grade,
@@ -6777,21 +6455,9 @@ def nisra_teacher_vacancies_absence_cmd(dataset, output_format, force_refresh, e
         "retired-cover": tva.get_retired_teacher_cover_proportion,
     }
 
-    try:
-        with console.status(f"[bold green]Downloading teacher statistics ({dataset})..."):
-            data = getters[dataset](force_refresh=force_refresh)
+    data = getters[dataset](force_refresh=force_refresh)
 
-        console.print("[green]Teacher statistics retrieved successfully[/green]")
-        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @nisra.command(name="registrar-general")
@@ -8422,48 +8088,36 @@ def nisra_planning_statistics_cmd(dimension, financial_year, output_format, forc
     """
     console = Console()
 
-    try:
-        dim = dimension.lower()
-        with console.status("[bold green]Fetching NI planning statistics..."):
-            if dim in ("ni", "annual"):
-                data = nisra_planning.get_latest_data(force_refresh=force_refresh)
-            else:
-                data = nisra_planning.get_latest_council_data(force_refresh=force_refresh)
+    dim = dimension.lower()
+    if dim in ("ni", "annual"):
+        data = nisra_planning.get_latest_data(force_refresh=force_refresh)
+    else:
+        data = nisra_planning.get_latest_council_data(force_refresh=force_refresh)
 
-        if dim == "annual":
-            data = nisra_planning.get_annual_totals(data)
-        elif dim == "council-summary":
-            data = nisra_planning.get_council_summary(data, financial_year=financial_year)
-        elif financial_year is not None:
-            data = data[data["financial_year"] == financial_year]
+    if dim == "annual":
+        data = nisra_planning.get_annual_totals(data)
+    elif dim == "council-summary":
+        data = nisra_planning.get_council_summary(data, financial_year=financial_year)
+    elif financial_year is not None:
+        data = data[data["financial_year"] == financial_year]
 
-        if data.empty:
-            console.print("[yellow]No data found for the specified filters[/yellow]")
+    if data.empty:
+        note("[yellow]No data found for the specified filters[/yellow]")
+        return
+
+    if summary and dim in ("ni",):
+        total_received = int(data["applications_received"].sum())
+        total_decided = int(data["applications_decided"].sum())
+        total_approved = int(data["applications_approved"].sum())
+        overall_rate = total_approved / total_decided if total_decided else 0.0
+        console.print(f"   Applications received: {total_received:,}")
+        console.print(f"   Applications decided:  {total_decided:,}")
+        console.print(f"   Applications approved: {total_approved:,}")
+        console.print(f"   Approval rate:         {overall_rate:.1%}")
+        if not export:
             return
 
-        console.print("[green]Planning statistics fetched successfully[/green]")
-        console.print(f"[cyan]Rows: {len(data)}[/cyan]")
-
-        if summary and dim in ("ni",):
-            total_received = int(data["applications_received"].sum())
-            total_decided = int(data["applications_decided"].sum())
-            total_approved = int(data["applications_approved"].sum())
-            overall_rate = total_approved / total_decided if total_decided else 0.0
-            console.print(f"   Applications received: {total_received:,}")
-            console.print(f"   Applications decided:  {total_decided:,}")
-            console.print(f"   Applications approved: {total_approved:,}")
-            console.print(f"   Approval rate:         {overall_rate:.1%}")
-            if not export:
-                return
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @nisra.command(name="housing-stock")
@@ -8504,34 +8158,18 @@ def nisra_housing_stock_cmd(geo, year_filter, output_format, force_refresh, expo
     Source:
         https://www.finance-ni.gov.uk/topics/housing-stock-statistics
     """
-    console = Console()
+    data = nisra_housing_stock.get_latest_housing_stock(
+        geo=geo, force_refresh=force_refresh, allow_fallback=allow_fallback
+    )
 
-    try:
-        with console.status(f"[bold green]Downloading housing stock data (geo={geo})..."):
-            data = nisra_housing_stock.get_latest_housing_stock(
-                geo=geo, force_refresh=force_refresh, allow_fallback=allow_fallback
-            )
+    if year_filter is not None:
+        if "year" in data.columns:
+            data = data[data["year"] == year_filter]
+        if data.empty:
+            note(f"[yellow]No data found for year {year_filter}[/yellow]")
+            return
 
-        if year_filter is not None:
-            if "year" in data.columns:
-                data = data[data["year"] == year_filter]
-            if data.empty:
-                console.print(f"[yellow]No data found for year {year_filter}[/yellow]")
-                return
-
-        console.print("[green]Housing stock data retrieved successfully[/green]")
-        console.print(f"[cyan]Rows: {len(data)}[/cyan]")
-        if not data.empty and "year" in data.columns:
-            console.print(f"[dim]Years: {int(data['year'].min())}–{int(data['year'].max())}[/dim]")
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @nisra.command(name="new-dwellings")
@@ -8581,7 +8219,6 @@ def nisra_new_dwellings_cmd(
     Source:
         https://www.opendatani.gov.uk/@land-property/northern-ireland-new-dwelling-completions
     """
-    console = Console()
     loaders = {
         ("starts", "legacy-district"): nisra_new_dwellings.get_starts_by_legacy_district,
         ("completions", "legacy-district"): nisra_new_dwellings.get_completions_by_legacy_district,
@@ -8591,26 +8228,15 @@ def nisra_new_dwellings_cmd(
         ("completions", "property-type"): nisra_new_dwellings.get_completions_by_property_type,
     }
 
-    try:
-        with console.status(f"[bold green]Downloading new dwelling {measure} by {breakdown}..."):
-            if breakdown == "lgd":
-                lgd_loader = (
-                    nisra_new_dwellings.get_starts_by_lgd
-                    if measure == "starts"
-                    else nisra_new_dwellings.get_completions_by_lgd
-                )
-                data = lgd_loader(development_type=development_type, period=period, force_refresh=force_refresh)
-            else:
-                data = loaders[(measure, breakdown)](period=period, force_refresh=force_refresh)
+    if breakdown == "lgd":
+        lgd_loader = (
+            nisra_new_dwellings.get_starts_by_lgd if measure == "starts" else nisra_new_dwellings.get_completions_by_lgd
+        )
+        data = lgd_loader(development_type=development_type, period=period, force_refresh=force_refresh)
+    else:
+        data = loaders[(measure, breakdown)](period=period, force_refresh=force_refresh)
 
-        console.print(f"[green]Retrieved {measure} by {breakdown}: {len(data)} rows[/green]")
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
-        console.print("   - A quarter the publisher does not issue is an error, not a fallback")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @nisra.command(name="property-vacancy")
@@ -8643,25 +8269,15 @@ def nisra_property_vacancy_cmd(source, period, output_format, force_refresh, exp
     Source:
         https://www.opendatani.gov.uk/@land-property/quarterly-property-vacancy-rates-by-district-council-and-sector
     """
-    console = Console()
     loaders = {
         "combined": nisra_property_vacancy.get_vacancy_rates,
         "pxstat": nisra_property_vacancy.get_vacancy_rates_pxstat,
         "opendatani": nisra_property_vacancy.get_vacancy_rates_opendatani,
     }
 
-    try:
-        with console.status(f"[bold green]Downloading property vacancy rates ({source})..."):
-            data = loaders[source](period=period, force_refresh=force_refresh)
+    data = loaders[source](period=period, force_refresh=force_refresh)
 
-        console.print(f"[green]Retrieved vacancy rates ({source}): {len(data)} rows[/green]")
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
-        console.print("   - A quarter the publisher does not issue is an error, not a fallback")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @nisra.command(name="census-tenure")
@@ -8689,17 +8305,11 @@ def nisra_census_tenure_cmd(dataset, year, output_format, force_refresh, export)
     Source:
         https://www.nisra.gov.uk/statistics/census
     """
-    console = Console()
-    try:
-        with console.status("[bold green]Downloading census tenure..."):
-            if dataset == "history":
-                data = nisra_census_tenure.get_household_tenure_history(force_refresh=force_refresh)
-            else:
-                data = nisra_census_tenure.get_household_tenure_by_lgd(year=year, force_refresh=force_refresh)
-        emit(data, output_format, export)
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
-        raise click.Abort() from e
+    if dataset == "history":
+        data = nisra_census_tenure.get_household_tenure_history(force_refresh=force_refresh)
+    else:
+        data = nisra_census_tenure.get_household_tenure_by_lgd(year=year, force_refresh=force_refresh)
+    emit(data, output_format, export)
 
 
 @nisra.command(name="property-sales")
@@ -8739,7 +8349,6 @@ def nisra_property_sales_cmd(dataset, period, year, output_format, force_refresh
     Source:
         https://www.finance-ni.gov.uk/articles/northern-ireland-house-price-index
     """
-    console = Console()
     sales = {
         "sales-lgd": nisra_property_sales.get_verified_sales_by_lgd,
         "sales-urban-rural": nisra_property_sales.get_verified_sales_by_urban_rural,
@@ -8750,21 +8359,12 @@ def nisra_property_sales_cmd(dataset, period, year, output_format, force_refresh
         "prices-sale-type": nisra_property_sales.get_price_statistics_by_sale_type,
     }
 
-    try:
-        with console.status(f"[bold green]Downloading property sales ({dataset})..."):
-            if dataset in sales:
-                data = sales[dataset](period=period, force_refresh=force_refresh)
-            else:
-                data = prices[dataset](year=year, force_refresh=force_refresh)
+    if dataset in sales:
+        data = sales[dataset](period=period, force_refresh=force_refresh)
+    else:
+        data = prices[dataset](year=year, force_refresh=force_refresh)
 
-        console.print(f"[green]Retrieved {dataset}: {len(data)} rows[/green]")
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
-        console.print("   - A quarter or year the publisher does not issue is an error, not a fallback")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @nisra.command(name="housing-indicators")
@@ -8795,20 +8395,14 @@ def nisra_housing_indicators_cmd(dataset, period, output_format, force_refresh, 
 
             bolster nisra housing-indicators --dataset suitable --period 2025/26
     """
-    console = Console()
     loaders = {
         "cost-burden": nisra_housing_indicators.get_housing_cost_burden,
         "cost-burden-ni": nisra_housing_indicators.get_housing_cost_burden_ni,
         "stress": nisra_housing_indicators.get_housing_stress,
         "suitable": nisra_housing_indicators.get_suitable_housing,
     }
-    try:
-        with console.status(f"[bold green]Downloading housing indicators ({dataset})..."):
-            data = loaders[dataset](period=period, force_refresh=force_refresh)
-        emit(data, output_format, export)
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
-        raise click.Abort() from e
+    data = loaders[dataset](period=period, force_refresh=force_refresh)
+    emit(data, output_format, export)
 
 
 @nisra.command(name="household-income")
@@ -8817,14 +8411,8 @@ def nisra_housing_indicators_cmd(dataset, period, output_format, force_refresh, 
 @refresh_option
 def nisra_household_income_cmd(year, output_format, force_refresh, export):  # pragma: no cover
     """Gross disposable household income per head (GBP, current prices) for NI and the UK nations."""
-    console = Console()
-    try:
-        with console.status("[bold green]Downloading GDHI per head..."):
-            data = nisra_household_income.get_gdhi_per_head(year=year, force_refresh=force_refresh)
-        emit(data, output_format, export)
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
-        raise click.Abort() from e
+    data = nisra_household_income.get_gdhi_per_head(year=year, force_refresh=force_refresh)
+    emit(data, output_format, export)
 
 
 @nisra.command(name="mortgage-cases")
@@ -8840,19 +8428,13 @@ def nisra_household_income_cmd(year, output_format, force_refresh, export):  # p
 @refresh_option
 def nisra_mortgage_cases_cmd(dataset, year, output_format, force_refresh, export):  # pragma: no cover
     """Annual High Court mortgage cases and final orders by district (NICTS)."""
-    console = Console()
     loader = (
         nisra_mortgage_cases.get_mortgage_cases_by_lgd
         if dataset == "cases"
         else nisra_mortgage_cases.get_mortgage_final_orders_by_lgd
     )
-    try:
-        with console.status(f"[bold green]Downloading mortgage {dataset}..."):
-            data = loader(year=year, force_refresh=force_refresh)
-        emit(data, output_format, export)
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
-        raise click.Abort() from e
+    data = loader(year=year, force_refresh=force_refresh)
+    emit(data, output_format, export)
 
 
 @nisra.command(name="homelessness")
@@ -8907,35 +8489,20 @@ def nisra_homelessness_cmd(section, output_format, force_refresh, export, allow_
     Source:
         https://www.communities-ni.gov.uk/articles/northern-ireland-homelessness-bulletin
     """
-    console = Console()
+    if section.startswith("individuals:"):
+        data = nisra_homelessness.get_individuals_table(
+            section.split(":", 1)[1], force_refresh=force_refresh, allow_fallback=allow_fallback
+        )
+    else:
+        data = nisra_homelessness.get_latest_data(
+            section=section, force_refresh=force_refresh, allow_fallback=allow_fallback
+        )
 
-    try:
-        with console.status(f"[bold green]Downloading homelessness data (section={section})..."):
-            if section.startswith("individuals:"):
-                data = nisra_homelessness.get_individuals_table(
-                    section.split(":", 1)[1], force_refresh=force_refresh, allow_fallback=allow_fallback
-                )
-            else:
-                data = nisra_homelessness.get_latest_data(
-                    section=section, force_refresh=force_refresh, allow_fallback=allow_fallback
-                )
+    release = data.attrs.get("release")
+    if release:
+        note(f"[cyan]Release: {release['title']}[/cyan]")
 
-        console.print("[green]Homelessness data retrieved successfully[/green]")
-        release = data.attrs.get("release")
-        if release:
-            console.print(f"[cyan]Release: {release['title']}[/cyan]")
-        console.print(f"[cyan]Rows: {len(data)}[/cyan]")
-        if not data.empty and "year" in data.columns:
-            console.print(f"[dim]Years: {data['year'].min()}–{data['year'].max()}[/dim]")
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @nisra.command(name="housing-bulletin")
@@ -8994,45 +8561,32 @@ def nisra_housing_bulletin_cmd(table, list_tables, output_format, force_refresh,
     """
     console = Console()
 
-    try:
-        if list_tables:
-            console.print("[bold]Available tables:[/bold]")
-            for name in nisra_housing_bulletin.list_tables():
-                console.print(f"   {name}")
+    if list_tables:
+        console.print("[bold]Available tables:[/bold]")
+        for name in nisra_housing_bulletin.list_tables():
+            console.print(f"   {name}")
+        return
+
+    data = nisra_housing_bulletin.get_latest_data(
+        table=table, force_refresh=force_refresh, allow_fallback=allow_fallback
+    )
+
+    if summary:
+        console.print("\n[bold]Summary:[/bold]")
+        if "financial_year" in data.columns:
+            console.print(f"   Coverage: {data['financial_year'].min()} to {data['financial_year'].max()}")
+        if "lgd" in data.columns:
+            console.print(f"   Districts: {data['lgd'].nunique()}")
+        numeric = data.select_dtypes(include="number")
+        for column in numeric.columns:
+            if "price" in column:
+                console.print(f"   {column}: mean {numeric[column].mean():,.0f}")
+            else:
+                console.print(f"   {column}: total {numeric[column].sum():,.0f}")
+        if not export:
             return
 
-        with console.status(f"[bold green]Downloading housing bulletin table '{table}'..."):
-            data = nisra_housing_bulletin.get_latest_data(
-                table=table, force_refresh=force_refresh, allow_fallback=allow_fallback
-            )
-
-        console.print("[green]Housing bulletin data retrieved successfully[/green]")
-        console.print(f"[cyan]Table: {table} | Rows: {len(data)}[/cyan]")
-
-        if summary:
-            console.print("\n[bold]Summary:[/bold]")
-            if "financial_year" in data.columns:
-                console.print(f"   Coverage: {data['financial_year'].min()} to {data['financial_year'].max()}")
-            if "lgd" in data.columns:
-                console.print(f"   Districts: {data['lgd'].nunique()}")
-            numeric = data.select_dtypes(include="number")
-            for column in numeric.columns:
-                if "price" in column:
-                    console.print(f"   {column}: mean {numeric[column].mean():,.0f}")
-                else:
-                    console.print(f"   {column}: total {numeric[column].sum():,.0f}")
-            if not export:
-                return
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        console.print("   - Use --list-tables to check the table name")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @nisra.command(name="housing-statistics")
@@ -9059,14 +8613,8 @@ def nisra_housing_statistics_cmd(year, output_format, force_refresh, export):
     Source:
         https://www.communities-ni.gov.uk/articles/northern-ireland-housing-statistics
     """
-    console = Console()
-    try:
-        with console.status("[bold green]Downloading housing statistics Table 1.2a..."):
-            data = nisra_housing_statistics.get_dwelling_stock_by_tenure(year=year, force_refresh=force_refresh)
-        emit(data, output_format, export)
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        raise click.Abort() from e
+    data = nisra_housing_statistics.get_dwelling_stock_by_tenure(year=year, force_refresh=force_refresh)
+    emit(data, output_format, export)
 
 
 _SUICIDE_STATISTICS_TABLES = {
@@ -9128,16 +8676,10 @@ def nisra_suicide_statistics_cmd(table, year, output_format, force_refresh, expo
     Source:
         https://www.nisra.gov.uk/statistics/cause-death/suicide-deaths
     """
-    console = Console()
     Console(stderr=True).print(nisra_suicide_statistics.GUIDANCE_POINTER, markup=False, highlight=False)
-    try:
-        with console.status("[bold green]Downloading the tables workbook..."):
-            fetch = getattr(nisra_suicide_statistics, _SUICIDE_STATISTICS_TABLES[table.lower()])
-            data = fetch(year=year, force_refresh=force_refresh)
-        emit(data, output_format, export)
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {escape(str(e))}", style="red")
-        raise click.Abort() from e
+    fetch = getattr(nisra_suicide_statistics, _SUICIDE_STATISTICS_TABLES[table.lower()])
+    data = fetch(year=year, force_refresh=force_refresh)
+    emit(data, output_format, export)
 
 
 @nisra.command(name="baby-names")
@@ -9174,46 +8716,25 @@ def nisra_baby_names_cmd(year, sex, top_n, output_format, force_refresh, export)
     Source:
         https://www.nisra.gov.uk/statistics/births/baby-names
     """
-    from rich.console import Console
+    data = nisra_baby_names.get_baby_names(force_refresh=force_refresh)
 
-    console = Console()
+    if year is not None:
+        data = data[data["year"] == year]
+        if data.empty:
+            note(f"[yellow]No data found for year {year}[/yellow]")
+            return
 
-    try:
-        with console.status("[bold green]Downloading NISRA baby names data..."):
-            data = nisra_baby_names.get_baby_names(force_refresh=force_refresh)
+    if sex.lower() != "both":
+        sex_title = sex.title()
+        data = data[data["sex"] == sex_title]
+        if data.empty:
+            note(f"[yellow]No data found for sex '{sex_title}'[/yellow]")
+            return
 
-        if year is not None:
-            data = data[data["year"] == year]
-            if data.empty:
-                console.print(f"[yellow]No data found for year {year}[/yellow]")
-                return
+    if top_n is not None:
+        data = data[data["rank"] <= top_n]
 
-        if sex.lower() != "both":
-            sex_title = sex.title()
-            data = data[data["sex"] == sex_title]
-            if data.empty:
-                console.print(f"[yellow]No data found for sex '{sex_title}'[/yellow]")
-                return
-
-        if top_n is not None:
-            data = data[data["rank"] <= top_n]
-
-        console.print("[green]Baby names data retrieved successfully[/green]")
-        console.print(f"[cyan]Rows: {len(data)}[/cyan]")
-        if not data.empty:
-            console.print(
-                f"[dim]Years: {data['year'].min()}–{data['year'].max()} | "
-                f"Sexes: {', '.join(sorted(data['sex'].unique()))}[/dim]"
-            )
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @nisra.command(name="work-quality")
@@ -9247,46 +8768,24 @@ def nisra_work_quality_cmd(indicator, year, output_format, force_refresh, export
     Source:
         https://www.nisra.gov.uk/statistics/labour-market-and-social-welfare/work-quality
     """
-    from rich.console import Console
+    data = nisra_work_quality.get_latest_work_quality(force_refresh=force_refresh, allow_fallback=allow_fallback)
 
-    console = Console()
+    if indicator is not None:
+        data = data[data["indicator"] == indicator]
+        if data.empty:
+            note(f"[yellow]No data found for indicator '{indicator}'[/yellow]")
+            all_data = nisra_work_quality.get_latest_work_quality(force_refresh=False, allow_fallback=allow_fallback)
+            available = all_data["indicator"].unique()
+            note(f"[dim]Available indicators: {', '.join(sorted(available))}[/dim]")
+            return
 
-    try:
-        with console.status("[bold green]Downloading NISRA work quality data..."):
-            data = nisra_work_quality.get_latest_work_quality(
-                force_refresh=force_refresh, allow_fallback=allow_fallback
-            )
+    if year is not None:
+        data = data[data["year"] == year]
+        if data.empty:
+            note(f"[yellow]No data found for year {year}[/yellow]")
+            return
 
-        if indicator is not None:
-            data = data[data["indicator"] == indicator]
-            if data.empty:
-                console.print(f"[yellow]No data found for indicator '{indicator}'[/yellow]")
-                all_data = nisra_work_quality.get_latest_work_quality(
-                    force_refresh=False, allow_fallback=allow_fallback
-                )
-                available = all_data["indicator"].unique()
-                console.print(f"[dim]Available indicators: {', '.join(sorted(available))}[/dim]")
-                return
-
-        if year is not None:
-            data = data[data["year"] == year]
-            if data.empty:
-                console.print(f"[yellow]No data found for year {year}[/yellow]")
-                return
-
-        console.print("[green]Work quality data retrieved successfully[/green]")
-        console.print(f"[cyan]Rows: {len(data)}[/cyan]")
-        if not data.empty and "year" in data.columns:
-            console.print(f"[dim]Years: {data['year'].min()}–{data['year'].max()}[/dim]")
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @nisra.command(name="neet")
@@ -9332,41 +8831,21 @@ def nisra_neet_cmd(table, year, output_format, force_refresh, export):
     Source:
         https://www.nisra.gov.uk/statistics/labour-market-and-social-welfare
     """
-    from rich.console import Console
+    if table == "gender-gap":
+        data = nisra_neet.get_gender_gap(force_refresh=force_refresh)
+    else:
+        data = nisra_neet.get_latest_data(table=table, force_refresh=force_refresh)
 
-    console = Console()
+    if year is not None:
+        if "year" not in data.columns:
+            note(f"[yellow]Table '{table}' is a latest-quarter snapshot and cannot be filtered by year[/yellow]")
+            return
+        data = data[data["year"] == year]
+        if data.empty:
+            note(f"[yellow]No data found for year {year}[/yellow]")
+            return
 
-    try:
-        with console.status("[bold green]Downloading NISRA NEET data..."):
-            if table == "gender-gap":
-                data = nisra_neet.get_gender_gap(force_refresh=force_refresh)
-            else:
-                data = nisra_neet.get_latest_data(table=table, force_refresh=force_refresh)
-
-        if year is not None:
-            if "year" not in data.columns:
-                console.print(
-                    f"[yellow]Table '{table}' is a latest-quarter snapshot and cannot be filtered by year[/yellow]"
-                )
-                return
-            data = data[data["year"] == year]
-            if data.empty:
-                console.print(f"[yellow]No data found for year {year}[/yellow]")
-                return
-
-        console.print("[green]NEET data retrieved successfully[/green]")
-        console.print(f"[cyan]Rows: {len(data)}[/cyan]")
-        if not data.empty and "year" in data.columns:
-            console.print(f"[dim]Years: {data['year'].min()}–{data['year'].max()}[/dim]")
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @nisra.command(name="workless-households")
@@ -9427,45 +8906,30 @@ def nisra_workless_households_cmd(table, list_tables, year, output_format, force
             console.print(f"  {name}")
         return
 
-    try:
-        with console.status("[bold green]Downloading working and workless household data..."):
-            data = nisra_workless_households.get_latest_data(table, force_refresh=force_refresh)
+    data = nisra_workless_households.get_latest_data(table, force_refresh=force_refresh)
 
-        if year is not None:
-            if "year" not in data.columns:
-                console.print(f"[yellow]Table '{table}' has no year column[/yellow]")
-                return
-            data = data[data["year"] == year]
-            if data.empty:
-                console.print(f"[yellow]No data found for year {year}[/yellow]")
-                return
+    if year is not None:
+        if "year" not in data.columns:
+            note(f"[yellow]Table '{table}' has no year column[/yellow]")
+            return
+        data = data[data["year"] == year]
+        if data.empty:
+            note(f"[yellow]No data found for year {year}[/yellow]")
+            return
 
-        console.print("[green]Working and workless household data retrieved successfully[/green]")
-        console.print(f"[cyan]Table: {table} | Rows: {len(data)}[/cyan]")
-        if "year" in data.columns and not data.empty:
-            console.print(f"[dim]Years: {data['year'].min()}–{data['year'].max()}[/dim]")
+    if summary:
+        if "workless_rate" in data.columns:
+            latest = data.dropna(subset=["workless_rate"]).iloc[-1]
+            console.print(f"\n[bold]{latest['period']}[/bold]")
+            console.print(f"  Work rich: {latest['working_rate']:.1f}%")
+            console.print(f"  Mixed:     {latest['mixed_rate']:.1f}%")
+            console.print(f"  Workless:  {latest['workless_rate']:.1f}%")
+        else:
+            console.print(f"\n{data.head(10).to_string(index=False)}")
+        if not export:
+            return
 
-        if summary:
-            if "workless_rate" in data.columns:
-                latest = data.dropna(subset=["workless_rate"]).iloc[-1]
-                console.print(f"\n[bold]{latest['period']}[/bold]")
-                console.print(f"  Work rich: {latest['working_rate']:.1f}%")
-                console.print(f"  Mixed:     {latest['mixed_rate']:.1f}%")
-                console.print(f"  Workless:  {latest['workless_rate']:.1f}%")
-            else:
-                console.print(f"\n{data.head(10).to_string(index=False)}")
-            if not export:
-                return
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Run with --list-tables to see valid table names")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @nisra.command(name="racial-equality")
@@ -9500,33 +8964,19 @@ def nisra_racial_equality_cmd(indicator, list_indicators, year, output_format, f
     Source:
         NISRA PxStat (``*REI`` cubes): https://data.nisra.gov.uk/
     """
-    from rich.console import Console
-
-    console = Console()
-
     if list_indicators:
         click.echo(nisra_racial_equality.list_indicators().to_csv(index=False), nl=False)
         return
 
-    try:
-        with console.status("[bold green]Fetching racial equality indicators..."):
-            data = nisra_racial_equality.get_latest_racial_equality_indicators(indicator, force_refresh=force_refresh)
+    data = nisra_racial_equality.get_latest_racial_equality_indicators(indicator, force_refresh=force_refresh)
 
-        if year is not None:
-            data = data[data["year"] == year]
-            if data.empty:
-                console.print(f"[yellow]No data found for year {year}[/yellow]")
-                return
+    if year is not None:
+        data = data[data["year"] == year]
+        if data.empty:
+            note(f"[yellow]No data found for year {year}[/yellow]")
+            return
 
-        console.print(f"[cyan]Rows: {len(data)} | Indicators: {data['indicator'].nunique()}[/cyan]")
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Run with --list to see valid indicator names")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @nisra.command(name="gender-based-violence")
@@ -9563,10 +9013,6 @@ def nisra_gbv_cmd(theme, series, list_series, year, output_format, export):
     Source:
         NISRA PxStat (gender-based violence subject): https://data.nisra.gov.uk/
     """
-    from rich.console import Console
-
-    console = Console()
-
     if list_series:
         click.echo(nisra_gbv.list_series().to_csv(index=False), nl=False)
         return
@@ -9581,25 +9027,15 @@ def nisra_gbv_cmd(theme, series, list_series, year, output_format, export):
         "case_processing_times": nisra_gbv.get_case_processing_times,
     }
 
-    try:
-        with console.status("[bold green]Fetching data..."):
-            data = getters[theme](series)
+    data = getters[theme](series)
 
-        if year is not None:
-            data = data[data["year"] == year]
-            if data.empty:
-                console.print(f"[yellow]No data found for year {year}[/yellow]")
-                return
+    if year is not None:
+        data = data[data["year"] == year]
+        if data.empty:
+            note(f"[yellow]No data found for year {year}[/yellow]")
+            return
 
-        console.print(f"[cyan]Rows: {len(data)} | Series: {data['series'].nunique()}[/cyan]")
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Run with --list to see valid theme and series names")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @nisra.command(name="respect-index")
@@ -9643,35 +9079,20 @@ def nisra_respect_index_cmd(table, group_type, year, output_format, force_refres
     Source:
         The Executive Office: https://www.executiveoffice-ni.gov.uk/topics/respect-index
     """
-    from rich.console import Console
+    data = nisra_respect_index.get_latest_data(table, force_refresh=force_refresh)
 
-    console = Console()
-
-    try:
-        with console.status("[bold green]Fetching the Respect Index..."):
-            data = nisra_respect_index.get_latest_data(table, force_refresh=force_refresh)
-
-        if group_type is not None:
-            if table != "index":
-                console.print("[yellow]--group-type applies to the index table only[/yellow]")
-                return
-            data = data[data["group_type"] == group_type]
-        if year is not None:
-            data = data[data["year"] == year]
-        if data.empty:
-            console.print("[yellow]No data found for those options[/yellow]")
+    if group_type is not None:
+        if table != "index":
+            note("[yellow]--group-type applies to the index table only[/yellow]")
             return
+        data = data[data["group_type"] == group_type]
+    if year is not None:
+        data = data[data["year"] == year]
+    if data.empty:
+        note("[yellow]No data found for those options[/yellow]")
+        return
 
-        console.print(f"[cyan]Rows: {len(data)} | Survey years: {data['year'].nunique()}[/cyan]")
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to re-discover the workbook")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @nisra.command(name="material-footprint")
@@ -9710,36 +9131,21 @@ def nisra_material_footprint_cmd(measure, year, output_format, force_refresh, ex
         NISRA data-visualisation report linked from GOV.UK, produced by the
         University of Leeds for Defra and the Department for the Economy.
     """
-    from rich.console import Console
+    data = nisra_material_footprint.get_latest_data(force_refresh=force_refresh)
 
-    console = Console()
+    wanted = {
+        "footprint": [nisra_material_footprint.MEASURE_FOOTPRINT],
+        "per-capita": [nisra_material_footprint.MEASURE_PER_CAPITA],
+    }.get(measure.lower())
+    if wanted is not None:
+        data = data[data["measure"].isin(wanted)]
+    if year is not None:
+        data = data[data["year"] == year]
+        if data.empty:
+            note(f"[yellow]No data found for year {year}[/yellow]")
+            return
 
-    try:
-        with console.status("[bold green]Fetching material footprint..."):
-            data = nisra_material_footprint.get_latest_data(force_refresh=force_refresh)
-
-        wanted = {
-            "footprint": [nisra_material_footprint.MEASURE_FOOTPRINT],
-            "per-capita": [nisra_material_footprint.MEASURE_PER_CAPITA],
-        }.get(measure.lower())
-        if wanted is not None:
-            data = data[data["measure"].isin(wanted)]
-        if year is not None:
-            data = data[data["year"] == year]
-            if data.empty:
-                console.print(f"[yellow]No data found for year {year}[/yellow]")
-                return
-
-        console.print(f"[cyan]Rows: {len(data)} | Years: {data['year'].min()}-{data['year'].max()}[/cyan]")
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - The latest edition's data page may be missing from GOV.UK")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @nisra.command(name="public-confidence")
@@ -10357,40 +9763,24 @@ def nisra_hsc_workforce_cmd(view, period, sub, measure, output_format, force_ref
     Source:
         https://www.health-ni.gov.uk/articles/staff-numbers
     """
-    console = Console()
+    if view == "summary":
+        data = nisra_hsc_workforce.get_workforce_summary(period=period, force_refresh=force_refresh)
+    elif view == "staff-group":
+        data = nisra_hsc_workforce.get_workforce_by_staff_group(period=period, sub=sub, force_refresh=force_refresh)
+    elif view == "organisation":
+        data = nisra_hsc_workforce.get_workforce_by_organisation(period=period, force_refresh=force_refresh)
+    elif view == "cross-tab":
+        data = nisra_hsc_workforce.get_staff_group_by_organisation(period=period, force_refresh=force_refresh)
+    elif view == "pay-band":
+        data = nisra_hsc_workforce.get_pay_band_distribution(period=period, force_refresh=force_refresh)
+    else:
+        data = nisra_hsc_workforce.get_turnover(period=period, measure=measure, force_refresh=force_refresh)
 
-    try:
-        with console.status("[bold green]Downloading HSC workforce bulletin..."):
-            if view == "summary":
-                data = nisra_hsc_workforce.get_workforce_summary(period=period, force_refresh=force_refresh)
-            elif view == "staff-group":
-                data = nisra_hsc_workforce.get_workforce_by_staff_group(
-                    period=period, sub=sub, force_refresh=force_refresh
-                )
-            elif view == "organisation":
-                data = nisra_hsc_workforce.get_workforce_by_organisation(period=period, force_refresh=force_refresh)
-            elif view == "cross-tab":
-                data = nisra_hsc_workforce.get_staff_group_by_organisation(period=period, force_refresh=force_refresh)
-            elif view == "pay-band":
-                data = nisra_hsc_workforce.get_pay_band_distribution(period=period, force_refresh=force_refresh)
-            else:
-                data = nisra_hsc_workforce.get_turnover(period=period, measure=measure, force_refresh=force_refresh)
+    if data.empty:
+        note("[yellow]No data found for the specified options[/yellow]")
+        return
 
-        if data.empty:
-            console.print("[yellow]No data found for the specified options[/yellow]")
-            return
-
-        console.print("[green]HSC workforce data retrieved successfully[/green]")
-        console.print(f"[cyan]Rows: {len(data):,}[/cyan]")
-
-        emit(data, output_format, export, title=f"HSC Workforce ({view})")
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export, title=f"HSC Workforce ({view})")
 
 
 @nisra.command(name="hsc-recruitment")
@@ -10446,44 +9836,24 @@ def nisra_hsc_recruitment_cmd(view, period, sub, grade, output_format, force_ref
     Source:
         https://www.health-ni.gov.uk/articles/staff-vacancies
     """
-    console = Console()
+    if view == "pay-band":
+        data = nisra_hsc_recruitment.get_vacancies_by_pay_band(period=period, sub=sub, force_refresh=force_refresh)
+    elif view == "staff-group":
+        data = nisra_hsc_recruitment.get_vacancies_by_staff_group(period=period, sub=sub, force_refresh=force_refresh)
+    elif view == "organisation":
+        data = nisra_hsc_recruitment.get_vacancies_by_organisation(period=period, force_refresh=force_refresh)
+    elif view == "rates":
+        data = nisra_hsc_recruitment.get_vacancy_rates(period=period, sub=sub, force_refresh=force_refresh)
+    elif view == "profession":
+        data = nisra_hsc_recruitment.get_vacancies_by_profession(period=period, force_refresh=force_refresh)
+    else:
+        data = nisra_hsc_recruitment.get_doctor_vacancies(period=period, grade=grade, force_refresh=force_refresh)
 
-    try:
-        with console.status("[bold green]Downloading HSC vacancies bulletin..."):
-            if view == "pay-band":
-                data = nisra_hsc_recruitment.get_vacancies_by_pay_band(
-                    period=period, sub=sub, force_refresh=force_refresh
-                )
-            elif view == "staff-group":
-                data = nisra_hsc_recruitment.get_vacancies_by_staff_group(
-                    period=period, sub=sub, force_refresh=force_refresh
-                )
-            elif view == "organisation":
-                data = nisra_hsc_recruitment.get_vacancies_by_organisation(period=period, force_refresh=force_refresh)
-            elif view == "rates":
-                data = nisra_hsc_recruitment.get_vacancy_rates(period=period, sub=sub, force_refresh=force_refresh)
-            elif view == "profession":
-                data = nisra_hsc_recruitment.get_vacancies_by_profession(period=period, force_refresh=force_refresh)
-            else:
-                data = nisra_hsc_recruitment.get_doctor_vacancies(
-                    period=period, grade=grade, force_refresh=force_refresh
-                )
+    if data.empty:
+        note("[yellow]No data found for the specified options[/yellow]")
+        return
 
-        if data.empty:
-            console.print("[yellow]No data found for the specified options[/yellow]")
-            return
-
-        console.print("[green]HSC vacancy data retrieved successfully[/green]")
-        console.print(f"[cyan]Rows: {len(data):,}[/cyan]")
-
-        emit(data, output_format, export, title=f"HSC Vacancies ({view})")
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export, title=f"HSC Vacancies ({view})")
 
 
 @nisra.command(name="gms")
@@ -10561,59 +9931,49 @@ def nisra_gms_cmd(view, cadence, topic, level, output_format, force_refresh, exp
     Source:
         https://www.gov.uk/government/collections/general-medical-services-gms-statistics-for-northern-ireland
     """
-    console = Console()
     level_value = None if level == "none" else level
 
     try:
-        with console.status("[bold green]Downloading GMS statistics...[/bold green]"):
-            if view == "list-topics":
-                topics = nisra_gms.list_annual_topics() if cadence == "annual" else nisra_gms.list_quarterly_topics()
-                for topic_name, topic_level in topics:
-                    console.print(f"  {topic_name}" + (f" (level={topic_level})" if topic_level else ""))
-                return
-            if view == "list-size":
-                data = nisra_gms.get_list_size(level=level_value or "trust", force_refresh=force_refresh)
-            elif view == "registered-patients":
-                data = nisra_gms.get_registered_patients(level=level_value or "trust", force_refresh=force_refresh)
-            elif view == "gp-count":
-                data = nisra_gms.get_gp_count(level=level_value or "trust", force_refresh=force_refresh)
-            elif view == "practice-count":
-                data = nisra_gms.get_practice_count(level=level_value or "trust", force_refresh=force_refresh)
-            elif view == "funding":
-                data = nisra_gms.get_funding_per_patient(level=level_value or "trust", force_refresh=force_refresh)
-            elif view == "proximity":
-                data = nisra_gms.get_patient_proximity(level=level_value or "trust", force_refresh=force_refresh)
-            elif view == "by-practice":
-                data = (
-                    nisra_gms.get_latest_registered_patients_by_practice(force_refresh=force_refresh)
-                    if cadence == "annual"
-                    else nisra_gms.get_latest_quarterly_patients_by_practice(force_refresh=force_refresh)
-                )
-            else:
-                if not topic:
-                    raise click.UsageError("--topic is required for --view topic; see --view list-topics")
-                data = (
-                    nisra_gms.get_annual_data(topic, level_value, force_refresh=force_refresh)
-                    if cadence == "annual"
-                    else nisra_gms.get_quarterly_data(topic, level_value, force_refresh=force_refresh)
-                )
+        if view == "list-topics":
+            nisra_gms.list_annual_topics() if cadence == "annual" else nisra_gms.list_quarterly_topics()
+            return
+        if view == "list-size":
+            data = nisra_gms.get_list_size(level=level_value or "trust", force_refresh=force_refresh)
+        elif view == "registered-patients":
+            data = nisra_gms.get_registered_patients(level=level_value or "trust", force_refresh=force_refresh)
+        elif view == "gp-count":
+            data = nisra_gms.get_gp_count(level=level_value or "trust", force_refresh=force_refresh)
+        elif view == "practice-count":
+            data = nisra_gms.get_practice_count(level=level_value or "trust", force_refresh=force_refresh)
+        elif view == "funding":
+            data = nisra_gms.get_funding_per_patient(level=level_value or "trust", force_refresh=force_refresh)
+        elif view == "proximity":
+            data = nisra_gms.get_patient_proximity(level=level_value or "trust", force_refresh=force_refresh)
+        elif view == "by-practice":
+            data = (
+                nisra_gms.get_latest_registered_patients_by_practice(force_refresh=force_refresh)
+                if cadence == "annual"
+                else nisra_gms.get_latest_quarterly_patients_by_practice(force_refresh=force_refresh)
+            )
+        else:
+            if not topic:
+                raise click.UsageError("--topic is required for --view topic; see --view list-topics")
+            data = (
+                nisra_gms.get_annual_data(topic, level_value, force_refresh=force_refresh)
+                if cadence == "annual"
+                else nisra_gms.get_quarterly_data(topic, level_value, force_refresh=force_refresh)
+            )
 
         if data.empty:
-            console.print("[yellow]No data found for the specified options[/yellow]")
+            note("[yellow]No data found for the specified options[/yellow]")
             return
-
-        console.print("[green]GMS data retrieved successfully[/green]")
-        console.print(f"[cyan]Rows: {len(data):,}[/cyan]")
 
         emit(data, output_format, export, title=f"GMS ({view})")
 
     except click.UsageError:
         raise
     except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
+        note(f"[bold red]Error:[/bold red] {str(e)}", style="red")
         raise click.Abort() from e
 
 
@@ -10682,42 +10042,26 @@ def nisra_ophthalmic_cmd(view, measure, level, output_format, force_refresh, exp
     Data source:
         https://www.gov.uk/government/collections/general-ophthalmic-services-statistics-for-northern-ireland
     """
-    console = Console()
     level_value = level.lower()
 
-    try:
-        with console.status("[bold green]Downloading ophthalmic services statistics...[/bold green]"):
-            if view == "activity":
-                data = nisra_ophthalmic.get_quarterly_activity(
-                    measure.lower(), level_value, force_refresh=force_refresh
-                )
-            elif view == "practices":
-                data = nisra_ophthalmic.get_quarterly_practices(level_value, force_refresh=force_refresh)
-            elif view == "practitioners":
-                data = nisra_ophthalmic.get_quarterly_practitioners(force_refresh=force_refresh)
-            elif view == "annual-activity":
-                data = nisra_ophthalmic.get_annual_activity(level_value)
-            elif view == "annual-practices":
-                data = nisra_ophthalmic.get_annual_practices(level_value)
-            else:
-                data = nisra_ophthalmic.get_annual_unallocated(level_value)
+    if view == "activity":
+        data = nisra_ophthalmic.get_quarterly_activity(measure.lower(), level_value, force_refresh=force_refresh)
+    elif view == "practices":
+        data = nisra_ophthalmic.get_quarterly_practices(level_value, force_refresh=force_refresh)
+    elif view == "practitioners":
+        data = nisra_ophthalmic.get_quarterly_practitioners(force_refresh=force_refresh)
+    elif view == "annual-activity":
+        data = nisra_ophthalmic.get_annual_activity(level_value)
+    elif view == "annual-practices":
+        data = nisra_ophthalmic.get_annual_practices(level_value)
+    else:
+        data = nisra_ophthalmic.get_annual_unallocated(level_value)
 
-        if data.empty:
-            console.print("[yellow]No data found for the specified options[/yellow]")
-            return
+    if data.empty:
+        note("[yellow]No data found for the specified options[/yellow]")
+        return
 
-        console.print("[green]Ophthalmic services data retrieved successfully[/green]")
-        console.print(f"[cyan]Rows: {len(data):,}[/cyan]")
-
-        emit(data, output_format, export, title=f"Ophthalmic services ({view})")
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check the --view and --level combination is one the view supports")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export, title=f"Ophthalmic services ({view})")
 
 
 @nisra.command(name="dental")
@@ -10803,44 +10147,30 @@ def nisra_dental_cmd(view, measure, level, series, output_format, force_refresh,
     Data source:
         https://www.gov.uk/government/collections/general-dental-services-statistics-for-northern-ireland
     """
-    console = Console()
     level_value = level.lower()
 
-    try:
-        with console.status("[bold green]Downloading dental services statistics...[/bold green]"):
-            if view == "registrations":
-                data = nisra_dental.get_quarterly_registrations(level_value, force_refresh=force_refresh)
-            elif view == "treatments":
-                data = nisra_dental.get_quarterly_treatments(measure.lower(), level_value, force_refresh=force_refresh)
-            elif view == "practices":
-                data = nisra_dental.get_quarterly_practices(level_value, force_refresh=force_refresh)
-            elif view == "dentists":
-                data = nisra_dental.get_quarterly_dentists(level_value, force_refresh=force_refresh)
-            elif view == "annual-registrations":
-                data = nisra_dental.get_annual_registrations(level_value)
-            elif view == "annual-treatments":
-                data = nisra_dental.get_annual_treatments(level_value)
-            elif view == "annual-dentists":
-                data = nisra_dental.get_annual_dentists_and_surgeries(level_value)
-            else:
-                data = nisra_dental.get_annual_unallocated(series.lower(), level_value)
+    if view == "registrations":
+        data = nisra_dental.get_quarterly_registrations(level_value, force_refresh=force_refresh)
+    elif view == "treatments":
+        data = nisra_dental.get_quarterly_treatments(measure.lower(), level_value, force_refresh=force_refresh)
+    elif view == "practices":
+        data = nisra_dental.get_quarterly_practices(level_value, force_refresh=force_refresh)
+    elif view == "dentists":
+        data = nisra_dental.get_quarterly_dentists(level_value, force_refresh=force_refresh)
+    elif view == "annual-registrations":
+        data = nisra_dental.get_annual_registrations(level_value)
+    elif view == "annual-treatments":
+        data = nisra_dental.get_annual_treatments(level_value)
+    elif view == "annual-dentists":
+        data = nisra_dental.get_annual_dentists_and_surgeries(level_value)
+    else:
+        data = nisra_dental.get_annual_unallocated(series.lower(), level_value)
 
-        if data.empty:
-            console.print("[yellow]No data found for the specified options[/yellow]")
-            return
+    if data.empty:
+        note("[yellow]No data found for the specified options[/yellow]")
+        return
 
-        console.print("[green]Dental services data retrieved successfully[/green]")
-        console.print(f"[cyan]Rows: {len(data):,}[/cyan]")
-
-        emit(data, output_format, export, title=f"Dental services ({view})")
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check the --view and --level combination is one the view supports")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export, title=f"Dental services ({view})")
 
 
 @nisra.command(name="quarterly-employment-survey")
@@ -10877,27 +10207,15 @@ def nisra_qes_cmd(output_format, adjusted, year, force_refresh, export):
     """
     from bolster.data_sources.nisra import quarterly_employment_survey as qes_module
 
-    console = Console()
-    try:
-        with console.status("[bold green]Downloading NISRA Quarterly Employment Survey data..."):
-            data = qes_module.get_latest_qes(force_refresh=force_refresh, adjusted=adjusted)
+    data = qes_module.get_latest_qes(force_refresh=force_refresh, adjusted=adjusted)
 
-        if year is not None:
-            data = data[data["year"] == year]
-            if data.empty:
-                console.print(f"[yellow]No data found for year {year}[/yellow]")
-                return
+    if year is not None:
+        data = data[data["year"] == year]
+        if data.empty:
+            note(f"[yellow]No data found for year {year}[/yellow]")
+            return
 
-        console.print(f"[cyan]📊 {len(data):,} records[/cyan]")
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @nisra.command(name="claimant-count")
@@ -11063,32 +10381,20 @@ def nisra_armed_forces_veterans_cmd(table, list_tables, geography, output_format
 
     console = Console()
 
-    try:
-        if list_tables:
-            catalogue = nisra_armed_forces_veterans.list_tables(force_refresh=force_refresh)
-            table_ui = Table(title="Armed Forces Veterans — Table Catalogue", show_lines=False)
-            table_ui.add_column("Table", style="bold cyan")
-            table_ui.add_column("Title")
-            table_ui.add_column("Geographies", style="dim")
-            for _, row in catalogue.iterrows():
-                table_ui.add_row(str(row["table_number"]), str(row["table_title"]), str(row["geographies"]))
-            console.print(table_ui)
-            return
+    if list_tables:
+        catalogue = nisra_armed_forces_veterans.list_tables(force_refresh=force_refresh)
+        table_ui = Table(title="Armed Forces Veterans — Table Catalogue", show_lines=False)
+        table_ui.add_column("Table", style="bold cyan")
+        table_ui.add_column("Title")
+        table_ui.add_column("Geographies", style="dim")
+        for _, row in catalogue.iterrows():
+            table_ui.add_row(str(row["table_number"]), str(row["table_title"]), str(row["geographies"]))
+        console.print(table_ui)
+        return
 
-        with console.status(f"[bold green]Downloading table {table}..."):
-            data = nisra_armed_forces_veterans.get_table(table, geography=geography, force_refresh=force_refresh)
+    data = nisra_armed_forces_veterans.get_table(table, geography=geography, force_refresh=force_refresh)
 
-        console.print("[green]Armed Forces Veterans data retrieved successfully[/green]")
-        console.print(f"[cyan]Table: {table} | Rows: {len(data)}[/cyan]")
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @nisra.command(name="census-health")
@@ -11131,20 +10437,16 @@ def nisra_census_health_cmd(level, by_age_sex, measure, output_format, export):
     Source:
         https://data.nisra.gov.uk/
     """
-    console = Console()
     try:
         fetch = (
             nisra_census_health.get_disability if measure == "disability" else nisra_census_health.get_general_health
         )
-        with console.status("[bold green]Downloading Census 2021 health data..."):
-            data = fetch(level=level, by_age_sex=by_age_sex)
-
-        console.print(f"[cyan]Measure: {measure} | Level: {level} | Rows: {len(data)}[/cyan]")
+        data = fetch(level=level, by_age_sex=by_age_sex)
 
         emit(data, output_format, export)
 
     except Exception as e:
-        console.print(f"[red]Error: {e}[/red]")
+        note(f"[red]Error: {e}[/red]")
         raise click.ClickException(str(e)) from e
 
 
@@ -11201,22 +10503,18 @@ def nisra_life_expectancy_cmd(source, measure, level, period, force_refresh, out
     Source:
         https://www.health-ni.gov.uk/articles/life-expectancy-northern-ireland
     """
-    console = Console()
     try:
-        with console.status("[bold green]Downloading life expectancy data..."):
-            if source == "pxstat":
-                data = nisra_life_expectancy.get_life_expectancy(measure=measure, level=level, period=period)
-            elif source == "workbook-summary":
-                data = nisra_life_expectancy.get_latest_workbook_summary(force_refresh=force_refresh)
-            else:
-                data = nisra_life_expectancy.get_latest_workbook_by_geography(level=level, force_refresh=force_refresh)
-
-        console.print(f"[cyan]Source: {source} | Rows: {len(data)}[/cyan]")
+        if source == "pxstat":
+            data = nisra_life_expectancy.get_life_expectancy(measure=measure, level=level, period=period)
+        elif source == "workbook-summary":
+            data = nisra_life_expectancy.get_latest_workbook_summary(force_refresh=force_refresh)
+        else:
+            data = nisra_life_expectancy.get_latest_workbook_by_geography(level=level, force_refresh=force_refresh)
 
         emit(data, output_format, export)
 
     except Exception as e:
-        console.print(f"[red]Error: {e}[/red]")
+        note(f"[red]Error: {e}[/red]")
         raise click.ClickException(str(e)) from e
 
 
@@ -11377,30 +10675,14 @@ def nisra_highest_qualification_cmd(topic, breakdown, output_format, force_refre
     Source:
         https://www.nisra.gov.uk/statistics/work-pay-and-benefits/labour-force-survey
     """
-    console = Console()
+    if topic == "levels":
+        data = nisra_highest_qualification.get_qualification_levels(force_refresh=force_refresh)
+    elif topic == "participation":
+        data = nisra_highest_qualification.get_participation(force_refresh=force_refresh)
+    else:
+        data = nisra_highest_qualification.get_qualified_level_2_3(breakdown, force_refresh=force_refresh)
 
-    try:
-        if topic == "levels":
-            with console.status("[bold green]Downloading qualification levels..."):
-                data = nisra_highest_qualification.get_qualification_levels(force_refresh=force_refresh)
-        elif topic == "participation":
-            with console.status("[bold green]Downloading participation data..."):
-                data = nisra_highest_qualification.get_participation(force_refresh=force_refresh)
-        else:
-            with console.status(f"[bold green]Downloading Level 2/3 attainment ({breakdown})..."):
-                data = nisra_highest_qualification.get_qualified_level_2_3(breakdown, force_refresh=force_refresh)
-
-        console.print("[green]Highest qualification data retrieved successfully[/green]")
-        console.print(f"[cyan]Topic: {topic} | Rows: {len(data)}[/cyan]")
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @psni.command(name="crime")
@@ -11491,32 +10773,18 @@ def dfc_neighbourhood_renewal_cmd(area, list_only, all_areas, output_format, for
     """
     from bolster.data_sources.dfc import neighbourhood_renewal_profiles as nra
 
-    console = Console()
-
     if sum([bool(area), list_only, all_areas]) != 1:
         raise click.UsageError("Give exactly one of --area, --list or --all.")
 
-    try:
-        if list_only:
-            areas = nra.list_areas(force_refresh=force_refresh)
-            data = pd.DataFrame({"area": list(areas), "url": list(areas.values())})
-        elif all_areas:
-            with console.status("[bold green]Downloading all 36 profiles (this takes a while)..."):
-                data = nra.get_all_area_profiles(force_refresh=force_refresh)
-        else:
-            with console.status(f"[bold green]Downloading profile for {area}..."):
-                data = nra.get_area_profile(area, force_refresh=force_refresh)
+    if list_only:
+        areas = nra.list_areas(force_refresh=force_refresh)
+        data = pd.DataFrame({"area": list(areas), "url": list(areas.values())})
+    elif all_areas:
+        data = nra.get_all_area_profiles(force_refresh=force_refresh)
+    else:
+        data = nra.get_area_profile(area, force_refresh=force_refresh)
 
-        console.print(f"[cyan]Rows: {len(data)}[/cyan]")
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @dfc.command(name="child-maintenance")
@@ -11598,20 +10866,18 @@ def dfc_child_maintenance_cmd(
         return
 
     try:
-        label = "historical" if historical else "latest"
-        with console.status(f"[bold green]Downloading Child Maintenance Service data ({label})..."):
-            if historical:
-                df = dfc_child_maintenance.get_historical_data(
-                    max_publications=max_publications, force_refresh=force_refresh
-                )
-            else:
-                df = dfc_child_maintenance.get_latest_data(force_refresh=force_refresh)
+        if historical:
+            df = dfc_child_maintenance.get_historical_data(
+                max_publications=max_publications, force_refresh=force_refresh
+            )
+        else:
+            df = dfc_child_maintenance.get_latest_data(force_refresh=force_refresh)
 
         if table != "all":
             available = dfc_child_maintenance.list_tables()
             if table not in available:
-                console.print(f"[red]Unknown table: {table}[/red]")
-                console.print(f"[yellow]Available: {', '.join(available)}[/yellow]")
+                note(f"[red]Unknown table: {table}[/red]")
+                note(f"[yellow]Available: {', '.join(available)}[/yellow]")
                 raise click.Abort()
             df = df[df["table"] == table]
 
@@ -11619,11 +10885,8 @@ def dfc_child_maintenance_cmd(
             df = df[df["year"] == year]
 
         if df.empty:
-            console.print("[yellow]No data matched those filters[/yellow]")
+            note("[yellow]No data matched those filters[/yellow]")
             return
-
-        console.print("[green]Child Maintenance Service data retrieved successfully[/green]")
-        console.print(f"[cyan]Table: {table} | Rows: {len(df)}[/cyan]")
 
         if summary:
             console.print("\n[bold]Summary:[/bold]")
@@ -11640,10 +10903,7 @@ def dfc_child_maintenance_cmd(
     except click.Abort:
         raise
     except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
+        note(f"[bold red]Error:[/bold red] {str(e)}", style="red")
         raise click.Abort() from e
 
 
@@ -11715,22 +10975,18 @@ def dfc_vacancies_cmd(dimension, release, list_releases, output_format, force_re
         raise click.UsageError("--release applies to factsheet dimensions only; annual PxStat series have no releases")
 
     try:
-        with console.status(f"[bold green]Downloading employment vacancies ({dimension})..."):
-            if dimension == "quarterly":
-                df = vacancies.get_quarterly_vacancies(release=release, force_refresh=force_refresh)
-            elif dimension == "monthly":
-                df = vacancies.get_monthly_vacancies(release=release, force_refresh=force_refresh)
-            elif dimension in _VACANCY_FACTSHEET_DIMENSIONS:
-                df = vacancies.get_vacancy_breakdown(
-                    dimension.replace("-", "_"), release=release, force_refresh=force_refresh
-                )
-            elif dimension == "annual":
-                df = vacancies.get_annual_vacancies()
-            else:
-                df = vacancies.get_vacancies_by_geography(dimension.replace("-", "_"))
-
-        console.print("[green]Employment vacancies retrieved successfully[/green]")
-        console.print(f"[cyan]Dimension: {dimension} | Rows: {len(df)}[/cyan]")
+        if dimension == "quarterly":
+            df = vacancies.get_quarterly_vacancies(release=release, force_refresh=force_refresh)
+        elif dimension == "monthly":
+            df = vacancies.get_monthly_vacancies(release=release, force_refresh=force_refresh)
+        elif dimension in _VACANCY_FACTSHEET_DIMENSIONS:
+            df = vacancies.get_vacancy_breakdown(
+                dimension.replace("-", "_"), release=release, force_refresh=force_refresh
+            )
+        elif dimension == "annual":
+            df = vacancies.get_annual_vacancies()
+        else:
+            df = vacancies.get_vacancies_by_geography(dimension.replace("-", "_"))
 
         if summary:
             console.print("\n[bold]Summary:[/bold]")
@@ -11746,10 +11002,7 @@ def dfc_vacancies_cmd(dimension, release, list_releases, output_format, force_re
     except click.Abort:
         raise
     except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
+        note(f"[bold red]Error:[/bold red] {str(e)}", style="red")
         raise click.Abort() from e
 
 
@@ -11828,20 +11081,16 @@ def dfc_pip_cmd(table, release, show_history, since, list_releases, output_forma
         raise click.UsageError("--history walks every release; use --since/--history, not --release")
 
     try:
-        with console.status(f"[bold green]Downloading PIP statistics ({table})..."):
-            if show_history:
-                df = pip.history(table.replace("-", "_"), since=since, force_refresh=force_refresh)  # type: ignore[arg-type]
-            elif table == "lgd":
-                df = pip.get_claims_by_lgd(release, force_refresh=force_refresh)
-            elif table == "age-sex":
-                df = pip.get_claims_by_age_sex(release, force_refresh=force_refresh)
-            elif table == "flows":
-                df = pip.get_monthly_flows(release, force_refresh=force_refresh)
-            else:
-                df = pip.get_award_levels(release, force_refresh=force_refresh)
-
-        console.print("[green]PIP statistics retrieved successfully[/green]")
-        console.print(f"[cyan]Table: {table} | Rows: {len(df)}[/cyan]")
+        if show_history:
+            df = pip.history(table.replace("-", "_"), since=since, force_refresh=force_refresh)  # type: ignore[arg-type]
+        elif table == "lgd":
+            df = pip.get_claims_by_lgd(release, force_refresh=force_refresh)
+        elif table == "age-sex":
+            df = pip.get_claims_by_age_sex(release, force_refresh=force_refresh)
+        elif table == "flows":
+            df = pip.get_monthly_flows(release, force_refresh=force_refresh)
+        else:
+            df = pip.get_award_levels(release, force_refresh=force_refresh)
 
         if summary:
             console.print("\n[bold]Summary:[/bold]")
@@ -11857,10 +11106,7 @@ def dfc_pip_cmd(table, release, show_history, since, list_releases, output_forma
     except click.Abort:
         raise
     except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
+        note(f"[bold red]Error:[/bold red] {str(e)}", style="red")
         raise click.Abort() from e
 
 
@@ -11975,34 +11221,30 @@ def dfc_universal_credit_cmd(table, release, list_releases, output_format, force
         return
 
     try:
-        with console.status(f"[bold green]Downloading Universal Credit statistics ({table})..."):
-            if table == "lgd":
-                df = uc.get_claimants_by_lgd(release, force_refresh=force_refresh)
-            elif table == "age":
-                df = uc.get_claimants_by_age(release, force_refresh=force_refresh)
-            elif table == "age-sex":
-                df = uc.get_claimants_by_age_sex(release, force_refresh=force_refresh)
-            elif table == "move-to-uc-notifications":
-                df = uc.get_move_to_uc_notifications(release, force_refresh=force_refresh)
-            elif table == "move-to-uc-claims":
-                df = uc.get_move_to_uc_claims(release, force_refresh=force_refresh)
-            elif table == "conditionality":
-                df = uc.get_conditionality(release, force_refresh=force_refresh)
-            elif table == "lha-brma":
-                df = uc.get_lha_by_brma(release, force_refresh=force_refresh)
-            elif table.startswith("elements-"):
-                df = uc.get_additional_elements(table[9:].replace("-", "_"), release, force_refresh=force_refresh)  # type: ignore[arg-type]
-            elif table.startswith("housing-"):
-                df = uc.get_housing_support(table[8:].replace("-", "_"), release, force_refresh=force_refresh)  # type: ignore[arg-type]
-            elif table == "cap-lgd":
-                df = uc.get_benefit_cap_by_lgd(release, force_refresh=force_refresh)
-            elif table.startswith("cap-"):
-                df = uc.get_benefit_cap(table[4:].replace("-", "_"), release, force_refresh=force_refresh)  # type: ignore[arg-type]
-            else:
-                df = uc.get_series(table.replace("-", "_"), release, force_refresh=force_refresh)  # type: ignore[arg-type]
-
-        console.print("[green]Universal Credit statistics retrieved successfully[/green]")
-        console.print(f"[cyan]Table: {table} | Rows: {len(df)}[/cyan]")
+        if table == "lgd":
+            df = uc.get_claimants_by_lgd(release, force_refresh=force_refresh)
+        elif table == "age":
+            df = uc.get_claimants_by_age(release, force_refresh=force_refresh)
+        elif table == "age-sex":
+            df = uc.get_claimants_by_age_sex(release, force_refresh=force_refresh)
+        elif table == "move-to-uc-notifications":
+            df = uc.get_move_to_uc_notifications(release, force_refresh=force_refresh)
+        elif table == "move-to-uc-claims":
+            df = uc.get_move_to_uc_claims(release, force_refresh=force_refresh)
+        elif table == "conditionality":
+            df = uc.get_conditionality(release, force_refresh=force_refresh)
+        elif table == "lha-brma":
+            df = uc.get_lha_by_brma(release, force_refresh=force_refresh)
+        elif table.startswith("elements-"):
+            df = uc.get_additional_elements(table[9:].replace("-", "_"), release, force_refresh=force_refresh)  # type: ignore[arg-type]
+        elif table.startswith("housing-"):
+            df = uc.get_housing_support(table[8:].replace("-", "_"), release, force_refresh=force_refresh)  # type: ignore[arg-type]
+        elif table == "cap-lgd":
+            df = uc.get_benefit_cap_by_lgd(release, force_refresh=force_refresh)
+        elif table.startswith("cap-"):
+            df = uc.get_benefit_cap(table[4:].replace("-", "_"), release, force_refresh=force_refresh)  # type: ignore[arg-type]
+        else:
+            df = uc.get_series(table.replace("-", "_"), release, force_refresh=force_refresh)  # type: ignore[arg-type]
 
         if summary:
             console.print("\n[bold]Summary:[/bold]")
@@ -12016,10 +11258,7 @@ def dfc_universal_credit_cmd(table, release, list_releases, output_format, force
     except click.Abort:
         raise
     except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
+        note(f"[bold red]Error:[/bold red] {str(e)}", style="red")
         raise click.Abort() from e
 
 
@@ -12098,20 +11337,17 @@ def dfc_young_people_cmd(
                 console.print(f"   {book['key']}  {book['name']}")
             return
 
-        with console.status(f"[bold green]Downloading young people's {topic} data ({kind})..."):
-            if kind.lower() == "comparisons":
-                df = young_people.get_wave_comparisons(
-                    topic, year=year, workbook=workbook, force_refresh=force_refresh, strict=not lenient
-                )
-            else:
-                df = young_people.get_survey_tables(
-                    topic, year=year, workbook=workbook, force_refresh=force_refresh, strict=not lenient
-                )
+        if kind.lower() == "comparisons":
+            df = young_people.get_wave_comparisons(
+                topic, year=year, workbook=workbook, force_refresh=force_refresh, strict=not lenient
+            )
+        else:
+            df = young_people.get_survey_tables(
+                topic, year=year, workbook=workbook, force_refresh=force_refresh, strict=not lenient
+            )
 
-        console.print(f"[green]Young people's {topic} data retrieved successfully[/green]")
-        console.print(f"[cyan]Kind: {kind} | Rows: {len(df)}[/cyan]")
         for skipped in df.attrs.get("skipped_tables", []):
-            console.print(f"[yellow]Skipped {skipped['workbook']} {skipped['sheet']}: {skipped['reason']}[/yellow]")
+            note(f"[yellow]Skipped {skipped['workbook']} {skipped['sheet']}: {skipped['reason']}[/yellow]")
 
         if summary:
             console.print("\n[bold]Summary:[/bold]")
@@ -12129,11 +11365,8 @@ def dfc_young_people_cmd(
     except click.Abort:
         raise
     except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        console.print("   - An older wave may use a table layout the module does not read: try --lenient")
+        note(f"[bold red]Error:[/bold red] {str(e)}", style="red")
+        note("   - An older wave may use a table layout the module does not read: try --lenient")
         raise click.Abort() from e
 
 
@@ -12185,11 +11418,8 @@ def dfc_benefit_durations_cmd(benefit, dataset, release, list_only, output_forma
     Source:
         https://www.communities-ni.gov.uk/articles/benefits-statistics-summary
     """
-    from rich.console import Console
-
     from bolster.data_sources.dfc import benefit_statistics_summary as bss
 
-    console = Console()
     try:
         if list_only:
             click.echo(bss.list_benefits().to_csv(index=False), nl=False)
@@ -12199,24 +11429,23 @@ def dfc_benefit_durations_cmd(benefit, dataset, release, list_only, output_forma
         if dataset in ("duration", "retained") and not benefit:
             raise click.UsageError("--benefit is required for this dataset (see --list)")
 
-        with console.status("[bold green]Downloading benefit statistics..."):
-            if dataset == "duration":
-                df = bss.get_duration_of_claim(benefit, release=release, force_refresh=force_refresh)
-            elif dataset == "retained":
-                df = bss.retained_share(benefit, release=release, force_refresh=force_refresh)
-            elif dataset == "extract-dates":
-                df = bss.get_claimants_by_extract_date(benefit, force_refresh=force_refresh)
-            else:
-                df = bss.get_esa_duration_snapshot(
-                    by=dataset.removeprefix("esa-"), release=release, force_refresh=force_refresh
-                )
+        if dataset == "duration":
+            df = bss.get_duration_of_claim(benefit, release=release, force_refresh=force_refresh)
+        elif dataset == "retained":
+            df = bss.retained_share(benefit, release=release, force_refresh=force_refresh)
+        elif dataset == "extract-dates":
+            df = bss.get_claimants_by_extract_date(benefit, force_refresh=force_refresh)
+        else:
+            df = bss.get_esa_duration_snapshot(
+                by=dataset.removeprefix("esa-"), release=release, force_refresh=force_refresh
+            )
 
         emit(df, output_format, export)
 
     except click.UsageError:
         raise
     except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
+        note(f"[bold red]Error:[/bold red] {e}", style="red")
         raise click.Abort() from e
 
 
@@ -12266,24 +11495,15 @@ def dfc_pension_credit_takeup_cmd(dataset, year, output_format, force_refresh, e
     Source:
         https://www.communities-ni.gov.uk/articles/pension-credit-statistics
     """
-    from rich.console import Console
-
     from bolster.data_sources.dfc import pension_credit_takeup as pc
 
-    console = Console()
-    try:
-        dataset = dataset.lower()
-        with console.status("[bold green]Downloading Pension Credit take-up estimates..."):
-            if dataset == "tables":
-                df = pc.list_tables(force_refresh=force_refresh)
-            else:
-                df = getattr(pc, _PENSION_CREDIT_DATASETS[dataset])(year=year, force_refresh=force_refresh)
+    dataset = dataset.lower()
+    if dataset == "tables":
+        df = pc.list_tables(force_refresh=force_refresh)
+    else:
+        df = getattr(pc, _PENSION_CREDIT_DATASETS[dataset])(year=year, force_refresh=force_refresh)
 
-        emit(df, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
-        raise click.Abort() from e
+    emit(df, output_format, export)
 
 
 _GAMBLING_DATASETS = ("licences", "industry")
@@ -12365,20 +11585,16 @@ def dfc_gambling_cmd(
         raise click.UsageError(f"Unknown series {series!r}; choose from {gambling.list_series()}")
 
     try:
-        with console.status(f"[bold green]Downloading gambling {dataset} data..."):
-            if all_releases:
-                df = gambling.get_all_releases(force_refresh=force_refresh)[dataset]
-            elif dataset == "licences":
-                df = gambling.get_licences(release_year, force_refresh=force_refresh)
-            else:
-                df = gambling.get_industry(release_year, force_refresh=force_refresh)
-            if category:
-                df = df[df["category"] == category]
-            if series:
-                df = df[df["series"] == series]
-
-        console.print("[green]Gambling data retrieved successfully[/green]")
-        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(df)}[/cyan]")
+        if all_releases:
+            df = gambling.get_all_releases(force_refresh=force_refresh)[dataset]
+        elif dataset == "licences":
+            df = gambling.get_licences(release_year, force_refresh=force_refresh)
+        else:
+            df = gambling.get_industry(release_year, force_refresh=force_refresh)
+        if category:
+            df = df[df["category"] == category]
+        if series:
+            df = df[df["series"] == series]
 
         if summary:
             console.print("\n[bold]Summary:[/bold]")
@@ -12393,10 +11609,7 @@ def dfc_gambling_cmd(
     except click.Abort:
         raise
     except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
+        note(f"[bold red]Error:[/bold red] {str(e)}", style="red")
         raise click.Abort() from e
 
 
@@ -12446,40 +11659,26 @@ def education_suspensions_cmd(year, output_format, force_refresh, export, summar
 
     console = Console()
 
-    try:
-        with console.status("[bold green]Downloading NI pupil suspensions data..."):
-            data = education_suspensions.get_latest_suspensions(force_refresh=force_refresh)
+    data = education_suspensions.get_latest_suspensions(force_refresh=force_refresh)
 
-        if year is not None:
-            data = data[data["academic_year"] == year]
-            if data.empty:
-                console.print(f"[yellow]No data found for academic year '{year}'[/yellow]")
-                return
+    if year is not None:
+        data = data[data["academic_year"] == year]
+        if data.empty:
+            note(f"[yellow]No data found for academic year '{year}'[/yellow]")
+            return
 
-        console.print("[green]Pupil suspensions data retrieved successfully[/green]")
-        console.print(f"[cyan]Rows: {len(data)}[/cyan]")
-        if not data.empty:
-            console.print(f"[dim]Coverage: {data['academic_year'].iloc[0]} to {data['academic_year'].iloc[-1]}[/dim]")
+    if summary:
+        latest = data.iloc[-1]
+        console.print("\n[bold]Latest year:[/bold]")
+        console.print(f"   Academic year: {latest['academic_year']}")
+        console.print(f"   Pupils suspended: {latest['pupils_suspended']:,}")
+        pct = latest["pct_pupils_suspended"]
+        if pct is not None and not pd.isna(pct):
+            console.print(f"   Percentage suspended: {pct:.1%}")
+        if not export:
+            return
 
-        if summary:
-            latest = data.iloc[-1]
-            console.print("\n[bold]Latest year:[/bold]")
-            console.print(f"   Academic year: {latest['academic_year']}")
-            console.print(f"   Pupils suspended: {latest['pupils_suspended']:,}")
-            pct = latest["pct_pupils_suspended"]
-            if pct is not None and not pd.isna(pct):
-                console.print(f"   Percentage suspended: {pct:.1%}")
-            if not export:
-                return
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @dfe.command(name="apprenticeships-ni")
@@ -12535,8 +11734,6 @@ def dfe_apprenticeships_ni_cmd(dataset, output_format, force_refresh, export):
     """
     from bolster.data_sources.dfe import apprenticeships_ni as ani
 
-    console = Console()
-
     getters = {
         "lgd": ani.get_occupancy_by_lgd,
         "assembly-area": ani.get_occupancy_by_assembly_area,
@@ -12551,23 +11748,9 @@ def dfe_apprenticeships_ni_cmd(dataset, output_format, force_refresh, export):
         "bulletin-constituency": ani.get_participants_by_constituency,
     }
 
-    try:
-        with console.status(f"[bold green]Fetching ApprenticeshipsNI ({dataset})..."):
-            if dataset in bulletin_getters:
-                data = bulletin_getters[dataset](force_refresh=force_refresh)
-            else:
-                data = getters[dataset]()
+    data = bulletin_getters[dataset](force_refresh=force_refresh) if dataset in bulletin_getters else getters[dataset]()
 
-        console.print("[green]ApprenticeshipsNI data retrieved successfully[/green]")
-        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @dfe.command(name="traineeships-ni")
@@ -12621,35 +11804,22 @@ def dfe_traineeships_ni_cmd(dataset, year, output_format, force_refresh, export)
     """
     from bolster.data_sources.dfe import traineeships_ni as tni
 
-    console = Console()
+    if dataset == "tables":
+        data = tni.list_tables(force_refresh=force_refresh)
+    elif dataset == "leaving-reasons":
+        data = tni.get_leaving_reasons(academic_year=year, force_refresh=force_refresh)
+    elif dataset == "performance":
+        data = tni.get_performance_rates(force_refresh=force_refresh)
+    elif dataset.startswith("participants-"):
+        data = tni.get_participants_by(
+            dataset.removeprefix("participants-"), academic_year=year, force_refresh=force_refresh
+        )
+    else:
+        data = tni.get_starts_by(
+            dataset.removeprefix("starts-").replace("-", "_"), academic_year=year, force_refresh=force_refresh
+        )
 
-    try:
-        with console.status(f"[bold green]Fetching Traineeships ({dataset})..."):
-            if dataset == "tables":
-                data = tni.list_tables(force_refresh=force_refresh)
-            elif dataset == "leaving-reasons":
-                data = tni.get_leaving_reasons(academic_year=year, force_refresh=force_refresh)
-            elif dataset == "performance":
-                data = tni.get_performance_rates(force_refresh=force_refresh)
-            elif dataset.startswith("participants-"):
-                data = tni.get_participants_by(
-                    dataset.removeprefix("participants-"), academic_year=year, force_refresh=force_refresh
-                )
-            else:
-                data = tni.get_starts_by(
-                    dataset.removeprefix("starts-").replace("-", "_"), academic_year=year, force_refresh=force_refresh
-                )
-
-        console.print("[green]Traineeships data retrieved successfully[/green]")
-        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @dfe.command(name="further-education-activity")
@@ -12715,8 +11885,6 @@ def dfe_further_education_activity_cmd(dataset, output_format, force_refresh, ex
     """
     from bolster.data_sources.dfe import further_education_activity as fea
 
-    console = Console()
-
     getters = {
         "enrolments-lgd": fea.get_enrolments_by_lgd,
         "enrolments-assembly-area": fea.get_enrolments_by_assembly_area,
@@ -12740,23 +11908,9 @@ def dfe_further_education_activity_cmd(dataset, output_format, force_refresh, ex
         "college-performance": fea.get_college_performance,
     }
 
-    try:
-        with console.status(f"[bold green]Fetching FE sector activity ({dataset})..."):
-            if dataset in bulletin_getters:
-                data = bulletin_getters[dataset](force_refresh=force_refresh)
-            else:
-                data = getters[dataset]()
+    data = bulletin_getters[dataset](force_refresh=force_refresh) if dataset in bulletin_getters else getters[dataset]()
 
-        console.print("[green]FE sector activity data retrieved successfully[/green]")
-        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @dfe.command(name="further-education-outcomes")
@@ -12792,29 +11946,15 @@ def dfe_further_education_outcomes_cmd(dataset, output_format, force_refresh, ex
     """
     from bolster.data_sources.dfe import further_education_outcomes as feo
 
-    console = Console()
-
     getters = {
         "outcomes": feo.get_leaver_outcomes,
         "lgd": feo.get_leavers_working_by_lgd,
         "work-quality": feo.get_work_quality_indicators,
     }
 
-    try:
-        with console.status(f"[bold green]Downloading FE outcomes ({dataset})..."):
-            data = getters[dataset](force_refresh=force_refresh)
+    data = getters[dataset](force_refresh=force_refresh)
 
-        console.print("[green]FE outcomes retrieved successfully[/green]")
-        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @dfe.command(name="enrolments")
@@ -12852,26 +11992,12 @@ def dfe_enrolments_cmd(topic, output_format, force_refresh, export):
     Source:
         https://www.economy-ni.gov.uk/articles/higher-education-enrolments
     """
-    console = Console()
+    if topic == "ni-domiciled":
+        data = dfe_higher_education_enrolments.get_ni_domiciled_enrolments(force_refresh=force_refresh)
+    else:
+        data = dfe_higher_education_enrolments.get_ni_hei_enrolments(force_refresh=force_refresh)
 
-    try:
-        with console.status(f"[bold green]Downloading enrolments data ({topic})..."):
-            if topic == "ni-domiciled":
-                data = dfe_higher_education_enrolments.get_ni_domiciled_enrolments(force_refresh=force_refresh)
-            else:
-                data = dfe_higher_education_enrolments.get_ni_hei_enrolments(force_refresh=force_refresh)
-
-        console.print("[green]Enrolments data retrieved successfully[/green]")
-        console.print(f"[cyan]Topic: {topic} | Rows: {len(data)}[/cyan]")
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @dfe.command(name="qualifications")
@@ -12911,26 +12037,12 @@ def dfe_qualifications_cmd(topic, output_format, force_refresh, export):
     Source:
         https://www.economy-ni.gov.uk/articles/higher-education-qualifications
     """
-    console = Console()
+    if topic == "ni-domiciled":
+        data = dfe_higher_education_qualifications.get_ni_domiciled_qualifications(force_refresh=force_refresh)
+    else:
+        data = dfe_higher_education_qualifications.get_ni_hei_qualifications(force_refresh=force_refresh)
 
-    try:
-        with console.status(f"[bold green]Downloading qualifications data ({topic})..."):
-            if topic == "ni-domiciled":
-                data = dfe_higher_education_qualifications.get_ni_domiciled_qualifications(force_refresh=force_refresh)
-            else:
-                data = dfe_higher_education_qualifications.get_ni_hei_qualifications(force_refresh=force_refresh)
-
-        console.print("[green]Qualifications data retrieved successfully[/green]")
-        console.print(f"[cyan]Topic: {topic} | Rows: {len(data)}[/cyan]")
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @dfe.command(name="apprenticeships")
@@ -12978,31 +12090,19 @@ def dfe_apprenticeships_cmd(table, list_tables, output_format, force_refresh, ex
 
     console = Console()
 
-    try:
-        if list_tables:
-            catalogue = dfe_higher_level_apprenticeships.list_tables(force_refresh=force_refresh)
-            table_ui = Table(title="Higher Level Apprenticeships — Table Catalogue", show_lines=False)
-            table_ui.add_column("Table", style="bold cyan")
-            table_ui.add_column("Title")
-            for _, row in catalogue.iterrows():
-                table_ui.add_row(str(row["table_id"]), str(row["title"]))
-            console.print(table_ui)
-            return
+    if list_tables:
+        catalogue = dfe_higher_level_apprenticeships.list_tables(force_refresh=force_refresh)
+        table_ui = Table(title="Higher Level Apprenticeships — Table Catalogue", show_lines=False)
+        table_ui.add_column("Table", style="bold cyan")
+        table_ui.add_column("Title")
+        for _, row in catalogue.iterrows():
+            table_ui.add_row(str(row["table_id"]), str(row["title"]))
+        console.print(table_ui)
+        return
 
-        with console.status(f"[bold green]Downloading table {table}..."):
-            data = dfe_higher_level_apprenticeships.get_table(table, force_refresh=force_refresh)
+    data = dfe_higher_level_apprenticeships.get_table(table, force_refresh=force_refresh)
 
-        console.print("[green]HLA data retrieved successfully[/green]")
-        console.print(f"[cyan]Table: {table} | Rows: {len(data)}[/cyan]")
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @cli.group(name="dfi")
@@ -13067,54 +12167,41 @@ def dfi_school_travel_cmd(table, breakdown, question, list_questions, output_for
 
     console = Console()
 
-    try:
-        if list_questions:
-            with console.status("[bold green]Downloading YPBAS school travel data..."):
-                questions = dfi_school_travel.list_questions(force_refresh=force_refresh)
-            for text in questions:
-                click.echo(text)
+    if list_questions:
+        questions = dfi_school_travel.list_questions(force_refresh=force_refresh)
+        for text in questions:
+            click.echo(text)
+        return
+
+    if table == "trend":
+        data = dfi_school_travel.get_trend_data(force_refresh=force_refresh)
+    else:
+        data = dfi_school_travel.get_latest_data(force_refresh=force_refresh)
+
+    if breakdown and table == "detail":
+        data = data[data["breakdown_type"] == breakdown.lower()]
+
+    if question:
+        data = data[data["question"].str.contains(question, case=False, na=False)]
+
+    if data.empty:
+        note("[yellow]No rows match those filters[/yellow]")
+        return
+
+    if summary:
+        console.print("\n[bold]Summary:[/bold]")
+        console.print(f"   Questions: {data['question'].nunique()}")
+        if table == "trend":
+            years = sorted(data["survey_year"].unique().tolist())
+            console.print(f"   Survey years: {', '.join(str(y) for y in years)}")
+        else:
+            console.print(f"   Survey year: {int(data['survey_year'].iloc[0])}")
+            console.print(f"   Breakdowns: {', '.join(sorted(data['breakdown'].unique()))}")
+            console.print(f"   Suppressed cells: {int(data['suppressed'].sum())}")
+        if not export:
             return
 
-        with console.status("[bold green]Downloading YPBAS school travel data..."):
-            if table == "trend":
-                data = dfi_school_travel.get_trend_data(force_refresh=force_refresh)
-            else:
-                data = dfi_school_travel.get_latest_data(force_refresh=force_refresh)
-
-        if breakdown and table == "detail":
-            data = data[data["breakdown_type"] == breakdown.lower()]
-
-        if question:
-            data = data[data["question"].str.contains(question, case=False, na=False)]
-
-        if data.empty:
-            console.print("[yellow]No rows match those filters[/yellow]")
-            return
-
-        console.print("[green]School travel data retrieved successfully[/green]")
-        console.print(f"[cyan]Table: {table} | Rows: {len(data)}[/cyan]")
-
-        if summary:
-            console.print("\n[bold]Summary:[/bold]")
-            console.print(f"   Questions: {data['question'].nunique()}")
-            if table == "trend":
-                years = sorted(data["survey_year"].unique().tolist())
-                console.print(f"   Survey years: {', '.join(str(y) for y in years)}")
-            else:
-                console.print(f"   Survey year: {int(data['survey_year'].iloc[0])}")
-                console.print(f"   Breakdowns: {', '.join(sorted(data['breakdown'].unique()))}")
-                console.print(f"   Suppressed cells: {int(data['suppressed'].sum())}")
-            if not export:
-                return
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @dfi.command(name="ev-attitudes")
@@ -13164,9 +12251,6 @@ def dfi_ev_attitudes_cmd(dataset, survey_year, breakdown, output_format, force_r
     Source:
         https://www.infrastructure-ni.gov.uk/publications/attitudes-towards-electric-vehicles-northern-ireland-202526
     """
-    from rich.console import Console
-
-    console = Console()
     getters = {
         "car-access": dfi_ev_attitudes.get_car_access,
         "ev-ownership": dfi_ev_attitudes.get_ev_ownership,
@@ -13177,20 +12261,11 @@ def dfi_ev_attitudes_cmd(dataset, survey_year, breakdown, output_format, force_r
         "charge-point-distance": dfi_ev_attitudes.get_charge_point_distance,
     }
 
-    try:
-        with console.status(f"[bold green]Fetching EV attitudes data ({dataset})..."):
-            data = getters[dataset.lower()](survey_year=survey_year, force_refresh=force_refresh)
-        if breakdown:
-            data = data[data["breakdown"] == breakdown.lower()]
+    data = getters[dataset.lower()](survey_year=survey_year, force_refresh=force_refresh)
+    if breakdown:
+        data = data[data["breakdown"] == breakdown.lower()]
 
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @dfi.command(name="mais3-road-casualties")
@@ -13243,9 +12318,6 @@ def dfi_mais3_cmd(table, output_format, force_refresh, export):
     Source:
         https://www.infrastructure-ni.gov.uk/articles/clinically-serious-injured-mais-3-road-casualties-northern-ireland
     """
-    from rich.console import Console
-
-    console = Console()
     accessors = {
         "vs-police": dfi_mais3.get_mais3_vs_police,
         "severity": dfi_mais3.get_admissions_by_severity,
@@ -13260,18 +12332,9 @@ def dfi_mais3_cmd(table, output_format, force_refresh, export):
         "rolling-road-user": dfi_mais3.get_rolling_average_by_road_user,
     }
 
-    try:
-        with console.status("[bold green]Reading MAIS 3+ workbook..."):
-            data = accessors[table.lower()](force_refresh=force_refresh)
+    data = accessors[table.lower()](force_refresh=force_refresh)
 
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @dfi.command(name="planning-statistics")
@@ -13308,17 +12371,10 @@ def dfi_planning_statistics_cmd(financial_year, by, output_format, force_refresh
     Source:
         https://www.opendatani.gov.uk/@department-for-infrastructure/northern-ireland-planning-statistics-annual-dataset
     """
-    console = Console()
-    try:
-        with console.status("[bold green]Reading planning application datasets..."):
-            data = dfi_planning_statistics.get_activity_by_council(
-                financial_year=financial_year, by=by.replace("-", "_") if by else None, force_refresh=force_refresh
-            )
-        emit(data, output_format, export)
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
-        console.print("   - A year the publisher does not issue is an error, not a fallback")
-        raise click.Abort() from e
+    data = dfi_planning_statistics.get_activity_by_council(
+        financial_year=financial_year, by=by.replace("-", "_") if by else None, force_refresh=force_refresh
+    )
+    emit(data, output_format, export)
 
 
 @cli.group(name="justice")
@@ -13387,44 +12443,32 @@ def justice_first_time_entrants_cmd(
 
     console = Console()
 
-    try:
-        with console.status("[bold green]Downloading first time entrants data..."):
-            if headline:
-                data = justice_first_time_entrants.get_headline_series(force_refresh=force_refresh)
-            else:
-                data = justice_first_time_entrants.get_latest_data(breakdown=breakdown, force_refresh=force_refresh)
+    if headline:
+        data = justice_first_time_entrants.get_headline_series(force_refresh=force_refresh)
+    else:
+        data = justice_first_time_entrants.get_latest_data(breakdown=breakdown, force_refresh=force_refresh)
 
-        if table:
-            data = data[data["table"].str.lower() == table.lower()]
-        if year:
-            data = data[data["year"] == year]
-        if measure:
-            data = data[data["measure"] == measure]
+    if table:
+        data = data[data["table"].str.lower() == table.lower()]
+    if year:
+        data = data[data["year"] == year]
+    if measure:
+        data = data[data["measure"] == measure]
 
-        if data.empty:
-            console.print("[yellow]No data matches the requested filters[/yellow]")
+    if data.empty:
+        note("[yellow]No data matches the requested filters[/yellow]")
+        return
+
+    if summary:
+        console.print("\n[bold]Summary:[/bold]")
+        console.print(f"   Coverage: {data['year'].min()} to {data['year'].max()}")
+        console.print(f"   Tables: {data['table'].nunique()}")
+        console.print(f"   Categories: {data['category'].nunique()}")
+        console.print(f"   Measures: {', '.join(sorted(data['measure'].unique()))}")
+        if not export:
             return
 
-        console.print("[green]First time entrants data retrieved successfully[/green]")
-        console.print(f"[cyan]Breakdown: {'headline' if headline else breakdown} | Rows: {len(data)}[/cyan]")
-
-        if summary:
-            console.print("\n[bold]Summary:[/bold]")
-            console.print(f"   Coverage: {data['year'].min()} to {data['year'].max()}")
-            console.print(f"   Tables: {data['table'].nunique()}")
-            console.print(f"   Categories: {data['category'].nunique()}")
-            console.print(f"   Measures: {', '.join(sorted(data['measure'].unique()))}")
-            if not export:
-                return
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @justice.command(name="legal-aid")
@@ -13477,28 +12521,20 @@ def justice_legal_aid_cmd(measure, year, list_tables, output_format, force_refre
 
     console = Console()
 
-    try:
-        if list_tables:
-            for bulletin in ("annual", "utilisation"):
-                console.print(f"[bold]{bulletin}[/bold]")
-                for title in justice_legal_aid.list_tables(bulletin, year=year, force_refresh=force_refresh):
-                    console.print(f"   {title}")
-            return
+    if list_tables:
+        for bulletin in ("annual", "utilisation"):
+            console.print(f"[bold]{bulletin}[/bold]")
+            for title in justice_legal_aid.list_tables(bulletin, year=year, force_refresh=force_refresh):
+                console.print(f"   {title}")
+        return
 
-        with console.status("[bold green]Downloading legal aid statistics..."):
-            data = justice_legal_aid.get_latest_data(measure, year=year, force_refresh=force_refresh)
+    data = justice_legal_aid.get_latest_data(measure, year=year, force_refresh=force_refresh)
 
-        if data.empty:
-            console.print("[yellow]No data returned[/yellow]")
-            return
+    if data.empty:
+        note("[yellow]No data returned[/yellow]")
+        return
 
-        console.print(f"[cyan]Measure: {measure} | Rows: {len(data)} | Source: {data.attrs['publication_url']}[/cyan]")
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 _YOUTH_ENGAGEMENT_DATASETS = {
@@ -13560,25 +12596,14 @@ def justice_youth_engagement_cmd(dataset, year, output_format, force_refresh, ex
     Source:
         https://www.justice-ni.gov.uk/topics/statistics-and-research/youth-justice-statistics
     """
-    from rich.console import Console
-
     from bolster.data_sources.justice import youth_engagement as ye
 
-    console = Console()
-    try:
-        dataset = dataset.lower()
-        loader = getattr(ye, _YOUTH_ENGAGEMENT_DATASETS[dataset])
-        extra = (
-            {"respondent": dataset.removeprefix("survey-").replace("-", "_")} if dataset.startswith("survey-") else {}
-        )
-        with console.status("[bold green]Downloading Youth Engagement statistics..."):
-            data = loader(year=year, force_refresh=force_refresh, **extra)
+    dataset = dataset.lower()
+    loader = getattr(ye, _YOUTH_ENGAGEMENT_DATASETS[dataset])
+    extra = {"respondent": dataset.removeprefix("survey-").replace("-", "_")} if dataset.startswith("survey-") else {}
+    data = loader(year=year, force_refresh=force_refresh, **extra)
 
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @justice.command(name="mortgages")
@@ -13623,39 +12648,27 @@ def justice_mortgages_cmd(table, output_format, force_refresh, export, summary):
 
     console = Console()
 
-    try:
-        with console.status("[bold green]Downloading NICTS mortgages data..."):
-            all_data = justice_mortgages.get_latest_data(force_refresh=force_refresh)
+    all_data = justice_mortgages.get_latest_data(force_refresh=force_refresh)
 
-        if table == "final-orders":
-            if "final_orders" not in all_data:
-                console.print("[yellow]Final orders data not available in this bulletin[/yellow]")
-                return
-            data = all_data["final_orders"]
-        else:
-            data = all_data[table]
+    if table == "final-orders":
+        if "final_orders" not in all_data:
+            note("[yellow]Final orders data not available in this bulletin[/yellow]")
+            return
+        data = all_data["final_orders"]
+    else:
+        data = all_data[table]
 
-        console.print("[green]Mortgages data retrieved successfully[/green]")
-        console.print(f"[cyan]Table: {table} | Rows: {len(data)}[/cyan]")
+    if summary and table in ("received", "disposed"):
+        annual = data.groupby("year")["annual_total"].first().dropna()
+        peak_year = int(annual.idxmax())  # ty: ignore[invalid-argument-type]  # pandas types index labels as Hashable
+        console.print("\n[bold]Summary:[/bold]")
+        console.print(f"   Coverage: {int(data['year'].min())}-{int(data['year'].max())}")
+        console.print(f"   Peak year: {peak_year} ({int(annual.max()):,} applications)")  # ty: ignore[invalid-argument-type]  # pandas types Series.max() loosely
+        console.print(f"   Latest complete annual total: {int(annual.iloc[-1]):,} ({int(annual.index[-1])})")
+        if not export:
+            return
 
-        if summary and table in ("received", "disposed"):
-            annual = data.groupby("year")["annual_total"].first().dropna()
-            peak_year = int(annual.idxmax())  # ty: ignore[invalid-argument-type]  # pandas types index labels as Hashable
-            console.print("\n[bold]Summary:[/bold]")
-            console.print(f"   Coverage: {int(data['year'].min())}-{int(data['year'].max())}")
-            console.print(f"   Peak year: {peak_year} ({int(annual.max()):,} applications)")  # ty: ignore[invalid-argument-type]  # pandas types Series.max() loosely
-            console.print(f"   Latest complete annual total: {int(annual.iloc[-1]):,} ({int(annual.index[-1])})")
-            if not export:
-                return
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @justice.command(name="nicts-quarterly")
@@ -13711,49 +12724,36 @@ def justice_nicts_quarterly_cmd(
 
     console = Console()
 
-    try:
-        if list_courts:
-            with console.status("[bold green]Downloading NICTS quarterly data..."):
-                courts = justice_nicts_quarterly.list_courts(force_refresh=force_refresh)
-            console.print("[bold]Available courts:[/bold]")
-            for name in courts:
-                console.print(f"   {name}")
+    if list_courts:
+        courts = justice_nicts_quarterly.list_courts(force_refresh=force_refresh)
+        console.print("[bold]Available courts:[/bold]")
+        for name in courts:
+            console.print(f"   {name}")
+        return
+
+    data = justice_nicts_quarterly.get_latest_data(court=court, force_refresh=force_refresh)
+
+    if year is not None:
+        data = data[data["year"] == year]
+    if annual:
+        data = data[data["quarter"].isna()]
+    if quarter is not None:
+        data = data[data["quarter"] == quarter]
+
+    if data.empty:
+        note("[yellow]No data matches the requested filters[/yellow]")
+        return
+
+    if summary:
+        console.print("\n[bold]Summary:[/bold]")
+        console.print(f"   Coverage: {int(data['year'].min())}-{int(data['year'].max())}")
+        console.print(f"   Courts: {data['court'].nunique()}")
+        console.print(f"   Categories: {data['category'].nunique()}")
+        console.print(f"   Periods: {data['period'].nunique()}")
+        if not export:
             return
 
-        with console.status("[bold green]Downloading NICTS quarterly data..."):
-            data = justice_nicts_quarterly.get_latest_data(court=court, force_refresh=force_refresh)
-
-        if year is not None:
-            data = data[data["year"] == year]
-        if annual:
-            data = data[data["quarter"].isna()]
-        if quarter is not None:
-            data = data[data["quarter"] == quarter]
-
-        if data.empty:
-            console.print("[yellow]No data matches the requested filters[/yellow]")
-            return
-
-        console.print("[green]NICTS quarterly data retrieved successfully[/green]")
-        console.print(f"[cyan]Court: {court} | Rows: {len(data)}[/cyan]")
-
-        if summary:
-            console.print("\n[bold]Summary:[/bold]")
-            console.print(f"   Coverage: {int(data['year'].min())}-{int(data['year'].max())}")
-            console.print(f"   Courts: {data['court'].nunique()}")
-            console.print(f"   Categories: {data['category'].nunique()}")
-            console.print(f"   Periods: {data['period'].nunique()}")
-            if not export:
-                return
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @justice.command(name="pbni-caseload")
@@ -13911,52 +12911,39 @@ def justice_pps_statistical_bulletin_cmd(
 
     console = Console()
 
-    try:
-        if list_tables:
-            with console.status("[bold green]Downloading PPS statistical bulletin..."):
-                tables = justice_pps_statistical_bulletin.list_tables(force_refresh=force_refresh)
-            console.print("[bold]Available tables:[/bold]")
-            for name in tables:
-                console.print(f"   {name}")
+    if list_tables:
+        tables = justice_pps_statistical_bulletin.list_tables(force_refresh=force_refresh)
+        console.print("[bold]Available tables:[/bold]")
+        for name in tables:
+            console.print(f"   {name}")
+        return
+
+    if historical:
+        data = justice_pps_statistical_bulletin.get_historical_data(
+            max_publications=max_publications, force_refresh=force_refresh
+        )
+        if table != "all":
+            data = data[data["table"] == table.lower()]
+    else:
+        data = justice_pps_statistical_bulletin.get_latest_data(table=table, force_refresh=force_refresh)
+
+    if year:
+        data = data[data["financial_year"] == year]
+
+    if data.empty:
+        note("[yellow]No data matches the requested filters[/yellow]")
+        return
+
+    if summary:
+        console.print("\n[bold]Summary:[/bold]")
+        console.print(f"   Coverage: {data['financial_year'].min()}-{data['financial_year'].max()}")
+        console.print(f"   Tables: {data['table'].nunique()}")
+        console.print(f"   Categories: {data['category'].nunique()}")
+        console.print(f"   Suppressed cells: {int(data['value'].isna().sum())}")
+        if not export:
             return
 
-        with console.status("[bold green]Downloading PPS statistical bulletin..."):
-            if historical:
-                data = justice_pps_statistical_bulletin.get_historical_data(
-                    max_publications=max_publications, force_refresh=force_refresh
-                )
-                if table != "all":
-                    data = data[data["table"] == table.lower()]
-            else:
-                data = justice_pps_statistical_bulletin.get_latest_data(table=table, force_refresh=force_refresh)
-
-        if year:
-            data = data[data["financial_year"] == year]
-
-        if data.empty:
-            console.print("[yellow]No data matches the requested filters[/yellow]")
-            return
-
-        console.print("[green]PPS statistical bulletin retrieved successfully[/green]")
-        console.print(f"[cyan]Table: {table} | Rows: {len(data)}[/cyan]")
-
-        if summary:
-            console.print("\n[bold]Summary:[/bold]")
-            console.print(f"   Coverage: {data['financial_year'].min()}-{data['financial_year'].max()}")
-            console.print(f"   Tables: {data['table'].nunique()}")
-            console.print(f"   Categories: {data['category'].nunique()}")
-            console.print(f"   Suppressed cells: {int(data['value'].isna().sum())}")
-            if not export:
-                return
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @justice.command(name="pps-thematic-bulletins")
@@ -14016,45 +13003,38 @@ def justice_pps_thematic_bulletins_cmd(
 
     try:
         if list_tables:
-            with console.status("[bold green]Downloading PPS thematic bulletin..."):
-                tables = justice_pps_thematic_bulletins.list_tables(series, force_refresh=force_refresh)
+            tables = justice_pps_thematic_bulletins.list_tables(series, force_refresh=force_refresh)
             console.print("[bold]Available tables:[/bold]")
             for name in tables:
                 console.print(f"   {name.split(':')[-1]}")
             return
 
-        with console.status("[bold green]Downloading PPS thematic bulletin..."):
-            if trends:
-                if series != "sexual_offences":
-                    raise click.UsageError("--trends is only published for sexual-offences")
-                data = justice_pps_thematic_bulletins.get_overall_trends(force_refresh=force_refresh)
-            elif historical:
-                data = justice_pps_thematic_bulletins.get_historical_data(
-                    series, max_publications=max_publications, force_refresh=force_refresh
-                )
-                if table != "all":
-                    data = data[data["table"] == f"{series}:{table.lower()}"]
-            else:
-                data = justice_pps_thematic_bulletins.get_latest_data(series, table=table, force_refresh=force_refresh)
+        if trends:
+            if series != "sexual_offences":
+                raise click.UsageError("--trends is only published for sexual-offences")
+            data = justice_pps_thematic_bulletins.get_overall_trends(force_refresh=force_refresh)
+        elif historical:
+            data = justice_pps_thematic_bulletins.get_historical_data(
+                series, max_publications=max_publications, force_refresh=force_refresh
+            )
+            if table != "all":
+                data = data[data["table"] == f"{series}:{table.lower()}"]
+        else:
+            data = justice_pps_thematic_bulletins.get_latest_data(series, table=table, force_refresh=force_refresh)
 
         if year:
             data = data[data["financial_year"] == year]
 
         if data.empty:
-            console.print("[yellow]No data matches the requested filters[/yellow]")
+            note("[yellow]No data matches the requested filters[/yellow]")
             return
-
-        console.print(f"[cyan]{series} | Rows: {len(data)} | Tables: {data['table'].nunique()}[/cyan]")
 
         emit(data, output_format, export)
 
     except click.UsageError:
         raise
     except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
+        note(f"[bold red]Error:[/bold red] {str(e)}", style="red")
         raise click.Abort() from e
 
 
@@ -14114,55 +13094,42 @@ def justice_prosecutions_convictions_cmd(dataset, by, year, list_tables, output_
 
     console = Console()
 
-    try:
-        if list_tables:
-            with console.status("[bold green]Downloading prosecutions and convictions data..."):
-                tables = justice_prosecutions.list_tables(year=year)
-            console.print("[bold]Available tables:[/bold]")
-            for row in tables.to_dict("records"):
-                console.print(f"   {row['table_id']:>4}  {row['table_title']} ({row['records']} records)")
+    if list_tables:
+        tables = justice_prosecutions.list_tables(year=year)
+        console.print("[bold]Available tables:[/bold]")
+        for row in tables.to_dict("records"):
+            console.print(f"   {row['table_id']:>4}  {row['table_title']} ({row['records']} records)")
+        return
+
+    if dataset == "cases":
+        data = justice_prosecutions.get_cases_dealt_with(year=year)
+    elif dataset == "out-of-court":
+        data = justice_prosecutions.get_out_of_court_disposals(year=year)
+    elif dataset == "diversionary":
+        data = justice_prosecutions.get_diversionary_disposals(year=year, by=by)
+    elif dataset == "all":
+        data = justice_prosecutions.get_latest_data(year=year, force_refresh=force_refresh)
+    else:
+        data = justice_prosecutions.get_prosecutions_convictions(year=year)
+
+    if data.empty:
+        note("[yellow]No data returned[/yellow]")
+        return
+
+    if summary:
+        console.print("\n[bold]Summary:[/bold]")
+        if "year" in data.columns:
+            console.print(f"   Coverage: {int(data['year'].min())}-{int(data['year'].max())}")
+        if "conviction_rate" in data.columns:
+            latest = data[data["year"] == data["year"].max()]
+            for row in latest.itertuples():
+                console.print(f"   {row.court}: {row.conviction_rate:.1%} of {int(row.total_findings):,} findings")
+        elif "table_id" in data.columns:
+            console.print(f"   Tables: {data['table_id'].nunique()}")
+        if not export:
             return
 
-        with console.status("[bold green]Downloading prosecutions and convictions data..."):
-            if dataset == "cases":
-                data = justice_prosecutions.get_cases_dealt_with(year=year)
-            elif dataset == "out-of-court":
-                data = justice_prosecutions.get_out_of_court_disposals(year=year)
-            elif dataset == "diversionary":
-                data = justice_prosecutions.get_diversionary_disposals(year=year, by=by)
-            elif dataset == "all":
-                data = justice_prosecutions.get_latest_data(year=year, force_refresh=force_refresh)
-            else:
-                data = justice_prosecutions.get_prosecutions_convictions(year=year)
-
-        if data.empty:
-            console.print("[yellow]No data returned[/yellow]")
-            return
-
-        console.print("[green]Prosecutions and convictions data retrieved successfully[/green]")
-        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
-
-        if summary:
-            console.print("\n[bold]Summary:[/bold]")
-            if "year" in data.columns:
-                console.print(f"   Coverage: {int(data['year'].min())}-{int(data['year'].max())}")
-            if "conviction_rate" in data.columns:
-                latest = data[data["year"] == data["year"].max()]
-                for row in latest.itertuples():
-                    console.print(f"   {row.court}: {row.conviction_rate:.1%} of {int(row.total_findings):,} findings")
-            elif "table_id" in data.columns:
-                console.print(f"   Tables: {data['table_id'].nunique()}")
-            if not export:
-                return
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @justice.command(name="yja-workload")
@@ -14218,61 +13185,48 @@ def justice_yja_workload_cmd(dataset, year, list_tables, output_format, force_re
 
     console = Console()
 
-    try:
-        if list_tables:
-            with console.status("[bold green]Downloading Youth Justice Agency workload data..."):
-                tables = justice_yja_workload.list_tables(year=year)
-            console.print("[bold]Available tables:[/bold]")
-            for row in tables.to_dict("records"):
-                console.print(f"   {row['table_id']:>4}  {row['table_title']} ({row['records']} records)")
+    if list_tables:
+        tables = justice_yja_workload.list_tables(year=year)
+        console.print("[bold]Available tables:[/bold]")
+        for row in tables.to_dict("records"):
+            console.print(f"   {row['table_id']:>4}  {row['table_title']} ({row['records']} records)")
+        return
+
+    if dataset == "referral-types":
+        data = justice_yja_workload.get_referrals_by_type(year=year)
+    elif dataset == "areas":
+        data = justice_yja_workload.get_referrals_by_area(year=year)
+    elif dataset == "custody-age":
+        data = justice_yja_workload.get_children_in_custody_by_age(year=year)
+    elif dataset == "custody-population":
+        data = justice_yja_workload.get_custody_population(year=year)
+    elif dataset == "pace":
+        data = justice_yja_workload.get_pace_conversion(year=year)
+    elif dataset == "all":
+        data = justice_yja_workload.get_latest_data(year=year, force_refresh=force_refresh)
+    else:
+        data = justice_yja_workload.get_referrals_summary(year=year)
+
+    if data.empty:
+        note("[yellow]No data returned[/yellow]")
+        return
+
+    if summary:
+        console.print("\n[bold]Summary:[/bold]")
+        if "financial_year" in data.columns:
+            console.print(f"   Coverage: {data['financial_year'].iloc[0]} to {data['financial_year'].iloc[-1]}")
+        if "rate_per_1000" in data.columns:
+            latest = data.iloc[-1]
+            console.print(
+                f"   {latest.financial_year}: {int(latest.referrals):,} referrals, "
+                f"{int(latest.children):,} children ({latest.rate_per_1000:.1f} per 1,000)"
+            )
+        elif "table_id" in data.columns:
+            console.print(f"   Tables: {data['table_id'].nunique()}")
+        if not export:
             return
 
-        with console.status("[bold green]Downloading Youth Justice Agency workload data..."):
-            if dataset == "referral-types":
-                data = justice_yja_workload.get_referrals_by_type(year=year)
-            elif dataset == "areas":
-                data = justice_yja_workload.get_referrals_by_area(year=year)
-            elif dataset == "custody-age":
-                data = justice_yja_workload.get_children_in_custody_by_age(year=year)
-            elif dataset == "custody-population":
-                data = justice_yja_workload.get_custody_population(year=year)
-            elif dataset == "pace":
-                data = justice_yja_workload.get_pace_conversion(year=year)
-            elif dataset == "all":
-                data = justice_yja_workload.get_latest_data(year=year, force_refresh=force_refresh)
-            else:
-                data = justice_yja_workload.get_referrals_summary(year=year)
-
-        if data.empty:
-            console.print("[yellow]No data returned[/yellow]")
-            return
-
-        console.print("[green]Youth Justice Agency workload data retrieved successfully[/green]")
-        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
-
-        if summary:
-            console.print("\n[bold]Summary:[/bold]")
-            if "financial_year" in data.columns:
-                console.print(f"   Coverage: {data['financial_year'].iloc[0]} to {data['financial_year'].iloc[-1]}")
-            if "rate_per_1000" in data.columns:
-                latest = data.iloc[-1]
-                console.print(
-                    f"   {latest.financial_year}: {int(latest.referrals):,} referrals, "
-                    f"{int(latest.children):,} children ({latest.rate_per_1000:.1f} per 1,000)"
-                )
-            elif "table_id" in data.columns:
-                console.print(f"   Tables: {data['table_id'].nunique()}")
-            if not export:
-                return
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @justice.command(name="safe-community-survey")
@@ -14339,9 +13293,6 @@ def justice_safe_community_survey_cmd(dataset, output_format, force_refresh, exp
     Source:
         https://www.justice-ni.gov.uk/publications/experience-crime-and-perceptions-crime-policing-and-justice-and-organised-crime-findings-202425-northern-ireland-safe-community-survey-niscs
     """
-    from rich.console import Console
-
-    console = Console()
     scs = justice_safe_community_survey
     getters = {
         "victimisation": scs.get_victimisation_series,
@@ -14359,21 +13310,9 @@ def justice_safe_community_survey_cmd(dataset, output_format, force_refresh, exp
         "justice-system": scs.get_confidence_in_justice_system,
     }
 
-    try:
-        with console.status(f"[bold green]Fetching Safe Community Survey data ({dataset})..."):
-            data = getters[dataset](force_refresh=force_refresh)
+    data = getters[dataset](force_refresh=force_refresh)
 
-        console.print("[green]Safe Community Survey data retrieved successfully[/green]")
-        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @justice.command(name="reoffending")
@@ -14422,46 +13361,32 @@ def justice_reoffending_cmd(dataset, cohort, output_format, force_refresh, expor
 
     console = Console()
 
-    try:
-        with console.status("[bold green]Downloading reoffending data..."):
-            if dataset == "age-gender":
-                data = justice_reoffending.get_reoffending_by_age_gender(cohort=cohort, force_refresh=force_refresh)
-            elif dataset == "disposal":
-                data = justice_reoffending.get_reoffending_by_disposal(cohort=cohort, force_refresh=force_refresh)
-            elif dataset == "offence":
-                data = justice_reoffending.get_reoffending_by_offence_category(
-                    cohort=cohort, force_refresh=force_refresh
-                )
-            else:
-                data = justice_reoffending.get_reoffending_rates(cohort=cohort, force_refresh=force_refresh)
+    if dataset == "age-gender":
+        data = justice_reoffending.get_reoffending_by_age_gender(cohort=cohort, force_refresh=force_refresh)
+    elif dataset == "disposal":
+        data = justice_reoffending.get_reoffending_by_disposal(cohort=cohort, force_refresh=force_refresh)
+    elif dataset == "offence":
+        data = justice_reoffending.get_reoffending_by_offence_category(cohort=cohort, force_refresh=force_refresh)
+    else:
+        data = justice_reoffending.get_reoffending_rates(cohort=cohort, force_refresh=force_refresh)
 
-        if data.empty:
-            console.print("[yellow]No data returned[/yellow]")
+    if data.empty:
+        note("[yellow]No data returned[/yellow]")
+        return
+
+    if summary:
+        console.print("\n[bold]Summary:[/bold]")
+        if "cohort" in data.columns:
+            console.print(f"   Coverage: {data['cohort'].iloc[0]} to {data['cohort'].iloc[-1]}")
+            latest = data[data["cohort_start"] == data["cohort_start"].max()]
+            for row in latest.itertuples():
+                console.print(
+                    f"   {row.cohort} {row.group}: {row.rate_pct:.1f}% ({int(row.reoffenders):,} of {int(row.cohort_size):,})"
+                )
+        if not export:
             return
 
-        console.print("[green]Reoffending data retrieved successfully[/green]")
-        console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
-
-        if summary:
-            console.print("\n[bold]Summary:[/bold]")
-            if "cohort" in data.columns:
-                console.print(f"   Coverage: {data['cohort'].iloc[0]} to {data['cohort'].iloc[-1]}")
-                latest = data[data["cohort_start"] == data["cohort_start"].max()]
-                for row in latest.itertuples():
-                    console.print(
-                        f"   {row.cohort} {row.group}: {row.rate_pct:.1f}% ({int(row.reoffenders):,} of {int(row.cohort_size):,})"
-                    )
-            if not export:
-                return
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @cli.command(name="ons-cpi")
@@ -14502,24 +13427,15 @@ def ons_cpi_cmd(series_code, resolution, year, output_format, force_refresh, exp
     Source:
         https://www.ons.gov.uk/economy/inflationandpriceindices
     """
-    console = Console()
-    try:
-        if series_code:
-            data = get_ons_cpi_series(series_code.upper(), resolution=resolution, force_refresh=force_refresh)
-        else:
-            data = get_ons_cpi_latest(resolution=resolution, force_refresh=force_refresh)
+    if series_code:
+        data = get_ons_cpi_series(series_code.upper(), resolution=resolution, force_refresh=force_refresh)
+    else:
+        data = get_ons_cpi_latest(resolution=resolution, force_refresh=force_refresh)
 
-        if year:
-            data = data[data["year"] == year]
+    if year:
+        data = data[data["year"] == year]
 
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @cli.command(name="ons-private-rents")
@@ -14565,25 +13481,18 @@ def ons_private_rents_cmd(
     Source:
         https://www.ons.gov.uk/economy/inflationandpriceindices/datasets/priceindexofprivaterentsukmonthlypricestatistics
     """
-    console = Console()
-    try:
-        with console.status("[bold green]Downloading ONS private rents..."):
-            if dataset == "monthly":
-                data = get_ons_private_rents(
-                    period=period,
-                    area_type=area_type,
-                    breakdown=None if breakdown == "every" else breakdown,
-                    force_refresh=force_refresh,
-                )
-            elif dataset == "historical":
-                data = get_ons_historical_rents(period=period, force_refresh=force_refresh)
-            else:
-                data = get_ons_long_run_rents(force_refresh=force_refresh)
-        emit(data, output_format, export)
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
-        console.print("   - A month the publisher does not issue is an error, not a fallback")
-        raise click.Abort() from e
+    if dataset == "monthly":
+        data = get_ons_private_rents(
+            period=period,
+            area_type=area_type,
+            breakdown=None if breakdown == "every" else breakdown,
+            force_refresh=force_refresh,
+        )
+    elif dataset == "historical":
+        data = get_ons_historical_rents(period=period, force_refresh=force_refresh)
+    else:
+        data = get_ons_long_run_rents(force_refresh=force_refresh)
+    emit(data, output_format, export)
 
 
 @cli.command(name="uk-house-price-index")
@@ -14617,18 +13526,11 @@ def uk_house_price_index_cmd(dataset, period, area_type, output_format, force_re
     Source:
         https://www.ons.gov.uk/economy/inflationandpriceindices/datasets/ukhousepriceindexmonthlypricestatistics
     """
-    console = Console()
-    try:
-        with console.status("[bold green]Downloading UK House Price Index..."):
-            if dataset == "ni-districts":
-                data = get_uk_hpi_ni_districts(force_refresh=force_refresh)
-            else:
-                data = get_uk_house_price_index(period=period, area_type=area_type, force_refresh=force_refresh)
-        emit(data, output_format, export)
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
-        console.print("   - A month the publisher does not issue is an error, not a fallback")
-        raise click.Abort() from e
+    if dataset == "ni-districts":
+        data = get_uk_hpi_ni_districts(force_refresh=force_refresh)
+    else:
+        data = get_uk_house_price_index(period=period, area_type=area_type, force_refresh=force_refresh)
+    emit(data, output_format, export)
 
 
 @cli.command(name="boe-mortgage-market")
@@ -14658,16 +13560,9 @@ def boe_mortgage_market_cmd(dataset, period, start_year, output_format, force_re
     Source:
         https://www.bankofengland.co.uk/boeapps/database/
     """
-    console = Console()
-    try:
-        with console.status("[bold green]Downloading Bank of England mortgage data..."):
-            loader = get_boe_mortgage_approvals if dataset == "approvals" else get_boe_quoted_mortgage_rates
-            data = loader(period=period, start_year=start_year, force_refresh=force_refresh)
-        emit(data, output_format, export)
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
-        console.print("   - A month the publisher does not issue is an error, not a fallback")
-        raise click.Abort() from e
+    loader = get_boe_mortgage_approvals if dataset == "approvals" else get_boe_quoted_mortgage_rates
+    data = loader(period=period, start_year=start_year, force_refresh=force_refresh)
+    emit(data, output_format, export)
 
 
 @cli.command(name="ecb-mortgage-rates")
@@ -14703,16 +13598,9 @@ def ecb_mortgage_rates_cmd(dataset, areas, period, output_format, force_refresh,
     Source:
         https://data.ecb.europa.eu/data/datasets/MIR/
     """
-    console = Console()
-    try:
-        with console.status("[bold green]Downloading ECB MIR data..."):
-            loader = get_ecb_house_purchase_volumes if dataset == "volumes" else get_ecb_house_purchase_rates
-            data = loader(areas=list(areas) or None, period=period, force_refresh=force_refresh)
-        emit(data, output_format, export)
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
-        console.print("   - A month the publisher does not issue is an error, not a fallback")
-        raise click.Abort() from e
+    loader = get_ecb_house_purchase_volumes if dataset == "volumes" else get_ecb_house_purchase_rates
+    data = loader(areas=list(areas) or None, period=period, force_refresh=force_refresh)
+    emit(data, output_format, export)
 
 
 @cli.command(name="cso-property-market")
@@ -14760,33 +13648,26 @@ def cso_property_market_cmd(
     Source:
         https://data.cso.ie/
     """
-    console = Console()
     module = cso_property_market_module
-    try:
-        with console.status("[bold green]Downloading CSO data..."):
-            if dataset == "rppi":
-                data = module.get_residential_property_price_index(
-                    base=base, area=area, period=period, force_refresh=force_refresh
-                )
-            elif dataset == "rppi-status":
-                data = module.get_rppi_by_dwelling_status(period=period, force_refresh=force_refresh)
-            elif dataset == "rents":
-                data = module.get_rtb_average_rents(
-                    frequency=frequency, location=area, period=period, force_refresh=force_refresh
-                )
-            elif dataset == "completions":
-                data = module.get_new_dwelling_completions(period=period, force_refresh=force_refresh)
-            elif dataset == "completions-la":
-                data = module.get_new_dwelling_completions_by_local_authority(
-                    local_authority=area, period=period, force_refresh=force_refresh
-                )
-            else:
-                data = module.get_new_dwelling_completions_annual(period=period, force_refresh=force_refresh)
-        emit(data, output_format, export)
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
-        console.print("   - A period the publisher does not issue is an error, not a fallback")
-        raise click.Abort() from e
+    if dataset == "rppi":
+        data = module.get_residential_property_price_index(
+            base=base, area=area, period=period, force_refresh=force_refresh
+        )
+    elif dataset == "rppi-status":
+        data = module.get_rppi_by_dwelling_status(period=period, force_refresh=force_refresh)
+    elif dataset == "rents":
+        data = module.get_rtb_average_rents(
+            frequency=frequency, location=area, period=period, force_refresh=force_refresh
+        )
+    elif dataset == "completions":
+        data = module.get_new_dwelling_completions(period=period, force_refresh=force_refresh)
+    elif dataset == "completions-la":
+        data = module.get_new_dwelling_completions_by_local_authority(
+            local_authority=area, period=period, force_refresh=force_refresh
+        )
+    else:
+        data = module.get_new_dwelling_completions_annual(period=period, force_refresh=force_refresh)
+    emit(data, output_format, export)
 
 
 @cli.command(name="eurostat-housing")
@@ -14826,21 +13707,14 @@ def eurostat_housing_cmd(dataset, areas, period, output_format, force_refresh, e
     Source:
         https://ec.europa.eu/eurostat/web/main/data/database
     """
-    console = Console()
     module = eurostat_housing_module
     loader = {
         "hpi": module.get_house_price_index,
         "rents": module.get_rental_hicp,
         "overburden": module.get_housing_cost_overburden,
     }[dataset]
-    try:
-        with console.status("[bold green]Downloading Eurostat data..."):
-            data = loader(areas=list(areas) or None, period=period, force_refresh=force_refresh)
-        emit(data, output_format, export)
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
-        console.print("   - A period the publisher does not issue is an error, not a fallback")
-        raise click.Abort() from e
+    data = loader(areas=list(areas) or None, period=period, force_refresh=force_refresh)
+    emit(data, output_format, export)
 
 
 @cli.command(name="hmrc-property-transactions")
@@ -14873,17 +13747,10 @@ def hmrc_property_transactions_cmd(
     Source:
         https://www.gov.uk/government/statistics/monthly-property-transactions-completed-in-the-uk-with-value-40000-or-above
     """
-    console = Console()
-    try:
-        with console.status("[bold green]Downloading HMRC property transactions..."):
-            data = get_hmrc_property_transactions(
-                period=period, area_code=area_code, property_type=property_type, force_refresh=force_refresh
-            )
-        emit(data, output_format, export)
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
-        console.print("   - A month the publisher does not issue is an error, not a fallback")
-        raise click.Abort() from e
+    data = get_hmrc_property_transactions(
+        period=period, area_code=area_code, property_type=property_type, force_refresh=force_refresh
+    )
+    emit(data, output_format, export)
 
 
 @cli.command(name="invest-ni")
@@ -14918,24 +13785,17 @@ def invest_ni_cmd(dataset, group_by, financial_year, output_format, force_refres
     Source:
         https://www.opendatani.gov.uk/@invest-northern-ireland/invest-ni-open-data-latest-5year
     """
-    console = Console()
-    try:
-        with console.status("[bold green]Reading Invest NI open data..."):
-            if dataset == "lgd":
-                data = invest_ni_module.get_offers_by_lgd(financial_year=financial_year, force_refresh=force_refresh)
-            elif dataset == "sector":
-                data = invest_ni_module.get_offers_by_sector(financial_year=financial_year, force_refresh=force_refresh)
-            elif dataset == "published-offers":
-                data = invest_ni_module.get_published_offers(financial_year=financial_year, force_refresh=force_refresh)
-            else:
-                data = invest_ni_module.get_published_offers_by_lgd(
-                    group_by=group_by, financial_year=financial_year, force_refresh=force_refresh
-                )
-        emit(data, output_format, export)
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}", style="red")
-        console.print("   - A year the publisher does not issue is an error, not a fallback")
-        raise click.Abort() from e
+    if dataset == "lgd":
+        data = invest_ni_module.get_offers_by_lgd(financial_year=financial_year, force_refresh=force_refresh)
+    elif dataset == "sector":
+        data = invest_ni_module.get_offers_by_sector(financial_year=financial_year, force_refresh=force_refresh)
+    elif dataset == "published-offers":
+        data = invest_ni_module.get_published_offers(financial_year=financial_year, force_refresh=force_refresh)
+    else:
+        data = invest_ni_module.get_published_offers_by_lgd(
+            group_by=group_by, financial_year=financial_year, force_refresh=force_refresh
+        )
+    emit(data, output_format, export)
 
 
 @cli.command(name="ecb-interest-rates")
@@ -14979,7 +13839,6 @@ def ecb_interest_rates_cmd(rate, resolution, changes, year, output_format, force
     Source:
         https://data.ecb.europa.eu/
     """
-    console = Console()
     try:
         if changes:
             if rate == "all":
@@ -14996,10 +13855,7 @@ def ecb_interest_rates_cmd(rate, resolution, changes, year, output_format, force
     except click.UsageError:
         raise
     except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
+        note(f"[bold red]Error:[/bold red] {str(e)}", style="red")
         raise click.Abort() from e
 
 
@@ -15037,24 +13893,15 @@ def boe_base_rate_cmd(resolution, changes, year, output_format, force_refresh, e
     Source:
         https://www.bankofengland.co.uk/boeapps/database/Bank-Rate.asp
     """
-    console = Console()
-    try:
-        if changes:
-            data = get_boe_rate_changes(force_refresh=force_refresh)
-        else:
-            data = get_boe_base_rate(resolution=resolution, force_refresh=force_refresh)
+    if changes:
+        data = get_boe_rate_changes(force_refresh=force_refresh)
+    else:
+        data = get_boe_base_rate(resolution=resolution, force_refresh=force_refresh)
 
-        if year:
-            data = data[data["year"] == year]
+    if year:
+        data = data[data["year"] == year]
 
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        raise click.Abort() from e
+    emit(data, output_format, export)
 
 
 @cli.group(name="niassembly")
