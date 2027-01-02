@@ -328,12 +328,19 @@ class TestStopAndSearch:
 
     @pytest.fixture(params=["request-fails", "unsuccessful", "no-csv-resource"])
     def broken_api(self, monkeypatch, request):
-        responses = {
-            "request-fails": _Response(status_error=OSError("connection refused")),
-            "unsuccessful": _Response({"success": False}),
-            "no-csv-resource": _Response({"success": True, "result": {"resources": [{"format": "XLSX", "url": "x"}]}}),
+        replies = {
+            "request-fails": OSError("connection refused"),
+            "unsuccessful": {"success": False},
+            "no-csv-resource": {"success": True, "result": {"resources": [{"format": "XLSX", "url": "x"}]}},
         }
-        monkeypatch.setattr(stop_and_search.session, "get", lambda *a, **k: responses[request.param])
+
+        def fetch_json(url):
+            reply = replies[request.param]
+            if isinstance(reply, Exception):
+                raise reply
+            return reply
+
+        monkeypatch.setattr(stop_and_search, "fetch_json", fetch_json)
         return request.param
 
     def test_default_raises_and_never_downloads(self, broken_api, downloads):
@@ -357,7 +364,7 @@ class TestStopAndSearch:
 
     def test_discovered_csv_is_unmarked_whatever_the_flag(self, monkeypatch, downloads):
         payload = {"success": True, "result": {"resources": [{"format": "csv", "url": DISCOVERED}]}}
-        monkeypatch.setattr(stop_and_search.session, "get", lambda *a, **k: _Response(payload))
+        monkeypatch.setattr(stop_and_search, "fetch_json", lambda url: payload)
         for flag in (False, True):
             with warnings.catch_warnings():
                 warnings.simplefilter("error")
