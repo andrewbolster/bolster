@@ -2,8 +2,9 @@
 
 from functools import partial
 
-from bolster.cli_spec import Choice, Dataset, Time
+from bolster.cli_spec import Choice, Dataset, Param, Time
 from bolster.data_sources.dfe import apprenticeships_ni as ani
+from bolster.data_sources.dfe import higher_level_apprenticeships as dfe_higher_level_apprenticeships
 from bolster.data_sources.dfe import traineeships_ni as tni
 from bolster.data_sources.dfe.further_education_outcomes import (
     get_leaver_outcomes,
@@ -102,5 +103,13 @@ SPECS = (
         ),
         time=Time(param="academic_year"),
         help="Traineeships NI starts, participants, leaving reasons and performance.",
+    ),
+    Dataset(
+        "apprenticeships",
+        dfe_higher_level_apprenticeships.get_table,
+        params=(Param("table", "table_id", default="A2"),),
+        lists={"tables": dfe_higher_level_apprenticeships.list_tables},
+        help="Higher Level Apprenticeships (HLA) in Higher Education Institutions NI.",
+        source="https://www.economy-ni.gov.uk/articles/higher-level-apprenticeships-northern-ireland-heis-statistical-fact-sheets",
     ),
 )

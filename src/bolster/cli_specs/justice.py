@@ -3,6 +3,8 @@
 from functools import partial
 
 from bolster.cli_spec import Choice, Dataset, Time, accessors
+from bolster.data_sources.justice import legal_aid as justice_legal_aid
+from bolster.data_sources.justice import pbni_caseload as justice_pbni_caseload
 from bolster.data_sources.justice import youth_engagement as ye
 from bolster.data_sources.justice.reoffending import (
     get_reoffending_by_age_gender,
@@ -91,5 +93,43 @@ SPECS = (
         ),
         time=Time(param="year"),
         help="Youth Justice Agency youth engagement clinics and referrals.",
+    ),
+    Dataset(
+        "legal-aid",
+        justice_legal_aid.get_latest_data,
+        choices=(
+            Choice(
+                "measure",
+                [
+                    "applications_granted",
+                    "authorised_expenditure",
+                    "expenditure_by_provider_and_service",
+                    "civil_applications_by_nature",
+                    "civil_expenditure_by_nature",
+                    "children_order_applications",
+                    "children_order_expenditure",
+                    "taxed_expenditure",
+                    "civil_taxed_expenditure_by_nature",
+                    "registered_providers",
+                    "expenditure_by_provider_type",
+                    "firms_by_lgd",
+                    "applications_by_lgd",
+                    "applications_by_deprivation",
+                ],
+                default="applications_granted",
+            ),
+        ),
+        time=Time(param="year"),
+        lists={"tables": justice_legal_aid.list_tables},
+        help="Legal aid statistics for Northern Ireland (applications granted and expenditure).",
+        source="https://www.justice-ni.gov.uk/topics/legal-aid-statistics",
+    ),
+    Dataset(
+        "pbni-caseload",
+        justice_pbni_caseload.get_latest_data,
+        choices=(Choice("frequency", ["annual", "quarterly"], default="annual"),),
+        lists={"dimensions": justice_pbni_caseload.list_dimensions},
+        help="PBNI: Probation Board NI caseload statistics.",
+        source="https://www.gov.uk/government/statistics/probation-board-ni-annual-caseload",
     ),
 )

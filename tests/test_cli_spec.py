@@ -6,7 +6,7 @@ import click
 import pandas as pd
 from click.testing import CliRunner
 
-from bolster.cli_spec import Choice, Dataset, Filter, Release, Time, build_command, register
+from bolster.cli_spec import Choice, Dataset, Filter, Param, Release, Time, build_command, register
 
 WEEKS = pd.DataFrame(
     {"week_ending": pd.to_datetime(["2025-02-28", "2025-03-07", "2025-03-14", "2025-04-04"]), "deaths": [1, 2, 3, 4]}
@@ -278,3 +278,29 @@ def test_accessors_and_notice():
     assert accessors(mod, {"a": "get_a"}) == {"a": sector_a}  # ty: ignore[invalid-argument-type]
     r = CliRunner().invoke(build_command(Dataset("n", plain, notice="Be careful [x]")), ["--format", "csv"])
     assert "Be careful [x]" in r.output and r.exit_code == 0
+
+
+def test_positional_arguments():
+    def find(query: str, n: int = 2, force_refresh: bool = False) -> pd.DataFrame:
+        return pd.DataFrame({"q": [query] * n})
+
+    ds = Dataset("find", find, arguments=("query",))
+    assert "QUERY" in CliRunner().invoke(build_command(ds), ["--help"]).output
+    assert run(ds, "abc", "--n", "1", "--format", "csv").output.splitlines() == ["q", "abc"]
+    assert CliRunner().invoke(build_command(ds), []).exit_code == 2
+
+
+def test_param_forwards_an_option_to_a_differently_named_loader_parameter():
+    def get(table_number: str = "A1", geography: str | None = None, force_refresh: bool = False) -> pd.DataFrame:
+        """Get a table.
+
+        Args:
+            table_number: Which table to read.
+            geography: Geography.
+        """
+        return pd.DataFrame({"t": [table_number]})
+
+    ds = Dataset("t", get, params=(Param("table", "table_number", default="A1"),))
+    out = CliRunner().invoke(build_command(ds), ["--help"]).output
+    assert "--table" in out and "--table-number" not in out and "Which table to read." in out
+    assert run(ds, "--table", "B2", "--format", "csv").output.splitlines() == ["t", "B2"]

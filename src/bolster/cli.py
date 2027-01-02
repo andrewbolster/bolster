@@ -26,7 +26,6 @@ from .data_sources.cineworld import get_cinema_listings
 from .data_sources.companies_house import get_companies_house_records_that_might_be_in_farset, query_basic_company_data
 from .data_sources.daera_waste import get_latest_waste_statistics, validate_waste_data
 from .data_sources.dfc import child_maintenance as dfc_child_maintenance
-from .data_sources.dfe import higher_level_apprenticeships as dfe_higher_level_apprenticeships
 from .data_sources.dfi import planning_statistics as dfi_planning_statistics
 from .data_sources.dfi import school_travel as dfi_school_travel
 from .data_sources.ecb_interest_rates import get_latest_data as get_ecb_interest_rates
@@ -42,10 +41,8 @@ from .data_sources.health_ni import hsc_recruitment as nisra_hsc_recruitment
 from .data_sources.health_ni import hsc_workforce as nisra_hsc_workforce
 from .data_sources.health_ni import ophthalmic_services as nisra_ophthalmic
 from .data_sources.justice import first_time_entrants as justice_first_time_entrants
-from .data_sources.justice import legal_aid as justice_legal_aid
 from .data_sources.justice import mortgages as justice_mortgages
 from .data_sources.justice import nicts_quarterly as justice_nicts_quarterly
-from .data_sources.justice import pbni_caseload as justice_pbni
 from .data_sources.justice import pps_statistical_bulletin as justice_pps_statistical_bulletin
 from .data_sources.justice import pps_thematic_bulletins as justice_pps_thematic_bulletins
 from .data_sources.justice import prosecutions_convictions as justice_prosecutions
@@ -56,7 +53,6 @@ from .data_sources.ni_water import get_postcode_to_water_supply_zone, get_water_
 from .data_sources.niassembly import members as niassembly_members
 from .data_sources.niassembly import questions as niassembly_questions
 from .data_sources.niassembly import votes as niassembly_votes
-from .data_sources.nisra import armed_forces_veterans as nisra_armed_forces_veterans
 from .data_sources.nisra import ashe as nisra_ashe
 from .data_sources.nisra import baby_names as nisra_baby_names
 from .data_sources.nisra import census_health as nisra_census_health
@@ -64,7 +60,6 @@ from .data_sources.nisra import composite_index as nisra_composite
 from .data_sources.nisra import construction_output as nisra_construction
 from .data_sources.nisra import deprivation as nisra_deprivation
 from .data_sources.nisra import homelessness as nisra_homelessness
-from .data_sources.nisra import housing_bulletin as nisra_housing_bulletin
 from .data_sources.nisra import index_of_production as nisra_iop
 from .data_sources.nisra import index_of_services as nisra_ios
 from .data_sources.nisra import life_expectancy as nisra_life_expectancy
@@ -77,12 +72,10 @@ from .data_sources.nisra import planning_statistics as nisra_planning
 from .data_sources.nisra import property_sales as nisra_property_sales
 from .data_sources.nisra import public_confidence as nisra_public_confidence
 from .data_sources.nisra import pxstat as nisra_pxstat
-from .data_sources.nisra import racial_equality_indicators as nisra_racial_equality
 from .data_sources.nisra import registrar_general as nisra_registrar_general
 from .data_sources.nisra import school_enrolments as nisra_school_enrolments
 from .data_sources.nisra import school_level_enrolments as nisra_school_level_enrolments
 from .data_sources.nisra import teacher_workforce as nisra_teacher_workforce
-from .data_sources.nisra import workless_households as nisra_workless_households
 from .data_sources.nisra.tourism import occupancy as nisra_occupancy
 from .data_sources.nisra.tourism import visitor_statistics as nisra_visitors
 from .data_sources.ons_cpi import SERIES as ONS_CPI_SERIES
@@ -5292,121 +5285,6 @@ def psni_pace_cmd(breakdown, output_format, save, force_refresh):
         raise click.Abort() from e
 
 
-@psni.command(name="motoring-offences")
-@click.option(
-    "--table",
-    default="trends",
-    help="Which table to retrieve (default: trends). Use --list-tables to see all options.",
-)
-@click.option("--list-tables", is_flag=True, help="List available tables and exit")
-@click.option("--year", type=int, help="Filter to a single year (tables with a 'year' column only)")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["table", "csv", "json"], case_sensitive=False),
-    default="table",
-    help="Output format (default: table)",
-)
-@click.option("--save", help="Save data to file (specify filename)")
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--summary", is_flag=True, help="Show summary statistics instead of full data")
-def psni_motoring_offences_cmd(table, list_tables, year, output_format, save, force_refresh, summary):
-    """PSNI Motoring Offences Statistics.
-
-    Enforcement outcomes for motoring offences in Northern Ireland: fixed
-    penalty notices, referrals for prosecution, and driver retraining courses.
-    Complements the collisions data, which covers injury events rather than
-    enforcement actions.
-
-    Args:
-        table: Which table to retrieve (see --list-tables)
-        list_tables: List available tables and exit
-        year: Filter to a single year
-        output_format: Output format (table, csv, or json)
-        save: Save data to file (specify filename)
-        force_refresh: Force re-download even if cached
-        summary: Show summary statistics instead of full data
-
-    Examples:
-        Annual disposal-type trends back to 1998::
-
-            bolster psni motoring-offences
-
-        District breakdown with population-adjusted rates::
-
-            bolster psni motoring-offences --table district
-
-        Speeding series for a single year as CSV::
-
-            bolster psni motoring-offences --table speeding --year 2025 --format csv
-
-        Highest speeds detected in each speed limit::
-
-            bolster psni motoring-offences --table top-speeds
-
-    Data Notes:
-        - Annual publication (March); ANNUAL_URLS updated each March
-        - Trends series runs from 1998; per-offence series from 2011
-        - District rates are per 10,000 residents aged 16+
-    """
-    from rich.table import Table
-
-    from bolster.data_sources.psni import motoring_offences
-
-    console = Console()
-
-    if list_tables:
-        console.print("\n[bold blue]Available tables[/bold blue]\n")
-        for name in motoring_offences.list_tables():
-            console.print(f"  {name}")
-        return
-
-    try:
-        console.print("\n[bold blue]🚗 PSNI Motoring Offences[/bold blue]\n")
-
-        df = motoring_offences.get_latest_data(table, force_refresh=force_refresh)
-
-        if year is not None:
-            if "year" not in df.columns:
-                raise click.ClickException(f"Table '{table}' has no 'year' column to filter on")
-            df = df[df["year"] == year]
-            if df.empty:
-                raise click.ClickException(f"No rows for year {year} in table '{table}'")
-
-        if summary:
-            df = df.describe(include="all").reset_index()
-
-        if output_format == "table":
-            rich_table = Table(show_header=True, header_style="bold cyan")
-            for col in df.columns:
-                rich_table.add_column(str(col))
-            for _, row in df.iterrows():
-                rich_table.add_row(*[str(v) for v in row.values])
-            console.print(rich_table)
-
-        elif output_format == "csv":
-            click.echo(df.to_csv(index=False), nl=False)
-
-        elif output_format == "json":
-            console.print(df.to_json(orient="records", indent=2))
-
-        if save:
-            if save.endswith(".json"):
-                df.to_json(save, orient="records", indent=2)
-            else:
-                df.to_csv(save, index=False)
-            console.print(f"\n[green]✅ Saved to {save}[/green]")
-
-        if not summary and "offences" in df.columns:
-            console.print(f"\n[dim]{table} | {len(df):,} rows | {int(df['offences'].sum()):,} offences[/dim]")
-
-    except click.ClickException:
-        raise
-    except Exception as e:
-        console.print(f"[bold red]❌ Error:[/bold red] {str(e)}", style="red")
-        raise click.Abort() from e
-
-
 @psni.command(name="hate-crime")
 @click.option(
     "--geography",
@@ -5834,90 +5712,6 @@ def nisra_homelessness_cmd(section, output_format, force_refresh, export, allow_
     emit(data, output_format, export)
 
 
-@nisra.command(name="housing-bulletin")
-@click.option(
-    "--table",
-    default="stock",
-    help="Table to show. Use --list-tables to see the options.",
-)
-@click.option("--list-tables", is_flag=True, help="List available tables and exit")
-@output_options
-@refresh_option
-@click.option("--summary", is_flag=True, help="Show summary statistics instead of full data")
-@allow_fallback_option
-def nisra_housing_bulletin_cmd(table, list_tables, output_format, force_refresh, export, summary, allow_fallback):
-    r"""NI Housing Bulletin (DfC, quarterly).
-
-    \b
-    Quarterly housing statistics from the Department for Communities - social
-    housing starts and completions by tenure, the dwelling stock by tenure and
-    district, the social housing waiting list and allocations (in households
-    and individuals), new dwelling sales and prices, the Affordable Warmth
-    Scheme, and the quarterly homelessness tables (households presenting and
-    accepted as homeless, by reason and by household type).
-
-    \b
-    The homelessness tables are Northern Ireland-wide; the six-monthly
-    LGD-level series is available via `bolster nisra homelessness`.
-
-    Examples:
-        Dwelling stock by tenure and district (default)::
-
-            bolster nisra housing-bulletin
-
-        See what tables are published::
-
-            bolster nisra housing-bulletin --list-tables
-
-        Social housing starts by tenure::
-
-            bolster nisra housing-bulletin --table starts
-
-        New dwelling sales and average prices::
-
-            bolster nisra housing-bulletin --table sales --summary
-
-        Households presenting as homeless, by reason::
-
-            bolster nisra housing-bulletin --table presentations-reason
-
-        Save as JSON::
-
-            bolster nisra housing-bulletin --table waiting-list --format json --export wl.json
-
-    Source:
-        https://www.communities-ni.gov.uk/articles/northern-ireland-housing-bulletin
-    """
-    console = Console()
-
-    if list_tables:
-        console.print("[bold]Available tables:[/bold]")
-        for name in nisra_housing_bulletin.list_tables():
-            console.print(f"   {name}")
-        return
-
-    data = nisra_housing_bulletin.get_latest_data(
-        table=table, force_refresh=force_refresh, allow_fallback=allow_fallback
-    )
-
-    if summary:
-        console.print("\n[bold]Summary:[/bold]")
-        if "financial_year" in data.columns:
-            console.print(f"   Coverage: {data['financial_year'].min()} to {data['financial_year'].max()}")
-        if "lgd" in data.columns:
-            console.print(f"   Districts: {data['lgd'].nunique()}")
-        numeric = data.select_dtypes(include="number")
-        for column in numeric.columns:
-            if "price" in column:
-                console.print(f"   {column}: mean {numeric[column].mean():,.0f}")
-            else:
-                console.print(f"   {column}: total {numeric[column].sum():,.0f}")
-        if not export:
-            return
-
-    emit(data, output_format, export)
-
-
 _SUICIDE_STATISTICS_TABLES = {
     "by-sex": "get_suicides_by_sex",
     "by-sex-and-age": "get_suicides_by_sex_and_age",
@@ -6048,137 +5842,6 @@ def nisra_neet_cmd(table, year, output_format, force_refresh, export):
         if "year" not in data.columns:
             note(f"[yellow]Table '{table}' is a latest-quarter snapshot and cannot be filtered by year[/yellow]")
             return
-        data = data[data["year"] == year]
-        if data.empty:
-            note(f"[yellow]No data found for year {year}[/yellow]")
-            return
-
-    emit(data, output_format, export)
-
-
-@nisra.command(name="workless-households")
-@click.option(
-    "--table",
-    default="northern-ireland",
-    help="Which table to retrieve (default: northern-ireland). Use --list-tables to see all.",
-)
-@click.option("--list-tables", is_flag=True, help="List available tables and exit")
-@click.option("--year", type=int, default=None, help="Filter by year (time series tables only)")
-@output_options
-@refresh_option
-@click.option("--summary", is_flag=True, help="Show a summary instead of the full table")
-def nisra_workless_households_cmd(table, list_tables, year, output_format, force_refresh, export, summary):
-    r"""Working and workless households in Northern Ireland (LFS).
-
-    \b
-    Household-level economic activity from the Labour Force Survey. A household
-    is "work rich" if every working-age adult is in work, "mixed" if some are,
-    and "workless" if none are. This differs from the individual employment
-    rate because it captures how employment is distributed across households.
-
-    \b
-    Tables:
-        northern-ireland          NI quarterly series, 1996-present (default)
-        regional                  All UK regions and nations, 1996-present
-        status                    Latest NI work rich / mixed / workless split
-        household-types           Latest NI households by composition
-        female-activity-children  Female activity rate by number of children
-        female-activity-age       Female activity rate by age and children
-        female-activity-youngest  Female activity rate by age of youngest child
-
-    Examples:
-        NI quarterly series::
-
-            bolster nisra workless-households
-
-        Latest economic status split::
-
-            bolster nisra workless-households --table status
-
-        All UK regions for 2025, saved as JSON::
-
-            bolster nisra workless-households --table regional --year 2025 \
-                --format json --export regions2025.json
-
-    Source:
-        ONS Table C (regional series) and the NISRA quarterly LFS Households
-        workbook: https://www.nisra.gov.uk/statistics/work-pay-and-benefits/labour-force-survey
-    """
-    from rich.console import Console
-
-    console = Console()
-
-    if list_tables:
-        console.print("[bold]Available tables:[/bold]")
-        for name in nisra_workless_households.list_tables():
-            console.print(f"  {name}")
-        return
-
-    data = nisra_workless_households.get_latest_data(table, force_refresh=force_refresh)
-
-    if year is not None:
-        if "year" not in data.columns:
-            note(f"[yellow]Table '{table}' has no year column[/yellow]")
-            return
-        data = data[data["year"] == year]
-        if data.empty:
-            note(f"[yellow]No data found for year {year}[/yellow]")
-            return
-
-    if summary:
-        if "workless_rate" in data.columns:
-            latest = data.dropna(subset=["workless_rate"]).iloc[-1]
-            console.print(f"\n[bold]{latest['period']}[/bold]")
-            console.print(f"  Work rich: {latest['working_rate']:.1f}%")
-            console.print(f"  Mixed:     {latest['mixed_rate']:.1f}%")
-            console.print(f"  Workless:  {latest['workless_rate']:.1f}%")
-        else:
-            console.print(f"\n{data.head(10).to_string(index=False)}")
-        if not export:
-            return
-
-    emit(data, output_format, export)
-
-
-@nisra.command(name="racial-equality")
-@click.option("--indicator", default=None, help="Indicator to retrieve (default: all). Use --list to see them.")
-@click.option("--list", "list_indicators", is_flag=True, help="List the available indicators and exit")
-@click.option("--year", type=int, default=None, help="Only rows whose period starts in this year")
-@output_options
-@refresh_option
-def nisra_racial_equality_cmd(indicator, list_indicators, year, output_format, force_refresh, export):
-    r"""Racial Equality Indicators for Northern Ireland.
-
-    \b
-    Annual indicators monitoring the Racial Equality Strategy 2015-2025:
-    attitudes to minority ethnic communities, belonging, school outcomes by
-    ethnic group, public appointments and police-recorded racist incidents and
-    crimes. Output is one tidy row per figure.
-
-    Examples:
-        List the indicators::
-
-            bolster nisra racial-equality --list
-
-        Self-reported prejudice, 2025 only::
-
-            bolster nisra racial-equality --indicator prejudice --year 2025
-
-        Police-recorded racist incidents and crimes, saved as JSON::
-
-            bolster nisra racial-equality --indicator racist_incidents_crimes \
-                --format json --export racist_crimes.json
-
-    Source:
-        NISRA PxStat (``*REI`` cubes): https://data.nisra.gov.uk/
-    """
-    if list_indicators:
-        click.echo(nisra_racial_equality.list_indicators().to_csv(index=False), nl=False)
-        return
-
-    data = nisra_racial_equality.get_latest_racial_equality_indicators(indicator, force_refresh=force_refresh)
-
-    if year is not None:
         data = data[data["year"] == year]
         if data.empty:
             note(f"[yellow]No data found for year {year}[/yellow]")
@@ -7177,74 +6840,6 @@ def nisra_dental_cmd(view, measure, level, series, output_format, force_refresh,
         return
 
     emit(data, output_format, export, title=f"Dental services ({view})")
-
-
-@nisra.command(name="armed-forces-veterans")
-@click.option(
-    "--table",
-    default="AFV001",
-    show_default=True,
-    help="Table number to show, e.g. AFV001. Use --list-tables to see the catalogue.",
-)
-@click.option("--list-tables", is_flag=True, help="List the full table catalogue and exit")
-@click.option(
-    "--geography",
-    type=click.Choice(["NI", "LGD", "HSCT"], case_sensitive=False),
-    help="Filter to a single geography level (default: all levels available for the table)",
-)
-@output_options
-@refresh_option
-def nisra_armed_forces_veterans_cmd(table, list_tables, geography, output_format, force_refresh, export):
-    r"""Census 2021: UK Armed Forces Veterans for Northern Ireland.
-
-    \b
-    A one-off Census 2021 topic report estimating NI's veteran population by
-    linking the Ministry of Defence's Service Leavers Database against Census
-    records. Published as 138 separate cross-tabulation tables (age, sex,
-    health, housing, employment and more) at NI, LGD and/or HSCT level.
-
-    \b
-    This is a static snapshot — the underlying data will never change, so
-    downloads are cached indefinitely.
-
-    Examples:
-        Headline veteran/non-veteran population (default table)::
-
-            bolster nisra armed-forces-veterans
-
-        See the full table catalogue::
-
-            bolster nisra armed-forces-veterans --list-tables
-
-        A specific table, filtered to one geography level::
-
-            bolster nisra armed-forces-veterans --table AFV009 --geography LGD
-
-        Save as JSON::
-
-            bolster nisra armed-forces-veterans --table AFV001 --format json --export afv001.json
-
-    Source:
-        https://www.nisra.gov.uk/publications/census-2021-uk-armed-forces-veterans-for-northern-ireland
-    """
-    from rich.table import Table
-
-    console = Console()
-
-    if list_tables:
-        catalogue = nisra_armed_forces_veterans.list_tables(force_refresh=force_refresh)
-        table_ui = Table(title="Armed Forces Veterans — Table Catalogue", show_lines=False)
-        table_ui.add_column("Table", style="bold cyan")
-        table_ui.add_column("Title")
-        table_ui.add_column("Geographies", style="dim")
-        for _, row in catalogue.iterrows():
-            table_ui.add_row(str(row["table_number"]), str(row["table_title"]), str(row["geographies"]))
-        console.print(table_ui)
-        return
-
-    data = nisra_armed_forces_veterans.get_table(table, geography=geography, force_refresh=force_refresh)
-
-    emit(data, output_format, export)
 
 
 @nisra.command(name="census-health")
@@ -8363,66 +7958,6 @@ def dfe_further_education_activity_cmd(dataset, output_format, force_refresh, ex
     emit(data, output_format, export)
 
 
-@dfe.command(name="apprenticeships")
-@click.option(
-    "--table",
-    default="A2",
-    show_default=True,
-    help="Table id to show, e.g. A2. Use --list-tables to see the catalogue.",
-)
-@click.option("--list-tables", is_flag=True, help="List the full table catalogue and exit")
-@output_options
-@refresh_option
-def dfe_apprenticeships_cmd(table, list_tables, output_format, force_refresh, export):
-    r"""Higher Level Apprenticeships (HLA) in Higher Education Institutions NI.
-
-    \b
-    Annual DfE bulletin: HLA (Level 6/7 apprenticeship) starts, participants
-    and qualifiers in NI HEIs since 2018/19, published as 29 tables (A =
-    starts, B = participants, C = qualifiers, S = supplementary
-    demographics for the latest year only) -- by provider, sex, age,
-    level, subject, STEM indicator, deprivation quintile, LGD and
-    Parliamentary Constituency.
-
-    Examples:
-        Starts by sex (default table)::
-
-            bolster dfe apprenticeships
-
-        See the full table catalogue::
-
-            bolster dfe apprenticeships --list-tables
-
-        NI-domiciled starts by Local Government District::
-
-            bolster dfe apprenticeships --table A8
-
-        Qualifiers, saved as JSON::
-
-            bolster dfe apprenticeships --table C1 --format json --export qualifiers.json
-
-    Source:
-        https://www.economy-ni.gov.uk/articles/higher-level-apprenticeships-northern-ireland-heis-statistical-fact-sheets
-    """
-    from rich.table import Table
-
-    console = Console()
-
-    if list_tables:
-        catalogue = dfe_higher_level_apprenticeships.list_tables(force_refresh=force_refresh)
-        table_ui = Table(title="Higher Level Apprenticeships — Table Catalogue", show_lines=False)
-        table_ui.add_column("Table", style="bold cyan")
-        table_ui.add_column("Title")
-        for _, row in catalogue.iterrows():
-            table_ui.add_row(str(row["table_id"]), str(row["title"]))
-        console.print(table_ui)
-        return
-
-    data = dfe_higher_level_apprenticeships.get_table(table, force_refresh=force_refresh)
-
-    emit(data, output_format, export)
-
-
 @cli.group(name="dfi")
 def dfi():
     """NI Department for Infrastructure statistics.
@@ -8656,72 +8191,6 @@ def justice_first_time_entrants_cmd(
     emit(data, output_format, export)
 
 
-@justice.command(name="legal-aid")
-@click.option(
-    "--measure",
-    type=click.Choice(list(justice_legal_aid.MEASURES), case_sensitive=False),
-    default="applications_granted",
-    help="Which table to extract (default: applications_granted).",
-)
-@click.option(
-    "--year",
-    type=int,
-    help="Start of the financial year the edition closes, e.g. 2025 for March 2026 (default: latest)",
-)
-@click.option("--list-tables", is_flag=True, help="List the table titles in the bulletin workbooks and exit")
-@output_options
-@refresh_option
-def justice_legal_aid_cmd(measure, year, list_tables, output_format, force_refresh, export):
-    r"""Legal aid statistics for Northern Ireland (applications granted and expenditure).
-
-    \b
-    Annual Department of Justice figures from the Legal Services Agency NI:
-    applications granted and authorised expenditure by category of service
-    (criminal courts, PACE, civil advice and assistance, representation,
-    exceptional funding) on a financial year basis from 2019/20, plus
-    registered providers, solicitor firms and applications granted by local
-    government district and deprivation quintile.
-
-    Examples:
-        Applications granted by category of service and case type::
-
-            bolster justice legal-aid
-
-        Authorised expenditure in pounds::
-
-            bolster justice legal-aid --measure authorised_expenditure
-
-        Applications granted by local government district (2025/26)::
-
-            bolster justice legal-aid --measure applications_by_lgd
-
-        An earlier edition, as JSON::
-
-            bolster justice legal-aid --year 2023 --format json
-
-    Source:
-        https://www.justice-ni.gov.uk/topics/legal-aid-statistics
-    """
-    from rich.console import Console
-
-    console = Console()
-
-    if list_tables:
-        for bulletin in ("annual", "utilisation"):
-            console.print(f"[bold]{bulletin}[/bold]")
-            for title in justice_legal_aid.list_tables(bulletin, year=year, force_refresh=force_refresh):
-                console.print(f"   {title}")
-        return
-
-    data = justice_legal_aid.get_latest_data(measure, year=year, force_refresh=force_refresh)
-
-    if data.empty:
-        note("[yellow]No data returned[/yellow]")
-        return
-
-    emit(data, output_format, export)
-
-
 _YOUTH_ENGAGEMENT_DATASETS = {
     "referrals": "get_referral_outcomes",
     "referrals-gender": "get_referral_outcomes_by_gender",
@@ -8889,103 +8358,6 @@ def justice_nicts_quarterly_cmd(
             return
 
     emit(data, output_format, export)
-
-
-@justice.command(name="pbni-caseload")
-@click.option(
-    "--frequency",
-    type=click.Choice(["annual", "quarterly"], case_sensitive=False),
-    default="annual",
-    help="Publication cadence (default: annual)",
-)
-@click.option(
-    "--dimension",
-    default="caseload",
-    help="Breakdown to show, or 'all'. Use --list-dimensions to see the options.",
-)
-@click.option("--list-dimensions", is_flag=True, help="List available dimensions and exit")
-@output_options
-@refresh_option
-@click.option("--summary", is_flag=True, help="Show summary statistics instead of full data")
-def justice_pbni_caseload_cmd(frequency, dimension, list_dimensions, output_format, force_refresh, export, summary):
-    r"""PBNI: Probation Board NI caseload statistics.
-
-    \b
-    Snapshots of everyone under probation supervision in Northern Ireland -
-    caseload and service-user counts, order types, demographics, ACE/PPANI/SROSH
-    risk assessments, and victims registered with the Victim Information Scheme.
-    Annual bulletins run from 2022; quarterly bulletins from 2024.
-
-    Examples:
-        Annual caseload headline series::
-
-            bolster justice pbni-caseload
-
-        Quarterly series::
-
-            bolster justice pbni-caseload --frequency quarterly
-
-        See what breakdowns are published::
-
-            bolster justice pbni-caseload --list-dimensions
-
-        Order types held by service users::
-
-            bolster justice pbni-caseload --dimension order_type
-
-        Save as CSV::
-
-            bolster justice pbni-caseload --export pbni.csv
-
-    Source:
-        https://www.gov.uk/government/statistics/probation-board-ni-annual-caseload
-    """
-    from rich.console import Console
-
-    console = Console()
-
-    try:
-        if list_dimensions:
-            console.print(f"[bold]{frequency.capitalize()} dimensions:[/bold]")
-            for name in justice_pbni.list_dimensions(frequency):
-                console.print(f"   {name}")
-            return
-
-        with console.status(f"[bold green]Downloading PBNI {frequency} caseload data..."):
-            data = justice_pbni.get_latest_data(dimension=dimension, frequency=frequency, force_refresh=force_refresh)
-
-        if isinstance(data, dict):
-            console.print("[green]PBNI caseload data retrieved successfully[/green]")
-            for name, frame in data.items():
-                console.print(f"\n[bold cyan]{name}[/bold cyan] ({len(frame)} rows)")
-                click.echo(frame.to_csv(index=False), nl=False)
-            return
-
-        console.print("[green]PBNI caseload data retrieved successfully[/green]")
-        console.print(f"[cyan]Frequency: {frequency} | Dimension: {dimension} | Rows: {len(data)}[/cyan]")
-
-        if summary and dimension == "caseload":
-            latest = data.iloc[-1]
-            first = data.iloc[0]
-            change = latest["caseload"] - first["caseload"]
-            console.print("\n[bold]Summary:[/bold]")
-            console.print(f"   Coverage: {first['date']:%Y-%m-%d} to {latest['date']:%Y-%m-%d}")
-            console.print(f"   Latest caseload: {int(latest['caseload']):,}")
-            console.print(f"   Latest service users: {int(latest['service_users']):,}")
-            console.print(f"   Orders per service user: {latest['caseload'] / latest['service_users']:.2f}")
-            console.print(f"   Change over period: {change:+,}")
-            if not export:
-                return
-
-        emit(data, output_format, export)
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - Try again with --force-refresh to bypass cache")
-        console.print("   - Use --list-dimensions to check the dimension name")
-        raise click.Abort() from e
 
 
 @justice.command(name="pps-statistical-bulletin")

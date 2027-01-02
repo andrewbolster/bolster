@@ -1,6 +1,7 @@
 """Dataset specs for `bolster psni`."""
 
 from bolster.cli_spec import Choice, Dataset, Time
+from bolster.data_sources.psni import motoring_offences as psni_motoring_offences
 from bolster.data_sources.psni.breath_tests import (
     get_annual_by_reason,
     get_annual_by_result,
@@ -87,5 +88,12 @@ SPECS = (
         ),
         help="PSNI Security Situation Statistics.",
         source="https://www.psni.police.uk/official-statistics/security-situation-statistics",
+    ),
+    Dataset(
+        "motoring-offences",
+        psni_motoring_offences.get_latest_data,
+        time=Time(),
+        lists={"tables": psni_motoring_offences.list_tables},
+        help="PSNI Motoring Offences Statistics.",
     ),
 )

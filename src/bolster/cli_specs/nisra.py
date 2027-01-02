@@ -1,6 +1,6 @@
 """Dataset specs for `bolster nisra`."""
 
-from bolster.cli_spec import Choice, Dataset, Filter, Time, accessors
+from bolster.cli_spec import Choice, Dataset, Filter, Param, Time, accessors
 from bolster.data_sources.health_ni.diagnostic_waiting_times import get_latest_diagnostic_waiting_times
 from bolster.data_sources.health_ni.direct_payments import get_by_client_group, get_by_trust
 from bolster.data_sources.health_ni.health_visiting_reviews import (
@@ -16,10 +16,14 @@ from bolster.data_sources.health_ni.hospital_activity import (
     get_theatre_usage,
 )
 from bolster.data_sources.nisra import annual_business_inquiry as nisra_annual_business_inquiry
+from bolster.data_sources.nisra import armed_forces_veterans as nisra_armed_forces_veterans
+from bolster.data_sources.nisra import housing_bulletin as nisra_housing_bulletin
 from bolster.data_sources.nisra import housing_stock as nisra_housing_stock
+from bolster.data_sources.nisra import racial_equality_indicators as nisra_racial_equality_indicators
 from bolster.data_sources.nisra import respect_index as nisra_respect_index
 from bolster.data_sources.nisra import suicide_statistics
 from bolster.data_sources.nisra import work_quality as nisra_work_quality
+from bolster.data_sources.nisra import workless_households as nisra_workless_households
 from bolster.data_sources.nisra.births import get_latest_births
 from bolster.data_sources.nisra.business_register import get_latest_data
 from bolster.data_sources.nisra.census_tenure import get_household_tenure_by_lgd, get_household_tenure_history
@@ -353,7 +357,7 @@ SPECS = (
         help="NISRA public expenditure — NI Executive spending by department and spending area.",
         source="https://www.nisra.gov.uk/statistics/business-economy-and-trade/ni-executive-spending",
     ),
-    Dataset("pxstat-describe", describe, help="Describe one NISRA PxStat matrix."),
+    Dataset("pxstat-describe", describe, arguments=("matrix",), help="Describe one NISRA PxStat matrix."),
     Dataset(
         "quarterly-employment-survey",
         get_latest_qes,
@@ -505,5 +509,35 @@ SPECS = (
         filters=(Filter("indicator", "indicator"),),
         help="NISRA Work Quality Statistics for Northern Ireland.",
         source="https://www.nisra.gov.uk/statistics/labour-market-and-social-welfare/work-quality",
+    ),
+    Dataset(
+        "housing-bulletin",
+        nisra_housing_bulletin.get_latest_data,
+        lists={"tables": nisra_housing_bulletin.list_tables},
+        help="NI Housing Bulletin (DfC, quarterly).",
+        source="https://www.communities-ni.gov.uk/articles/northern-ireland-housing-bulletin",
+    ),
+    Dataset(
+        "racial-equality",
+        nisra_racial_equality_indicators.get_latest_racial_equality_indicators,
+        time=Time(),
+        lists={"indicators": nisra_racial_equality_indicators.list_indicators},
+        help="Racial Equality Indicators for Northern Ireland.",
+    ),
+    Dataset(
+        "workless-households",
+        nisra_workless_households.get_latest_data,
+        time=Time(),
+        lists={"tables": nisra_workless_households.list_tables},
+        help="Working and workless households in Northern Ireland (LFS).",
+    ),
+    Dataset(
+        "armed-forces-veterans",
+        nisra_armed_forces_veterans.get_table,
+        choices=(Choice("geography", ["NI", "LGD", "HSCT"]),),
+        params=(Param("table", "table_number", default="AFV001"),),
+        lists={"tables": nisra_armed_forces_veterans.list_tables},
+        help="Census 2021: UK Armed Forces Veterans for Northern Ireland.",
+        source="https://www.nisra.gov.uk/publications/census-2021-uk-armed-forces-veterans-for-northern-ireland",
     ),
 )

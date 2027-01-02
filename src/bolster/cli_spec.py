@@ -125,9 +125,21 @@ class Filter:
 
 
 @dataclass(frozen=True)
+class Param:
+    """An option forwarded to a loader parameter of a different name (``--table`` -> ``table_number``)."""
+
+    option: str
+    param: str
+    type: Any = None
+    default: Any = None
+    help: str | None = None
+
+
+@dataclass(frozen=True)
 class Dataset:
     """Everything the CLI needs to know about one dataset.
 
+    ``arguments`` names loader parameters that are positional (``bolster translink find-stop QUERY``).
     ``notice`` is shown on stderr every time the command runs (safe-reporting guidance, provisional-data warnings).
     """
 
@@ -137,6 +149,8 @@ class Dataset:
     time: Time | None = None
     release: Release | None = None
     filters: tuple[Filter, ...] = ()
+    params: tuple[Param, ...] = ()
+    arguments: tuple[str, ...] = ()
     lists: Mapping[str, Callable[..., Any]] = field(default_factory=dict)
     dispatch: Callable[[Mapping[str, str]], Callable[..., Any]] | None = None
     also: tuple[Callable[..., Any], ...] = ()
@@ -250,15 +264,16 @@ def _handled(ds: Dataset) -> set[str]:
         if ds.time.param:
             names.add(ds.time.param)
     names |= {f.option.replace("-", "_") for f in ds.filters}
+    names |= {q.param for q in ds.params}
     names |= {c.option.replace("-", "_") for c in ds.choices}
     return names
 
 
-def _derived_options(ds: Dataset) -> tuple[list[click.Option], dict[str, set[str]]]:
+def _derived_options(ds: Dataset) -> tuple[list[click.Parameter], dict[str, set[str]]]:
     """Options taken from the loaders' signatures, plus which functions accept each."""
     handled = _handled(ds)
     fns = ds.functions()
-    options: dict[str, click.Option] = {}
+    options: dict[str, click.Parameter] = {}
     accepts: dict[str, set[str]] = {}
     for fn in fns:
         hints, helps = _hints(fn), _arg_help(fn)
@@ -273,6 +288,9 @@ def _derived_options(ds: Dataset) -> tuple[list[click.Option], dict[str, set[str
                 continue
             ctype, is_flag, multiple = _click_type(ann)
             required = p.default is inspect.Parameter.empty
+            if pname in ds.arguments:
+                options[pname] = click.Argument([pname], type=ctype, required=required, nargs=-1 if multiple else 1)
+                continue
             default = None if required or p.default is None else p.default
             kwargs: dict[str, Any] = {"help": helps.get(pname), "cls": ToolingOption, "role": None}
             if is_flag:
@@ -335,6 +353,19 @@ def _option_params(ds: Dataset) -> tuple[list[click.Parameter], dict[str, set[st
                 help="Which published edition to read: a year or YYYY-MM, 'latest' (default)"
                 + (" or 'all'." if ds.release.everything else "."),
                 role=ROLE_PERIOD,
+            )
+        )
+    for q in ds.params:
+        hints = {}
+        for fn in ds.functions():
+            hints = _hints(fn)
+            if q.param in hints:
+                break
+        ctype = q.type or _click_type(hints.get(q.param, str))[0]
+        doc = next((h for fn in ds.functions() if (h := _arg_help(fn).get(q.param))), None)
+        params.append(
+            _make_option(
+                [_kebab(q.option), q.option.replace("-", "_")], type=ctype, default=q.default, help=q.help or doc
             )
         )
     for f in ds.filters:
@@ -513,6 +544,8 @@ def _fetch(ds: Dataset, kw: Mapping[str, Any], force_refresh: bool, ctx: click.C
     for c in ds.choices:
         if c.param:
             values[c.param] = chosen[c.option.replace("-", "_")]
+    for q in ds.params:
+        values[q.param] = kw.get(q.option.replace("-", "_"))
     if ds.release and kw.get("release") not in (None, LATEST):
         if kw["release"] == ALL:
             if not ds.release.everything:
