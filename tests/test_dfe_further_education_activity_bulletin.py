@@ -459,14 +459,16 @@ class TestCli:
         url_patch, download_patch = serve()
         with url_patch, download_patch:
             result = CliRunner().invoke(
-                cli, ["dfe", "further-education-activity", "--dataset", dataset, "--force-refresh"]
+                cli, ["dfe", "further-education-activity", "--format", "csv", "--dataset", dataset, "--force-refresh"]
             )
         assert result.exit_code == 0, result.output
         assert "academic_year" in result.output
 
     def test_missing_workbook_aborts(self):
         with patch.object(fea, "get_bulletin_url", side_effect=DfEDataNotFoundError("none")):
-            result = CliRunner().invoke(cli, ["dfe", "further-education-activity", "--dataset", "college-performance"])
+            result = CliRunner().invoke(
+                cli, ["dfe", "further-education-activity", "--format", "csv", "--dataset", "college-performance"]
+            )
         assert result.exit_code != 0
 
 

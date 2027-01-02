@@ -280,7 +280,7 @@ class TestNisraDimensionFlag:
         runner = CliRunner()
         result = runner.invoke(cli, ["nisra", "labour-market", "--help"])
         assert result.exit_code == 0
-        assert "--dimension" in result.output
+        assert "--by" in result.output
 
     def test_composite_index_dimension_flag(self):
         runner = CliRunner()
@@ -292,7 +292,7 @@ class TestNisraDimensionFlag:
         runner = CliRunner()
         result = runner.invoke(cli, ["nisra", "wellbeing", "--help"])
         assert result.exit_code == 0
-        assert "--dimension" in result.output
+        assert "--by" in result.output
 
     def test_registrar_general_dimension_flag(self):
         runner = CliRunner()
@@ -300,34 +300,9 @@ class TestNisraDimensionFlag:
         assert result.exit_code == 0
         assert "--dimension" in result.output
 
-    def test_labour_market_table_flag_hidden(self):
-        """--table should be hidden (not appear in --help)."""
-        runner = CliRunner()
-        result = runner.invoke(cli, ["nisra", "labour-market", "--help"])
-        assert "--table" not in result.output
-
-    def test_wellbeing_metric_flag_hidden(self):
-        """--metric should be hidden (not appear in --help)."""
-        runner = CliRunner()
-        result = runner.invoke(cli, ["nisra", "wellbeing", "--help"])
-        assert "--metric" not in result.output
-
 
 class TestDeprecatedDimensionAliases:
     """Test that deprecated --table/--metric aliases warn and forward to --dimension."""
-
-    def test_labour_market_deprecated_table_warns(self):
-        """--table on nisra labour-market emits deprecation warning."""
-        runner = CliRunner()
-        with patch("bolster.data_sources.nisra.labour_market.get_latest_employment") as mock:
-            import pandas as pd
-
-            mock.return_value = pd.DataFrame(
-                {"quarter_period": ["2024Q4"], "age_group": ["All"], "sex": ["All"], "percentage": [70.0]}
-            )
-            result = runner.invoke(cli, ["nisra", "labour-market", "--table", "employment"])
-        assert "deprecated" in result.output.lower()
-        assert "--dimension" in result.output
 
     def test_composite_index_deprecated_table_warns(self):
         """--table on nisra composite-index emits deprecation warning."""
@@ -337,17 +312,6 @@ class TestDeprecatedDimensionAliases:
 
             mock.return_value = pd.DataFrame({"date": ["2024-01-01"], "ni_index": [100.0]})
             result = runner.invoke(cli, ["nisra", "composite-index", "--table", "indices"])
-        assert "deprecated" in result.output.lower()
-        assert "--dimension" in result.output
-
-    def test_wellbeing_deprecated_metric_warns(self):
-        """--metric on nisra wellbeing emits deprecation warning."""
-        runner = CliRunner()
-        with patch("bolster.data_sources.nisra.wellbeing.get_latest_personal_wellbeing") as mock:
-            import pandas as pd
-
-            mock.return_value = pd.DataFrame({"year": ["2024/25"], "measure": ["Life satisfaction"], "mean": [7.5]})
-            result = runner.invoke(cli, ["nisra", "wellbeing", "--metric", "personal"])
         assert "deprecated" in result.output.lower()
         assert "--dimension" in result.output
 
@@ -482,8 +446,10 @@ class TestNisraCommandsMatchTheirModules:
         import pandas as pd
 
         frames = {"hsct": pd.DataFrame({"year": [2023], "deaths": [1]}), "lgd": pd.DataFrame({"year": [2023]})}
-        with patch("bolster.cli.nisra_drug_related_deaths.get_latest_drug_related_deaths", return_value=frames) as get:
-            result = CliRunner().invoke(cli, ["nisra", "drug-related-deaths", "--dimension", "all"])
+        with patch(
+            "bolster.data_sources.nisra.drug_related_deaths.get_latest_drug_related_deaths", return_value=frames
+        ) as get:
+            result = CliRunner().invoke(cli, ["nisra", "drug-related-deaths", "--by", "all", "--format", "csv"])
 
         assert result.exit_code == 0, result.output
         get.assert_called_once()
@@ -523,7 +489,7 @@ class TestNisraPopulationCommand:
         import pandas as pd
 
         frame = pd.DataFrame({"year": [2025], "population": [100], "area_name": ["Belfast"]})
-        with patch("bolster.cli.nisra_population.get_latest_population", return_value=frame) as get:
+        with patch("bolster.data_sources.nisra.population.get_latest_population", return_value=frame) as get:
             result = CliRunner().invoke(cli, ["nisra", "population", "--area", "Local Government Districts"])
 
         assert result.exit_code == 0, result.output
@@ -542,12 +508,20 @@ class TestAllowFallbackFlag:
         ),
         (
             ["nisra", "housing-stock"],
-            "bolster.cli.nisra_housing_stock.get_latest_housing_stock",
+            "bolster.data_sources.nisra.housing_stock.get_latest_housing_stock",
             {"year": [2026], "total": [1]},
         ),
         (["nisra", "homelessness"], "bolster.cli.nisra_homelessness.get_latest_data", {"year": ["2025/26"]}),
-        (["nisra", "housing-bulletin"], "bolster.cli.nisra_housing_bulletin.get_latest_data", {"lgd": ["Belfast"]}),
-        (["nisra", "work-quality"], "bolster.cli.nisra_work_quality.get_latest_work_quality", {"year": [2025]}),
+        (
+            ["nisra", "housing-bulletin"],
+            "bolster.data_sources.nisra.housing_bulletin.get_latest_data",
+            {"lgd": ["Belfast"]},
+        ),
+        (
+            ["nisra", "work-quality"],
+            "bolster.data_sources.nisra.work_quality.get_latest_work_quality",
+            {"year": [2025]},
+        ),
     ]
 
     @pytest.mark.parametrize(("command", "target", "frame"), CASES)

@@ -188,7 +188,7 @@ class TestCli:
     )
     def test_datasets_csv(self, dataset, fixture):
         with patch(_PATCH, return_value=fixture()):
-            result = CliRunner().invoke(cli, ["dfe", "apprenticeships-ni", "--dataset", dataset])
+            result = CliRunner().invoke(cli, ["dfe", "apprenticeships-ni", "--format", "csv", "--table", dataset])
         assert result.exit_code == 0, result.output
         assert "year" in result.output or "academic_year" in result.output
 
@@ -196,21 +196,24 @@ class TestCli:
         out = tmp_path / "o.json"
         with patch(_PATCH, return_value=aa_fixture()):
             result = CliRunner().invoke(
-                cli, ["dfe", "apprenticeships-ni", "--dataset", "assembly-area", "--save", str(out)]
+                cli, ["dfe", "apprenticeships-ni", "--format", "csv", "--table", "assembly-area", "--export", str(out)]
             )
             assert result.exit_code == 0, result.output
             assert out.read_text().startswith("[")
             csv_out = tmp_path / "o.csv"
-            CliRunner().invoke(cli, ["dfe", "apprenticeships-ni", "--dataset", "assembly-area", "--save", str(csv_out)])
+            CliRunner().invoke(
+                cli,
+                ["dfe", "apprenticeships-ni", "--format", "csv", "--table", "assembly-area", "--export", str(csv_out)],
+            )
             assert csv_out.read_text().startswith("year")
             result = CliRunner().invoke(
-                cli, ["dfe", "apprenticeships-ni", "--dataset", "assembly-area", "--format", "json"]
+                cli, ["dfe", "apprenticeships-ni", "--format", "csv", "--table", "assembly-area", "--format", "json"]
             )
             assert result.output.lstrip().startswith("[") or "[" in result.output
 
     def test_error_aborts(self):
         with patch(_PATCH, side_effect=PxStatError("nope")):
-            result = CliRunner().invoke(cli, ["dfe", "apprenticeships-ni"])
+            result = CliRunner().invoke(cli, ["dfe", "apprenticeships-ni", "--format", "csv"])
         assert result.exit_code != 0
 
 

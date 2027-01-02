@@ -69,10 +69,14 @@ SPECS = (
             ),
         ),
         filters=(
-            Filter("category", "category"),
-            Filter("series", "series"),
+            Filter("category", "category", list=dfc_gambling_licensing.list_categories),
+            Filter("series", "series", list=dfc_gambling_licensing.list_series),
         ),
-        release=Release("release_year"),
+        release=Release(
+            "release_year",
+            list=dfc_gambling_licensing.list_releases,
+            everything=dfc_gambling_licensing.get_all_releases,
+        ),
         help="Northern Ireland gambling licensing and industry data.",
         source="https://www.communities-ni.gov.uk/topics/betting-gaming-lotteries-and-amusements",
     ),

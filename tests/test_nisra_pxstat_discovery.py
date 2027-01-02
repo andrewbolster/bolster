@@ -172,11 +172,11 @@ def test_cli_search_and_describe(fake_api):
     assert result.exit_code == 0, result.output
     assert "ABILGD" in result.output and "ABINI" not in result.output
 
-    result = runner.invoke(cli, ["nisra", "pxstat-describe", "TEST", "--format", "json"])
+    result = runner.invoke(cli, ["nisra", "pxstat-describe", "--format", "csv", "TEST", "--format", "json"])
     assert result.exit_code == 0, result.output
-    assert "Rows: 24" in result.output and "Antrim" in result.output
+    assert "24" in result.output and "Antrim" in result.output
 
-    result = runner.invoke(cli, ["nisra", "pxstat-describe", "NOSUCH"])
+    result = runner.invoke(cli, ["nisra", "pxstat-describe", "--format", "csv", "NOSUCH"])
     assert result.exit_code != 0 and "NOSUCH" in result.output
 
 

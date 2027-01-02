@@ -325,16 +325,16 @@ class TestCli:
         return patched
 
     def _run(self, *args):
-        return CliRunner().invoke(cli, ["nisra", "research-development", *args])
+        return CliRunner().invoke(cli, ["nisra", "research-development", "--format", "csv", *args])
 
     def test_default_table(self):
         result = self._run()
         assert result.exit_code == 0, result.output
-        assert "retrieved successfully" in result.output
+        assert "year,sector" in result.output
 
     @pytest.mark.parametrize("table", ["gerd", "sector", "lgd", "employment", "indicator"])
     def test_every_table(self, table):
-        result = self._run("--table", table, "--year", "all")
+        result = self._run("--table", table, "--period", "all")
         assert result.exit_code == 0, result.output
 
     def test_csv_and_json(self):
@@ -344,20 +344,20 @@ class TestCli:
 
     def test_save_csv_and_json(self, tmp_path):
         csv_path = tmp_path / "rd.csv"
-        assert self._run("--save", str(csv_path)).exit_code == 0
+        assert self._run("--export", str(csv_path)).exit_code == 0
         assert pd.read_csv(csv_path)["year"].eq(2025).all()
         json_path = tmp_path / "rd.json"
-        assert self._run("--save", str(json_path)).exit_code == 0
+        assert self._run("--export", str(json_path)).exit_code == 0
         assert json.loads(json_path.read_text())[0]["year"] == 2025
 
     def test_bad_year(self):
-        assert self._run("--year", "soon").exit_code != 0
+        assert self._run("--period", "soon").exit_code != 0
 
     def test_year_not_published(self):
-        assert self._run("--year", "1999").exit_code != 0
+        assert self._run("--period", "1999").exit_code != 0
 
     def test_numeric_year(self):
-        assert self._run("--year", "2024").exit_code == 0
+        assert self._run("--period", "2024").exit_code == 0
 
     def test_error_aborts(self, monkeypatch):
         monkeypatch.setattr(rd, "read_dataset", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))

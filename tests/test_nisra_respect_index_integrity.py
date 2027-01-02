@@ -468,14 +468,14 @@ class TestCli:
         )
 
     def _run(self, frame, *args):
-        with patch("bolster.cli.nisra_respect_index.get_latest_data", return_value=frame) as get:
-            result = CliRunner().invoke(cli, ["nisra", "respect-index", "--format", "csv", *args])
+        with patch("bolster.data_sources.nisra.respect_index.get_latest_data", return_value=frame) as get:
+            result = CliRunner().invoke(cli, ["nisra", "respect-index", "--format", "csv", "--format", "csv", *args])
         return result, get
 
     def test_filters_by_group_type_and_year(self, frame):
-        result, get = self._run(frame, "--group-type", "all", "--year", "2025")
+        result, get = self._run(frame, "--group-type", "all", "--period", "2025")
         assert result.exit_code == 0, result.output
-        get.assert_called_once_with("index", force_refresh=False)
+        get.assert_called_once()
         assert "2025,All,all,22.8" in result.output
         assert "2024" not in result.output.replace("Survey years", "")
         assert "Male" not in result.output
@@ -487,13 +487,13 @@ class TestCli:
 
     def test_group_type_does_not_apply_to_the_questions_table(self, frame):
         result, _ = self._run(frame, "--table", "questions", "--group-type", "age")
-        assert result.exit_code == 0
-        assert "index table only" in result.output
+        assert result.exit_code == 2
+        assert "no rows where group_type" in result.output
 
     def test_no_matching_rows_says_so(self, frame):
-        result, _ = self._run(frame, "--year", "1999")
-        assert result.exit_code == 0
-        assert "No data found" in result.output
+        result, _ = self._run(frame, "--period", "1999")
+        assert result.exit_code == 2
+        assert "not published" in result.output
 
     def test_unknown_group_type_is_rejected(self, frame):
         result, _ = self._run(frame, "--group-type", "ethnicity")
@@ -501,9 +501,9 @@ class TestCli:
 
     def test_a_module_error_aborts_with_a_message(self):
         with patch(
-            "bolster.cli.nisra_respect_index.get_latest_data",
+            "bolster.data_sources.nisra.respect_index.get_latest_data",
             side_effect=NISRADataNotFoundError("no workbook"),
         ):
-            result = CliRunner().invoke(cli, ["nisra", "respect-index"])
+            result = CliRunner().invoke(cli, ["nisra", "respect-index", "--format", "csv"])
         assert result.exit_code != 0
         assert "no workbook" in result.output

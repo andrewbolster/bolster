@@ -162,22 +162,26 @@ class TestCli:
     @pytest.mark.parametrize(("dataset", "text"), [("trust", TRUST_CSV), ("client-group", GROUP_CSV)])
     def test_datasets_csv(self, serve, dataset, text):
         serve(text)
-        result = CliRunner().invoke(cli, ["nisra", "direct-payments", "--dataset", dataset])
+        result = CliRunner().invoke(cli, ["nisra", "direct-payments", "--format", "csv", "--table", dataset])
         assert result.exit_code == 0, result.output
         assert "quarter_end" in result.output
 
     def test_json_and_save(self, serve, tmp_path):
         serve(TRUST_CSV)
-        as_json = CliRunner().invoke(cli, ["nisra", "direct-payments", "--format", "json"])
-        saved_json = CliRunner().invoke(cli, ["nisra", "direct-payments", "--save", str(tmp_path / "o.json")])
-        saved_csv = CliRunner().invoke(cli, ["nisra", "direct-payments", "--save", str(tmp_path / "o.csv")])
+        as_json = CliRunner().invoke(cli, ["nisra", "direct-payments", "--format", "csv", "--format", "json"])
+        saved_json = CliRunner().invoke(
+            cli, ["nisra", "direct-payments", "--format", "csv", "--export", str(tmp_path / "o.json")]
+        )
+        saved_csv = CliRunner().invoke(
+            cli, ["nisra", "direct-payments", "--format", "csv", "--export", str(tmp_path / "o.csv")]
+        )
         assert as_json.exit_code == saved_json.exit_code == saved_csv.exit_code == 0
         assert "BHSCT" in (tmp_path / "o.json").read_text()
         assert "BHSCT" in (tmp_path / "o.csv").read_text()
 
     def test_error_aborts(self):
         with patch(f"{_MOD}.list_dated_publications", side_effect=NISRADataNotFoundError("none")):
-            result = CliRunner().invoke(cli, ["nisra", "direct-payments"])
+            result = CliRunner().invoke(cli, ["nisra", "direct-payments", "--format", "csv"])
         assert result.exit_code != 0
 
 

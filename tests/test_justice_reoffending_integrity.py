@@ -498,7 +498,7 @@ class TestCli:
 
         from bolster.cli import cli
 
-        result = CliRunner().invoke(cli, ["justice", "reoffending", "--help"])
+        result = CliRunner().invoke(cli, ["justice", "reoffending", "--format", "csv", "--help"])
         assert result.exit_code == 0
-        for option in ("--dataset", "--cohort", "--format", "--summary"):
+        for option in ("--table", "--cohort", "--format", "--summary"):
             assert option in result.output

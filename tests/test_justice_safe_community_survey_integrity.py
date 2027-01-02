@@ -658,21 +658,23 @@ class TestCli:
         "dataset", ["victimisation", "victimisation-ci", "reporting", "worry", "confidence", *PERCEPTION_IDS]
     )
     def test_datasets_csv(self, workbook, dataset):
-        result = CliRunner().invoke(cli, ["justice", "safe-community-survey", "--dataset", dataset])
+        result = CliRunner().invoke(cli, ["justice", "safe-community-survey", "--format", "csv", "--dataset", dataset])
         assert result.exit_code == 0, result.output
         assert "indicator_code" in result.output
 
     def test_json_and_save(self, workbook, tmp_path):
-        result = CliRunner().invoke(cli, ["justice", "safe-community-survey", "--format", "json"])
+        result = CliRunner().invoke(cli, ["justice", "safe-community-survey", "--format", "csv", "--format", "json"])
         assert result.exit_code == 0 and '"pct"' in result.output
         for name in ("out.json", "out.csv"):
             target = tmp_path / name
-            result = CliRunner().invoke(cli, ["justice", "safe-community-survey", "--save", str(target)])
+            result = CliRunner().invoke(
+                cli, ["justice", "safe-community-survey", "--format", "csv", "--save", str(target)]
+            )
             assert result.exit_code == 0 and target.exists()
 
     def test_error_aborts(self):
         with patch.object(scs, "get_victimisation_series", side_effect=SafeCommunitySurveyNotFoundError("down")):
-            result = CliRunner().invoke(cli, ["justice", "safe-community-survey"])
+            result = CliRunner().invoke(cli, ["justice", "safe-community-survey", "--format", "csv"])
         assert result.exit_code != 0
 
 

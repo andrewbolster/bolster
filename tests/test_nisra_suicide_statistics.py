@@ -935,7 +935,9 @@ class TestCli:
 
     def test_csv_with_guidance_pointer_and_year(self, monkeypatch):
         seen = self._patch(monkeypatch)
-        out = CliRunner().invoke(cli, ["nisra", "suicide-statistics", "--year", "2025", "--force-refresh"])
+        out = CliRunner().invoke(
+            cli, ["nisra", "suicide-statistics", "--format", "csv", "--period", "2025", "--force-refresh"]
+        )
         assert out.exit_code == 0
         assert "262.0" in out.output
         assert "Samaritans" in out.output and "Lifeline" in out.output
@@ -943,14 +945,16 @@ class TestCli:
 
     def test_json_and_table_choice(self, monkeypatch):
         self._patch(monkeypatch, "get_suicides_by_lgd")
-        out = CliRunner().invoke(cli, ["nisra", "suicide-statistics", "--table", "by-lgd", "--format", "json"])
+        out = CliRunner().invoke(
+            cli, ["nisra", "suicide-statistics", "--format", "csv", "--table", "by-lgd", "--format", "json"]
+        )
         assert out.exit_code == 0 and '"suicides"' in out.output
 
     @pytest.mark.parametrize("name", ["o.csv", "o.json"])
     def test_save(self, monkeypatch, tmp_path, name):
         self._patch(monkeypatch)
         target = tmp_path / name
-        out = CliRunner().invoke(cli, ["nisra", "suicide-statistics", "--save", str(target)])
+        out = CliRunner().invoke(cli, ["nisra", "suicide-statistics", "--format", "csv", "--export", str(target)])
         assert out.exit_code == 0 and target.exists()
 
     def test_every_table_choice_names_a_function(self):
@@ -964,7 +968,7 @@ class TestCli:
             raise NISRADataNotFoundError("Table 8 is [empty]")
 
         monkeypatch.setattr(ss, "get_hsc_trust_rates", boom)
-        out = CliRunner().invoke(cli, ["nisra", "suicide-statistics", "--table", "hsc-trust-rates"])
+        out = CliRunner().invoke(cli, ["nisra", "suicide-statistics", "--format", "csv", "--table", "hsc-trust-rates"])
         assert out.exit_code != 0
         assert "[empty]" in out.output
 

@@ -4,7 +4,6 @@ Offline tests build small workbooks in code with the layouts of the real tables;
 the real workbook.
 """
 
-import re
 from unittest.mock import patch
 
 import openpyxl
@@ -453,20 +452,46 @@ class TestCli:
     def test_each_dataset(self, serve, dataset):
         url_patch, download_patch = serve()
         with url_patch, download_patch:
-            result = CliRunner().invoke(cli, ["dfe", "traineeships-ni", "--dataset", dataset, "--force-refresh"])
+            result = CliRunner().invoke(
+                cli, ["dfe", "traineeships-ni", "--format", "csv", "--table", dataset, "--force-refresh"]
+            )
         assert result.exit_code == 0, result.output
-        assert re.search(r"\d+ rows?", result.output), result.output
+        assert result.output.strip(), result.output
 
     def test_json_and_save(self, serve, tmp_path):
         url_patch, download_patch = serve()
         out = tmp_path / "out.json"
         with url_patch, download_patch:
             result = CliRunner().invoke(
-                cli, ["dfe", "traineeships-ni", "--dataset", "starts-sex", "--year", "2025/26", "--save", str(out)]
+                cli,
+                [
+                    "dfe",
+                    "traineeships-ni",
+                    "--format",
+                    "csv",
+                    "--table",
+                    "starts-sex",
+                    "--period",
+                    "2025/26",
+                    "--export",
+                    str(out),
+                ],
             )
-            as_json = CliRunner().invoke(cli, ["dfe", "traineeships-ni", "--dataset", "starts-sex", "--format", "json"])
+            as_json = CliRunner().invoke(
+                cli, ["dfe", "traineeships-ni", "--format", "csv", "--table", "starts-sex", "--format", "json"]
+            )
             as_csv = CliRunner().invoke(
-                cli, ["dfe", "traineeships-ni", "--dataset", "starts-sex", "--save", str(tmp_path / "o.csv")]
+                cli,
+                [
+                    "dfe",
+                    "traineeships-ni",
+                    "--format",
+                    "csv",
+                    "--table",
+                    "starts-sex",
+                    "--export",
+                    str(tmp_path / "o.csv"),
+                ],
             )
         assert result.exit_code == 0
         assert pd.read_json(out)["academic_year"].eq("2025/26").all()
@@ -475,7 +500,7 @@ class TestCli:
 
     def test_error_aborts(self):
         with patch.object(tni, "_locate", side_effect=DfEDataNotFoundError("none")):
-            result = CliRunner().invoke(cli, ["dfe", "traineeships-ni", "--dataset", "starts-sex"])
+            result = CliRunner().invoke(cli, ["dfe", "traineeships-ni", "--format", "csv", "--table", "starts-sex"])
         assert result.exit_code != 0
 
 

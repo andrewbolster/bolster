@@ -1,5 +1,7 @@
 """Dataset specs for `bolster nisra`."""
 
+import pandas as pd
+
 from bolster.cli_spec import Choice, Dataset, Filter, Param, Time, accessors
 from bolster.data_sources.health_ni.diagnostic_waiting_times import get_latest_diagnostic_waiting_times
 from bolster.data_sources.health_ni.direct_payments import get_by_client_group, get_by_trust
@@ -19,8 +21,10 @@ from bolster.data_sources.nisra import annual_business_inquiry as nisra_annual_b
 from bolster.data_sources.nisra import armed_forces_veterans as nisra_armed_forces_veterans
 from bolster.data_sources.nisra import housing_bulletin as nisra_housing_bulletin
 from bolster.data_sources.nisra import housing_stock as nisra_housing_stock
+from bolster.data_sources.nisra import property_sales as nisra_property_sales
 from bolster.data_sources.nisra import racial_equality_indicators as nisra_racial_equality_indicators
 from bolster.data_sources.nisra import respect_index as nisra_respect_index
+from bolster.data_sources.nisra import school_enrolments as nisra_school_enrolments
 from bolster.data_sources.nisra import suicide_statistics
 from bolster.data_sources.nisra import work_quality as nisra_work_quality
 from bolster.data_sources.nisra import workless_households as nisra_workless_households
@@ -101,6 +105,13 @@ from bolster.data_sources.nisra.wellbeing import (
     get_latest_self_efficacy,
     get_wellbeing_summary,
 )
+
+
+def _describe_tables(description, _options):
+    """A matrix description as two tables: its headline facts, and one row per category."""
+    facts = {k: v for k, v in vars(description).items() if k != "dimensions"}
+    return {"matrix": pd.DataFrame([facts]), "dimensions": description.dimensions}
+
 
 SPECS = (
     Dataset(
@@ -357,7 +368,13 @@ SPECS = (
         help="NISRA public expenditure — NI Executive spending by department and spending area.",
         source="https://www.nisra.gov.uk/statistics/business-economy-and-trade/ni-executive-spending",
     ),
-    Dataset("pxstat-describe", describe, arguments=("matrix",), help="Describe one NISRA PxStat matrix."),
+    Dataset(
+        "pxstat-describe",
+        describe,
+        arguments=("matrix",),
+        post=_describe_tables,
+        help="Describe one NISRA PxStat matrix.",
+    ),
     Dataset(
         "quarterly-employment-survey",
         get_latest_qes,
@@ -539,5 +556,37 @@ SPECS = (
         lists={"tables": nisra_armed_forces_veterans.list_tables},
         help="Census 2021: UK Armed Forces Veterans for Northern Ireland.",
         source="https://www.nisra.gov.uk/publications/census-2021-uk-armed-forces-veterans-for-northern-ireland",
+    ),
+    Dataset(
+        "property-sales",
+        choices=(
+            Choice(
+                "table",
+                {
+                    "sales-lgd": nisra_property_sales.get_verified_sales_by_lgd,
+                    "sales-urban-rural": nisra_property_sales.get_verified_sales_by_urban_rural,
+                    "prices-accommodation": nisra_property_sales.get_price_statistics_by_accommodation_type,
+                    "prices-ward": nisra_property_sales.get_price_statistics_by_ward,
+                    "prices-sale-type": nisra_property_sales.get_price_statistics_by_sale_type,
+                },
+                default="sales-lgd",
+            ),
+        ),
+        help="NI property sales and price statistics.",
+    ),
+    Dataset(
+        "school-enrolments",
+        choices=(
+            Choice(
+                "table",
+                {
+                    "enrolments": nisra_school_enrolments.get_enrolments,
+                    "equality": nisra_school_enrolments.get_equality_profile,
+                    "provisional": nisra_school_enrolments.get_provisional_headlines,
+                },
+                default="enrolments",
+            ),
+        ),
+        help="NI school enrolments.",
     ),
 )

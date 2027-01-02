@@ -1,7 +1,7 @@
 """Dataset specs for `bolster `."""
 
 from bolster.cli_spec import Choice, Dataset, Time
-from bolster.data_sources import eurostat_housing, invest_ni
+from bolster.data_sources import boe_base_rate, eurostat_housing, invest_ni, ons_private_rents, uk_house_price_index
 from bolster.data_sources.boe_mortgage_market import get_mortgage_approvals, get_quoted_mortgage_rates
 from bolster.data_sources.dva import get_latest_driver_tests, get_latest_theory_tests, get_latest_vehicle_tests
 from bolster.data_sources.ecb_mortgage_rates import get_house_purchase_rates, get_house_purchase_volumes
@@ -87,5 +87,48 @@ SPECS = (
         ),
         time=Time(param="period"),
         help="Eurostat house prices, rents and housing cost overburden.",
+    ),
+    Dataset(
+        "uk-house-price-index",
+        choices=(
+            Choice(
+                "table",
+                {
+                    "countries-regions": uk_house_price_index.get_house_price_index,
+                    "ni-districts": uk_house_price_index.get_ni_district_prices,
+                },
+                default="countries-regions",
+            ),
+        ),
+        time=Time(param="period"),
+        help="UK House Price Index (ONS / HM Land Registry).",
+    ),
+    Dataset(
+        "ons-private-rents",
+        choices=(
+            Choice(
+                "table",
+                {
+                    "monthly": ons_private_rents.get_private_rents,
+                    "historical": ons_private_rents.get_historical_rents,
+                    "long-run": ons_private_rents.get_long_run_rents,
+                },
+                default="monthly",
+            ),
+        ),
+        time=Time(param="period"),
+        help="ONS Price Index of Private Rents.",
+    ),
+    Dataset(
+        "boe-base-rate",
+        choices=(
+            Choice(
+                "table",
+                {"series": boe_base_rate.get_latest_data, "changes": boe_base_rate.get_rate_changes},
+                default="series",
+            ),
+        ),
+        time=Time(),
+        help="Bank of England Bank Rate: the series, or every change back to 1694.",
     ),
 )

@@ -434,21 +434,23 @@ class TestCli:
         ],
     )
     def test_datasets_csv(self, workbook, dataset):
-        result = CliRunner().invoke(cli, ["dfi", "ev-attitudes", "--dataset", dataset])
+        result = CliRunner().invoke(cli, ["dfi", "ev-attitudes", "--format", "csv", "--table", dataset])
         assert result.exit_code == 0, result.output
         assert "table_id" in result.output
 
     def test_breakdown_json_and_save(self, workbook, tmp_path):
-        result = CliRunner().invoke(cli, ["dfi", "ev-attitudes", "--breakdown", "lgd", "--format", "json"])
+        result = CliRunner().invoke(
+            cli, ["dfi", "ev-attitudes", "--format", "csv", "--breakdown", "lgd", "--format", "json"]
+        )
         assert result.exit_code == 0 and "North Down and Ards" in result.output
         for name in ("out.csv", "out.json"):
             target = tmp_path / name
-            result = CliRunner().invoke(cli, ["dfi", "ev-attitudes", "--save", str(target)])
+            result = CliRunner().invoke(cli, ["dfi", "ev-attitudes", "--format", "csv", "--export", str(target)])
             assert result.exit_code == 0 and target.exists()
 
     def test_error_aborts(self):
         with patch.object(ev, "get_purchase_likelihood", side_effect=EVAttitudesNotFoundError("down")):
-            result = CliRunner().invoke(cli, ["dfi", "ev-attitudes"])
+            result = CliRunner().invoke(cli, ["dfi", "ev-attitudes", "--format", "csv"])
         assert result.exit_code != 0
 
 

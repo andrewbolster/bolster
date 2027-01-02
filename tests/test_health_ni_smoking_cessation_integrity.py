@@ -500,23 +500,25 @@ class TestCli:
     )
     def test_datasets_csv(self, dataset):
         with patch(_PATCH, side_effect=_by_matrix):
-            result = CliRunner().invoke(cli, ["nisra", "smoking-cessation", "--dataset", dataset])
+            result = CliRunner().invoke(cli, ["nisra", "smoking-cessation", "--format", "csv", "--dataset", dataset])
         assert result.exit_code == 0, result.output
         assert "financial_year" in result.output
 
     def test_json_and_save(self, tmp_path):
         out = tmp_path / "out.json"
         with patch(_PATCH, side_effect=_by_matrix):
-            result = CliRunner().invoke(cli, ["nisra", "smoking-cessation", "--format", "json"])
-            saved = CliRunner().invoke(cli, ["nisra", "smoking-cessation", "--save", str(out)])
-            saved_csv = CliRunner().invoke(cli, ["nisra", "smoking-cessation", "--save", str(tmp_path / "o.csv")])
+            result = CliRunner().invoke(cli, ["nisra", "smoking-cessation", "--format", "csv", "--format", "json"])
+            saved = CliRunner().invoke(cli, ["nisra", "smoking-cessation", "--format", "csv", "--save", str(out)])
+            saved_csv = CliRunner().invoke(
+                cli, ["nisra", "smoking-cessation", "--format", "csv", "--save", str(tmp_path / "o.csv")]
+            )
         assert result.exit_code == 0 and '"quit_dates"' in result.output
         assert saved.exit_code == 0 and out.exists()
         assert saved_csv.exit_code == 0 and (tmp_path / "o.csv").exists()
 
     def test_error_aborts(self):
         with patch(_PATCH, side_effect=PxStatError("down")):
-            result = CliRunner().invoke(cli, ["nisra", "smoking-cessation"])
+            result = CliRunner().invoke(cli, ["nisra", "smoking-cessation", "--format", "csv"])
         assert result.exit_code != 0
 
 

@@ -702,25 +702,42 @@ def test_unit_helpers():
 class TestCli:
     def test_csv_json_and_save(self, offline, tmp_path):
         runner = CliRunner()
-        out = runner.invoke(cli, ["justice", "youth-engagement"])
+        out = runner.invoke(cli, ["justice", "youth-engagement", "--format", "csv"])
         assert out.exit_code == 0 and "Referred for Youth Engagement" in out.output
-        out = runner.invoke(cli, ["justice", "youth-engagement", "--dataset", "referrals-age", "--format", "json"])
+        out = runner.invoke(
+            cli, ["justice", "youth-engagement", "--format", "csv", "--table", "referrals-age", "--format", "json"]
+        )
         assert out.exit_code == 0 and '"age_group":"10-13"' in out.output
         target = tmp_path / "out.json"
-        out = runner.invoke(cli, ["justice", "youth-engagement", "--dataset", "tables", "--save", str(target)])
+        out = runner.invoke(
+            cli, ["justice", "youth-engagement", "--format", "csv", "--table", "tables", "--export", str(target)]
+        )
         assert out.exit_code == 0 and target.exists()
         csv = tmp_path / "out.csv"
         out = runner.invoke(
-            cli, ["justice", "youth-engagement", "--dataset", "checks", "--format", "json", "--save", str(csv)]
+            cli,
+            [
+                "justice",
+                "youth-engagement",
+                "--format",
+                "csv",
+                "--table",
+                "checks",
+                "--format",
+                "json",
+                "--export",
+                str(csv),
+            ],
         )
         assert out.exit_code == 0 and csv.exists()
         out = runner.invoke(
-            cli, ["justice", "youth-engagement", "--dataset", "survey-parent-carer", "--save", str(csv)]
+            cli,
+            ["justice", "youth-engagement", "--format", "csv", "--table", "survey-parent-carer", "--export", str(csv)],
         )
         assert out.exit_code == 0 and "parent_carer" in csv.read_text()
 
     def test_unlisted_year_aborts(self, offline):
-        result = CliRunner().invoke(cli, ["justice", "youth-engagement", "--year", "2010"])
+        result = CliRunner().invoke(cli, ["justice", "youth-engagement", "--format", "csv", "--period", "2010"])
         assert result.exit_code != 0
 
 

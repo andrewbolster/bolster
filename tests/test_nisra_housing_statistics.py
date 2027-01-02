@@ -258,16 +258,16 @@ class TestCli:
     def test_csv_json_and_year(self, monkeypatch, tmp_path):
         seen = self._patch(monkeypatch, tmp_path)
         runner = CliRunner()
-        out = runner.invoke(cli, ["nisra", "housing-statistics", "--year", "2025"])
+        out = runner.invoke(cli, ["nisra", "housing-statistics", "--format", "csv", "--period", "2025"])
         assert out.exit_code == 0 and "Belfast" in out.output and seen["year"] == 2025
-        out = runner.invoke(cli, ["nisra", "housing-statistics", "--format", "json"])
+        out = runner.invoke(cli, ["nisra", "housing-statistics", "--format", "csv", "--format", "json"])
         assert out.exit_code == 0 and '"lgd"' in out.output
 
     @pytest.mark.parametrize("name", ["o.csv", "o.json"])
     def test_save(self, monkeypatch, tmp_path, name):
         self._patch(monkeypatch, tmp_path)
         target = tmp_path / name
-        out = CliRunner().invoke(cli, ["nisra", "housing-statistics", "--save", str(target)])
+        out = CliRunner().invoke(cli, ["nisra", "housing-statistics", "--format", "csv", "--export", str(target)])
         assert out.exit_code == 0 and target.exists()
 
     def test_error_aborts(self, monkeypatch):
@@ -275,7 +275,7 @@ class TestCli:
             raise NISRADataNotFoundError("no 1999")
 
         monkeypatch.setattr(hs, "get_dwelling_stock_by_tenure", boom)
-        out = CliRunner().invoke(cli, ["nisra", "housing-statistics", "--year", "1999"])
+        out = CliRunner().invoke(cli, ["nisra", "housing-statistics", "--format", "csv", "--period", "1999"])
         assert out.exit_code != 0
 
 

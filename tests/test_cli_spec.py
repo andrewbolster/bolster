@@ -1,6 +1,7 @@
 """Declarative datasets: the command a Dataset builds."""
 
 import json
+import sys
 
 import click
 import pandas as pd
@@ -304,3 +305,36 @@ def test_param_forwards_an_option_to_a_differently_named_loader_parameter():
     out = CliRunner().invoke(build_command(ds), ["--help"]).output
     assert "--table" in out and "--table-number" not in out and "Which table to read." in out
     assert run(ds, "--table", "B2", "--format", "csv").output.splitlines() == ["t", "B2"]
+
+
+def test_a_loader_replaced_on_its_module_after_import_is_used():
+    def fetch(force_refresh: bool = False) -> pd.DataFrame:
+        return pd.DataFrame({"v": ["real"]})
+
+    module = sys.modules[__name__]
+    fetch.__module__ = __name__
+    module.fetch = fetch  # type: ignore[attr-defined]
+    ds = Dataset("f", fetch)
+    try:
+        module.fetch = lambda force_refresh=False: pd.DataFrame({"v": ["patched"]})  # type: ignore[attr-defined]
+        assert run(ds, "--format", "csv").output.splitlines() == ["v", "patched"]
+    finally:
+        del module.fetch  # type: ignore[attr-defined]
+
+
+def test_an_argument_bound_with_partial_is_not_overridden_by_an_option_default():
+    from functools import partial
+
+    def survey(respondent: str = "young", force_refresh: bool = False) -> pd.DataFrame:
+        return pd.DataFrame({"r": [respondent]})
+
+    ds = Dataset("s", choices=(Choice("table", {"young": survey, "parent": partial(survey, respondent="parent")}),))
+    assert run(ds, "--table", "parent", "--format", "csv").output.splitlines() == ["r", "parent"]
+
+
+def test_param_time_with_a_latest_default_filters_when_no_period_is_given():
+    def loader(year: int | None = None, force_refresh: bool = False) -> pd.DataFrame:
+        return pd.DataFrame({"year": [2023, 2024], "v": [1, 2]})
+
+    ds = Dataset("p", loader, time=Time(param="year", default="latest"))
+    assert run(ds, "--format", "csv").output.splitlines() == ["year,v", "2024,2"]

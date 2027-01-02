@@ -1074,25 +1074,39 @@ class TestCli:
             (["--dataset", "history", "--school-ref", "3016447", "--measure", "total_enrolment"], "measure"),
             (["--dataset", "history", "--school-ref", "3016447", "--year", "2010"], "104"),
         ):
-            result = runner.invoke(cli, ["nisra", "school-level-enrolments", *args])
+            result = runner.invoke(cli, ["nisra", "school-level-enrolments", "--format", "csv", *args])
             assert result.exit_code == 0, (args, result.output)
             assert expect in result.output
 
     def test_json_and_save(self, offline, tmp_path):
         runner = CliRunner()
-        result = runner.invoke(cli, ["nisra", "school-level-enrolments", "--format", "json", "--year", "2023"])
+        result = runner.invoke(
+            cli, ["nisra", "school-level-enrolments", "--format", "csv", "--format", "json", "--year", "2023"]
+        )
         assert result.exit_code == 0 and '"total_enrolment"' in result.output
         out = tmp_path / "x.csv"
-        assert runner.invoke(cli, ["nisra", "school-level-enrolments", "--save", str(out)]).exit_code == 0
+        assert (
+            runner.invoke(cli, ["nisra", "school-level-enrolments", "--format", "csv", "--export", str(out)]).exit_code
+            == 0
+        )
         assert "school_ref" in out.read_text()
         out_json = tmp_path / "x.json"
-        assert runner.invoke(cli, ["nisra", "school-level-enrolments", "--save", str(out_json)]).exit_code == 0
+        assert (
+            runner.invoke(
+                cli, ["nisra", "school-level-enrolments", "--format", "csv", "--export", str(out_json)]
+            ).exit_code
+            == 0
+        )
         assert out_json.read_text().startswith("[")
 
     def test_errors_abort(self, offline):
         runner = CliRunner()
-        assert runner.invoke(cli, ["nisra", "school-level-enrolments", "--year", "2008"]).exit_code != 0
-        two = runner.invoke(cli, ["nisra", "school-level-enrolments", "--year", "2009", "--year", "2010"])
+        assert (
+            runner.invoke(cli, ["nisra", "school-level-enrolments", "--format", "csv", "--year", "2008"]).exit_code != 0
+        )
+        two = runner.invoke(
+            cli, ["nisra", "school-level-enrolments", "--format", "csv", "--year", "2009", "--year", "2010"]
+        )
         assert two.exit_code != 0 and "one --year" in two.output
 
 

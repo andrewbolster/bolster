@@ -20,8 +20,6 @@ from .data_sources import cso_property_market as cso_property_market_module
 from .data_sources import daera_agricultural_census as agri_census
 from .data_sources import daera_greenhouse_gas as ghg
 from .data_sources import gender_pay_gap
-from .data_sources.boe_base_rate import get_latest_data as get_boe_base_rate
-from .data_sources.boe_base_rate import get_rate_changes as get_boe_rate_changes
 from .data_sources.cineworld import get_cinema_listings
 from .data_sources.companies_house import get_companies_house_records_that_might_be_in_farset, query_basic_company_data
 from .data_sources.daera_waste import get_latest_waste_statistics, validate_waste_data
@@ -69,11 +67,9 @@ from .data_sources.nisra import migration as nisra_migration
 from .data_sources.nisra import neet as nisra_neet
 from .data_sources.nisra import new_dwellings as nisra_new_dwellings
 from .data_sources.nisra import planning_statistics as nisra_planning
-from .data_sources.nisra import property_sales as nisra_property_sales
 from .data_sources.nisra import public_confidence as nisra_public_confidence
 from .data_sources.nisra import pxstat as nisra_pxstat
 from .data_sources.nisra import registrar_general as nisra_registrar_general
-from .data_sources.nisra import school_enrolments as nisra_school_enrolments
 from .data_sources.nisra import school_level_enrolments as nisra_school_level_enrolments
 from .data_sources.nisra import teacher_workforce as nisra_teacher_workforce
 from .data_sources.nisra.tourism import occupancy as nisra_occupancy
@@ -81,17 +77,11 @@ from .data_sources.nisra.tourism import visitor_statistics as nisra_visitors
 from .data_sources.ons_cpi import SERIES as ONS_CPI_SERIES
 from .data_sources.ons_cpi import get_latest_data as get_ons_cpi_latest
 from .data_sources.ons_cpi import get_series as get_ons_cpi_series
-from .data_sources.ons_private_rents import BREAKDOWNS as ONS_RENT_BREAKDOWNS
-from .data_sources.ons_private_rents import get_historical_rents as get_ons_historical_rents
-from .data_sources.ons_private_rents import get_long_run_rents as get_ons_long_run_rents
-from .data_sources.ons_private_rents import get_private_rents as get_ons_private_rents
 from .data_sources.translink.departures import get_departures_by_name, get_departures_with_vehicles
 from .data_sources.translink.lateness import default_db_path as translink_default_db_path
 from .data_sources.translink.lateness import lateness_by_journey, lateness_by_line, lateness_by_stop
 from .data_sources.translink.lateness import poll_once as translink_poll_once
 from .data_sources.translink.lateness import read_snapshots as read_translink_snapshots
-from .data_sources.uk_house_price_index import get_house_price_index as get_uk_house_price_index
-from .data_sources.uk_house_price_index import get_ni_district_prices as get_uk_hpi_ni_districts
 from .data_sources.wikipedia import get_ni_executive_basic_table
 from .utils.rss import filter_entries, get_nisra_statistics_feed, parse_rss_feed
 
@@ -1844,76 +1834,6 @@ def nisra_economic_trade_statistics_cmd(table, year, flow, destination, transact
         click.echo(data.to_csv(index=False))
     else:
         click.echo(data.to_json(orient="records", indent=2))
-
-
-@nisra.command(name="school-enrolments")
-@click.option(
-    "--dataset",
-    type=click.Choice(["enrolments", "equality", "provisional"], case_sensitive=False),
-    default="enrolments",
-    show_default=True,
-    help="enrolments: pupils by sector and geography (PxStat). equality: Northern Ireland equality-group "
-    "profile (PxStat). provisional: newest-year headline from the bulletin (labelled provisional, not PxStat).",
-)
-@click.option(
-    "--sector",
-    type=click.Choice(["primary", "post_primary", "special", "all"], case_sensitive=False),
-    default="primary",
-    show_default=True,
-    help="School sector (enrolments dataset only)",
-)
-@click.option(
-    "--geography",
-    type=click.Choice(["lgd", "assembly_area", "dea", "hsct"], case_sensitive=False),
-    default="lgd",
-    show_default=True,
-    help="Geography of the school (enrolments dataset only)",
-)
-@click.option(
-    "--measure",
-    type=click.Choice(["count", "percent"], case_sensitive=False),
-    default="count",
-    show_default=True,
-    help="Pupil numbers or percentages (equality dataset only)",
-)
-@click.option("--academic-year", help="Keep one school year such as 2024/25; an unpublished year is an error")
-@output_options
-@refresh_option
-def nisra_school_enrolments_cmd(
-    dataset, sector, geography, measure, academic_year, output_format, force_refresh, export
-):
-    r"""Annual enrolments at grant-aided schools (NI school census).
-
-    \b
-    Department of Education school census pupils at primary, post-primary and
-    special schools. Counts are pupil headcounts in October, by school
-    location. The provisional dataset is the newest bulletin year only and
-    is not part of the PxStat series.
-
-    Examples:
-        Primary pupils by Local Government District::
-
-            bolster nisra school-enrolments
-
-        Post-primary pupils in 2024/25 by Assembly Area::
-
-            bolster nisra school-enrolments --sector post_primary --geography assembly_area --academic-year 2024/25
-
-        Equality-group percentages::
-
-            bolster nisra school-enrolments --dataset equality --measure percent
-
-    Source:
-        https://www.education-ni.gov.uk/articles/school-enrolments
-    """
-    if dataset == "equality":
-        data = nisra_school_enrolments.get_equality_profile(measure=measure, academic_year=academic_year)
-    elif dataset == "provisional":
-        data = nisra_school_enrolments.get_provisional_headlines(force_refresh=force_refresh)
-    else:
-        data = nisra_school_enrolments.get_enrolments(sector=sector, geography=geography, academic_year=academic_year)
-
-    emit(data, output_format, export)
 
 
 _SCHOOL_LEVEL_DATASETS = {
@@ -5589,61 +5509,6 @@ def nisra_new_dwellings_cmd(
     emit(data, output_format, export)
 
 
-@nisra.command(name="property-sales")
-@click.option(
-    "--dataset",
-    type=click.Choice(
-        ["sales-lgd", "sales-urban-rural", "prices-accommodation", "prices-ward", "prices-sale-type"],
-        case_sensitive=False,
-    ),
-    default="sales-lgd",
-    show_default=True,
-    help="sales-*: quarterly verified sales counts. prices-*: annual descriptive sale-price statistics (GBP).",
-)
-@click.option("--period", help="Quarter such as 2025Q4 (sales datasets); an unpublished quarter is an error")
-@click.option("--year", type=int, help="Calendar year (prices datasets); an unpublished year is an error")
-@output_options
-@refresh_option
-def nisra_property_sales_cmd(dataset, period, year, output_format, force_refresh, export):  # pragma: no cover
-    r"""Sub-regional residential property sales and sale-price statistics (LPS).
-
-    \b
-    Quarterly verified residential sales by district or urban/rural, and annual
-    descriptive sale-price statistics (count, minimum, quartiles, median, mean,
-    maximum, in GBP) by district and accommodation type, by ward, or by
-    district and sale type. Prices are unstandardised and withheld (blank)
-    where fewer than 30 sales qualify; use the House Price Index for change.
-
-    Examples:
-        Quarterly sales by district::
-
-            bolster nisra property-sales
-
-        Median prices by district and accommodation type in 2024::
-
-            bolster nisra property-sales --dataset prices-accommodation --year 2024
-
-    Source:
-        https://www.finance-ni.gov.uk/articles/northern-ireland-house-price-index
-    """
-    sales = {
-        "sales-lgd": nisra_property_sales.get_verified_sales_by_lgd,
-        "sales-urban-rural": nisra_property_sales.get_verified_sales_by_urban_rural,
-    }
-    prices = {
-        "prices-accommodation": nisra_property_sales.get_price_statistics_by_accommodation_type,
-        "prices-ward": nisra_property_sales.get_price_statistics_by_ward,
-        "prices-sale-type": nisra_property_sales.get_price_statistics_by_sale_type,
-    }
-
-    if dataset in sales:
-        data = sales[dataset](period=period, force_refresh=force_refresh)
-    else:
-        data = prices[dataset](year=year, force_refresh=force_refresh)
-
-    emit(data, output_format, export)
-
-
 @nisra.command(name="homelessness")
 @click.option(
     "--section",
@@ -8774,101 +8639,6 @@ def ons_cpi_cmd(series_code, resolution, year, output_format, force_refresh, exp
     emit(data, output_format, export)
 
 
-@cli.command(name="ons-private-rents")
-@click.option(
-    "--dataset",
-    type=click.Choice(["monthly", "historical", "long-run"], case_sensitive=False),
-    default="monthly",
-    show_default=True,
-    help="monthly: PIPR from 2015-01 (all areas). historical: chain-linked series from 2005 (nations and regions). "
-    "long-run: historical before 2015 joined to monthly from 2015.",
-)
-@click.option("--period", help="Month such as 2026-09 (monthly and historical); an unpublished month is an error")
-@click.option(
-    "--area-type",
-    type=click.Choice(["uk", "great_britain", "country", "english_region", "local_authority", "brma"]),
-    help="Keep one kind of area (monthly only); brma includes the eight Northern Ireland areas",
-)
-@click.option(
-    "--breakdown",
-    type=click.Choice(sorted(set(ONS_RENT_BREAKDOWNS.values())) + ["every"]),
-    default="all",
-    show_default=True,
-    help="Bedroom or dwelling-type breakdown (monthly only); every = all breakdowns",
-)
-@output_options
-@refresh_option
-def ons_private_rents_cmd(
-    dataset, period, area_type, breakdown, output_format, force_refresh, export
-):  # pragma: no cover
-    r"""ONS Price Index of Private Rents (UK, nations, regions, local areas).
-
-    \b
-    Rent index (January 2023 = 100), monthly and annual change and average
-    monthly rent (GBP) from the ONS PIPR workbooks. Northern Ireland rents are
-    advertised new lets and lag the other nations by two months (blank, not
-    zero); the eight NI Broad Rental Market Areas have no ONS area code.
-
-    Examples:
-        bolster ons-private-rents --area-type country --period 2026-09
-        bolster ons-private-rents --area-type brma | grep "Northern Ireland"
-        bolster ons-private-rents --dataset long-run --format json
-
-    Source:
-        https://www.ons.gov.uk/economy/inflationandpriceindices/datasets/priceindexofprivaterentsukmonthlypricestatistics
-    """
-    if dataset == "monthly":
-        data = get_ons_private_rents(
-            period=period,
-            area_type=area_type,
-            breakdown=None if breakdown == "every" else breakdown,
-            force_refresh=force_refresh,
-        )
-    elif dataset == "historical":
-        data = get_ons_historical_rents(period=period, force_refresh=force_refresh)
-    else:
-        data = get_ons_long_run_rents(force_refresh=force_refresh)
-    emit(data, output_format, export)
-
-
-@cli.command(name="uk-house-price-index")
-@click.option(
-    "--dataset",
-    type=click.Choice(["countries-regions", "ni-districts"], case_sensitive=False),
-    default="countries-regions",
-    show_default=True,
-    help="countries-regions: monthly index, average price and changes. ni-districts: latest-quarter NI district prices.",
-)
-@click.option("--period", help="Month such as 2026-09 (countries-regions); an unpublished month is an error")
-@click.option(
-    "--area-type",
-    type=click.Choice(["uk", "great_britain", "country", "english_region"]),
-    help="Keep one kind of area (countries-regions only)",
-)
-@output_options
-@refresh_option
-def uk_house_price_index_cmd(dataset, period, area_type, output_format, force_refresh, export):  # pragma: no cover
-    r"""ONS UK House Price Index by country and region, with NI districts.
-
-    \b
-    Index (January 2023 = 100), average price (GBP), annual change and
-    seasonally adjusted monthly change. The Northern Ireland series is the
-    quarterly LPS index copied forward across months (quarterly_source column).
-
-    Examples:
-        bolster uk-house-price-index --area-type country --period 2026-09
-        bolster uk-house-price-index --dataset ni-districts
-
-    Source:
-        https://www.ons.gov.uk/economy/inflationandpriceindices/datasets/ukhousepriceindexmonthlypricestatistics
-    """
-    if dataset == "ni-districts":
-        data = get_uk_hpi_ni_districts(force_refresh=force_refresh)
-    else:
-        data = get_uk_house_price_index(period=period, area_type=area_type, force_refresh=force_refresh)
-    emit(data, output_format, export)
-
-
 @cli.command(name="cso-property-market")
 @click.option(
     "--dataset",
@@ -8995,51 +8765,6 @@ def ecb_interest_rates_cmd(rate, resolution, changes, year, output_format, force
     except Exception as e:
         note(f"[bold red]Error:[/bold red] {str(e)}", style="red")
         raise click.Abort() from e
-
-
-@cli.command(name="boe-base-rate")
-@click.option(
-    "--resolution",
-    type=click.Choice(["daily", "monthly", "quarterly", "annual"], case_sensitive=False),
-    default="monthly",
-    help="Time resolution (default: monthly).",
-)
-@click.option(
-    "--changes",
-    is_flag=True,
-    help="Show the event-based history of rate changes (back to 1694) instead of the level series.",
-)
-@click.option("--year", type=int, help="Filter data to a single calendar year.")
-@output_options
-@refresh_option
-def boe_base_rate_cmd(resolution, changes, year, output_format, force_refresh, export):
-    """Bank of England official Bank Rate (base rate).
-
-    Retrieves the unified UK base rate from the Bank of England's published
-    spreadsheet. The daily level series runs back to 1973; the event-based
-    history of rate changes (--changes) runs back to 1694.
-
-    The level series shares a fixed schema with the other macroeconomic
-    modules (date, year, quarter, month, resolution, series, value, unit,
-    geography, source) so it can be joined against inflation and other series.
-
-    Examples:
-        bolster boe-base-rate --resolution monthly
-        bolster boe-base-rate --resolution annual --year 2024
-        bolster boe-base-rate --changes --format json --export changes.json
-
-    Source:
-        https://www.bankofengland.co.uk/boeapps/database/Bank-Rate.asp
-    """
-    if changes:
-        data = get_boe_rate_changes(force_refresh=force_refresh)
-    else:
-        data = get_boe_base_rate(resolution=resolution, force_refresh=force_refresh)
-
-    if year:
-        data = data[data["year"] == year]
-
-    emit(data, output_format, export)
 
 
 @cli.group(name="niassembly")

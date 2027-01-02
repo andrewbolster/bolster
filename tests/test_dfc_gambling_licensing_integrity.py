@@ -784,28 +784,23 @@ class TestCli:
 
         from bolster.cli import cli
 
-        return CliRunner().invoke(cli, ["dfc", "gambling", "--format", "csv", *args])
+        return CliRunner().invoke(cli, ["dfc", "gambling", "--format", "csv", "--format", "csv", *args])
 
     def test_help_lists_the_options(self):
         result = self._invoke("--help")
         assert result.exit_code == 0
-        for option in ("--dataset", "--release", "--all-releases", "--list-releases", "--category", "--series"):
+        for option in ("--table", "--release", "--list", "--category", "--series"):
             assert option in result.output
 
-    def test_release_with_all_releases_is_a_usage_error(self):
-        result = self._invoke("--release", "2025", "--all-releases")
-        assert result.exit_code == 2
-        assert "cannot be used together" in result.output
-
     def test_category_with_the_industry_dataset_is_a_usage_error(self):
-        result = self._invoke("--dataset", "industry", "--category", "bingo_clubs")
+        result = self._invoke("--table", "industry", "--category", "bingo_clubs")
         assert result.exit_code == 2
-        assert "licences dataset only" in result.output
+        assert "does not apply" in result.output
 
     def test_series_with_the_licences_dataset_is_a_usage_error(self):
         result = self._invoke("--series", "land_based_turnover")
         assert result.exit_code == 2
-        assert "industry dataset only" in result.output
+        assert "does not apply" in result.output
 
     def test_unknown_category_is_a_usage_error_naming_the_choices(self):
         result = self._invoke("--category", "casinos")
@@ -813,13 +808,13 @@ class TestCli:
         assert "bingo_clubs" in result.output
 
     def test_unknown_series_is_a_usage_error_naming_the_choices(self):
-        result = self._invoke("--dataset", "industry", "--series", "casino_revenue")
+        result = self._invoke("--table", "industry", "--series", "casino_revenue")
         assert result.exit_code == 2
         assert "land_based_turnover" in result.output
 
     @pytest.mark.integration
     def test_industry_series_prints_csv(self, all_releases):
-        result = self._invoke("--dataset", "industry", "--series", "land_based_turnover", "--release", "2025")
+        result = self._invoke("--table", "industry", "--series", "land_based_turnover", "--release", "2025")
         assert result.exit_code == 0
         assert "release,period,year,series,unit,value" in result.output
         assert "land_based_turnover" in result.output

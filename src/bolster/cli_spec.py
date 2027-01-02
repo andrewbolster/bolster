@@ -21,6 +21,7 @@ from __future__ import annotations
 import collections.abc
 import inspect
 import re
+import sys
 import types
 import typing
 from dataclasses import dataclass, field
@@ -204,7 +205,8 @@ def _click_type(ann: Any) -> tuple[Any, bool, bool]:
         if sequence is not None:
             return _click_type(sequence)
     if origin is typing.Literal:
-        return click.Choice([str(a) for a in typing.get_args(ann)], case_sensitive=False), False, False
+        literal = [str(a) for a in typing.get_args(ann)]
+        return click.Choice(literal, case_sensitive=any(a != a.lower() for a in literal)), False, False
     if origin in (list, tuple, set, frozenset, collections.abc.Sequence):
         inner = typing.get_args(ann)
         return _click_type(inner[0] if inner else str)[0], False, True
@@ -327,7 +329,7 @@ def _option_params(ds: Dataset) -> tuple[list[click.Parameter], dict[str, set[st
         params.append(
             ToolingOption(
                 [_kebab(c.option), c.option.replace("-", "_")],
-                type=click.Choice(names, case_sensitive=False),
+                type=click.Choice(names, case_sensitive=any(n != n.lower() for n in names)),
                 default=c.default if c.default is not None else (names[0] if names and c.functions else None),
                 show_default=c.default is not None or bool(c.functions),
                 help=c.help or _choice_help(ds, c, names),
@@ -510,15 +512,30 @@ def _release_value(text: str, r: Release) -> Any:
 
 def _coerce(value: Any, ann: Any) -> Any:
     """Loaders that take ``year: int`` get an int when the user typed a plain year."""
-    if isinstance(value, str) and value.isdigit() and _unwrap(ann) is int:
-        return int(value)
+    if isinstance(value, str) and value.isdigit():
+        members = typing.get_args(ann) if typing.get_origin(ann) in (typing.Union, types.UnionType) else (ann,)
+        if int in members or _unwrap(ann) is int:  # a plain year is an int; 'latest' and 'all' stay text
+            return int(value)
     return value
+
+
+def _live(fn: Callable[..., Any]) -> Callable[..., Any]:
+    """The loader as it is now: a module attribute replaced after import (tests, plugins) is honoured."""
+    module = sys.modules.get(getattr(fn, "__module__", ""))
+    current = getattr(module, getattr(fn, "__name__", ""), None)
+    return current if callable(current) else fn
 
 
 def _call(fn: Callable[..., Any], values: Mapping[str, Any], force_refresh: bool) -> Any:
     accepted = inspect.signature(fn).parameters
+    bound = set(getattr(fn, "keywords", None) or ())
     hints = _hints(fn)
-    args = {k: _coerce(v, hints.get(k)) for k, v in values.items() if k in accepted and v is not None and v != ()}
+    fn = _live(fn)
+    args = {
+        k: _coerce(v, hints.get(k))
+        for k, v in values.items()
+        if k in accepted and v is not None and v != () and k not in bound
+    }
     if "force_refresh" in accepted:
         args["force_refresh"] = force_refresh
     return fn(**args)
@@ -625,7 +642,7 @@ def build_command(ds: Dataset) -> click.Command:
             return
         try:
             data = _fetch(ds, kw, force_refresh, ctx)
-            if time and not time.param and time.column:
+            if time and time.column and (not time.param or (time.default == LATEST and kw.get("period") is None)):
                 period, lo, hi = kw.get("period"), kw.get("from_period"), kw.get("to_period")
 
                 def _keep(df: pd.DataFrame) -> pd.DataFrame:
@@ -649,7 +666,11 @@ def build_command(ds: Dataset) -> click.Command:
         for f in ds.filters:
             value = kw.get(f.option.replace("-", "_"))
             if value is not None:
-                data = _map_frames(_frames(data), lambda df, f=f, value=value: _apply_filter(df, f, value))
+                frames = _frames(data)
+                held = frames.values() if isinstance(frames, collections.abc.Mapping) else [frames]
+                if not any(f.column in df.columns for df in held):
+                    raise click.UsageError(f"{_kebab(f.option)} does not apply to this table (no {f.column!r} column)")
+                data = _map_frames(frames, lambda df, f=f, value=value: _apply_filter(df, f, value))
         if ds.post:
             data = ds.post(data, kw)
         if not isinstance(data, pd.DataFrame | collections.abc.Mapping):
