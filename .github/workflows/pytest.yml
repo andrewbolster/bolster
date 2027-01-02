@@ -78,8 +78,14 @@ jobs:
               id: date
               run: echo "date=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
 
-            - name: Cache downloaded source data
-              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6
+            # Restore and save are separate steps so the download cache is saved even when
+            # the tests fail. The combined actions/cache step saves only if the whole job
+            # succeeds, so a run that failed on a slow download (the 87 MB waiting-times
+            # matrix at ~100 KB/s can take 12 minutes) discarded everything it had fetched
+            # and the next run started cold and could fail the same way.
+            - name: Restore downloaded source data
+              id: cache
+              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6
               with:
                   path: ~/.cache/bolster
                   # Key rotates daily so a successful download survives between
@@ -95,6 +101,15 @@ jobs:
             - name: Run tests
               # For example, using `pytest`
               run: uv run pytest tests --cov-branch --cov-report=xml --cov=bolster --cov --junitxml=junit.xml -o junit_family=legacy
+
+            # A cache key cannot be overwritten, so only the first job of the day to miss
+            # the exact key saves (later jobs that restored it have nothing to add).
+            - name: Save downloaded source data
+              if: ${{ always() && steps.cache.outputs.cache-hit != 'true' }}
+              uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6
+              with:
+                  path: ~/.cache/bolster
+                  key: bolster-downloads-${{ runner.os }}-${{ steps.date.outputs.date }}
 
             - name: Upload coverage reports to Codecov
               uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32  # v7
