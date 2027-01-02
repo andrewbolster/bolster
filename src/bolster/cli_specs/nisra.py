@@ -1,6 +1,6 @@
 """Dataset specs for `bolster nisra`."""
 
-from bolster.cli_spec import Choice, Dataset, Time, accessors
+from bolster.cli_spec import Choice, Dataset, Filter, Time, accessors
 from bolster.data_sources.health_ni.diagnostic_waiting_times import get_latest_diagnostic_waiting_times
 from bolster.data_sources.health_ni.direct_payments import get_by_client_group, get_by_trust
 from bolster.data_sources.health_ni.health_visiting_reviews import (
@@ -15,7 +15,11 @@ from bolster.data_sources.health_ni.hospital_activity import (
     get_independent_sector_activity,
     get_theatre_usage,
 )
+from bolster.data_sources.nisra import annual_business_inquiry as nisra_annual_business_inquiry
+from bolster.data_sources.nisra import housing_stock as nisra_housing_stock
+from bolster.data_sources.nisra import respect_index as nisra_respect_index
 from bolster.data_sources.nisra import suicide_statistics
+from bolster.data_sources.nisra import work_quality as nisra_work_quality
 from bolster.data_sources.nisra.births import get_latest_births
 from bolster.data_sources.nisra.business_register import get_latest_data
 from bolster.data_sources.nisra.census_tenure import get_household_tenure_by_lgd, get_household_tenure_history
@@ -460,5 +464,46 @@ SPECS = (
         time=Time(param="year"),
         notice=suicide_statistics.GUIDANCE_POINTER,
         help="NISRA suicide statistics for Northern Ireland.",
+    ),
+    Dataset(
+        "annual-business-inquiry",
+        choices=(
+            Choice(
+                "by",
+                {
+                    "sector": nisra_annual_business_inquiry.get_by_sector,
+                    "sic2": nisra_annual_business_inquiry.get_by_sic2,
+                },
+                default="sector",
+            ),
+        ),
+        time=Time(default="latest"),
+        filters=(Filter("measure", "measure"),),
+        help="NI Annual Business Inquiry (ABI) - turnover, purchases and approximate GVA by industry.",
+        source="https://www.nisra.gov.uk/statistics/business-statistics/annual-business-inquiry",
+    ),
+    Dataset(
+        "housing-stock",
+        nisra_housing_stock.get_latest_housing_stock,
+        choices=(Choice("geo", ["lgd", "ward", "soa"], default="lgd"),),
+        time=Time(),
+        help="NI Housing Stock Statistics (Department of Finance / Land and Property Services).",
+        source="https://www.finance-ni.gov.uk/topics/housing-stock-statistics",
+    ),
+    Dataset(
+        "respect-index",
+        nisra_respect_index.get_latest_data,
+        choices=(Choice("table", ["index", "questions"], default="index"),),
+        time=Time(),
+        filters=(Filter("group_type", "group_type"),),
+        help="A Respect Index for Northern Ireland (Everyday Discrimination Scale).",
+    ),
+    Dataset(
+        "work-quality",
+        nisra_work_quality.get_latest_work_quality,
+        time=Time(),
+        filters=(Filter("indicator", "indicator"),),
+        help="NISRA Work Quality Statistics for Northern Ireland.",
+        source="https://www.nisra.gov.uk/statistics/labour-market-and-social-welfare/work-quality",
     ),
 )

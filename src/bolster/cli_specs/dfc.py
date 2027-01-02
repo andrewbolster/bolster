@@ -1,7 +1,8 @@
 """Dataset specs for `bolster dfc`."""
 
-from bolster.cli_spec import Choice, Dataset, Time, accessors
+from bolster.cli_spec import Choice, Dataset, Filter, Release, Time, accessors
 from bolster.data_sources.dfc import family_resources_survey as frs
+from bolster.data_sources.dfc import gambling_licensing as dfc_gambling_licensing
 from bolster.data_sources.dfc import pension_credit_takeup as pc
 
 SPECS = (
@@ -57,5 +58,22 @@ SPECS = (
         ),
         time=Time(param="year"),
         help="Pension Credit take-up in Northern Ireland.",
+    ),
+    Dataset(
+        "gambling",
+        choices=(
+            Choice(
+                "table",
+                {"licences": dfc_gambling_licensing.get_licences, "industry": dfc_gambling_licensing.get_industry},
+                default="licences",
+            ),
+        ),
+        filters=(
+            Filter("category", "category"),
+            Filter("series", "series"),
+        ),
+        release=Release("release_year"),
+        help="Northern Ireland gambling licensing and industry data.",
+        source="https://www.communities-ni.gov.uk/topics/betting-gaming-lotteries-and-amusements",
     ),
 )

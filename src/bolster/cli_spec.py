@@ -245,8 +245,10 @@ def _handled(ds: Dataset) -> set[str]:
     names |= {c.param for c in ds.choices if c.param}
     if ds.release:
         names.add(ds.release.param)
-    if ds.time and ds.time.param:
-        names.add(ds.time.param)
+    if ds.time:
+        names.add("year")  # the period options own the year; a loader's `year` parameter never becomes its own option
+        if ds.time.param:
+            names.add(ds.time.param)
     names |= {f.option.replace("-", "_") for f in ds.filters}
     names |= {c.option.replace("-", "_") for c in ds.choices}
     return names

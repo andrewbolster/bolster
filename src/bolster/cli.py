@@ -56,7 +56,6 @@ from .data_sources.ni_water import get_postcode_to_water_supply_zone, get_water_
 from .data_sources.niassembly import members as niassembly_members
 from .data_sources.niassembly import questions as niassembly_questions
 from .data_sources.niassembly import votes as niassembly_votes
-from .data_sources.nisra import annual_business_inquiry as nisra_annual_business_inquiry
 from .data_sources.nisra import armed_forces_veterans as nisra_armed_forces_veterans
 from .data_sources.nisra import ashe as nisra_ashe
 from .data_sources.nisra import baby_names as nisra_baby_names
@@ -66,7 +65,6 @@ from .data_sources.nisra import construction_output as nisra_construction
 from .data_sources.nisra import deprivation as nisra_deprivation
 from .data_sources.nisra import homelessness as nisra_homelessness
 from .data_sources.nisra import housing_bulletin as nisra_housing_bulletin
-from .data_sources.nisra import housing_stock as nisra_housing_stock
 from .data_sources.nisra import index_of_production as nisra_iop
 from .data_sources.nisra import index_of_services as nisra_ios
 from .data_sources.nisra import life_expectancy as nisra_life_expectancy
@@ -81,11 +79,9 @@ from .data_sources.nisra import public_confidence as nisra_public_confidence
 from .data_sources.nisra import pxstat as nisra_pxstat
 from .data_sources.nisra import racial_equality_indicators as nisra_racial_equality
 from .data_sources.nisra import registrar_general as nisra_registrar_general
-from .data_sources.nisra import respect_index as nisra_respect_index
 from .data_sources.nisra import school_enrolments as nisra_school_enrolments
 from .data_sources.nisra import school_level_enrolments as nisra_school_level_enrolments
 from .data_sources.nisra import teacher_workforce as nisra_teacher_workforce
-from .data_sources.nisra import work_quality as nisra_work_quality
 from .data_sources.nisra import workless_households as nisra_workless_households
 from .data_sources.nisra.tourism import occupancy as nisra_occupancy
 from .data_sources.nisra.tourism import visitor_statistics as nisra_visitors
@@ -2183,133 +2179,6 @@ def nisra_lgd_boundaries_cmd(output, force_refresh):
         click.echo(f"Saved {len(geojson['features'])} districts to {output}", err=True)
     else:
         click.echo(text)
-
-
-@nisra.command(name="annual-business-inquiry")
-@click.option(
-    "--level",
-    type=click.Choice(["sector", "sic2"], case_sensitive=False),
-    default="sector",
-    show_default=True,
-    help="Industry breakdown: SIC section (sector) or two-digit SIC division (sic2)",
-)
-@click.option(
-    "--measure",
-    type=click.Choice(["turnover", "purchases", "gva"], case_sensitive=False),
-    default=None,
-    help="Measure to show (default: all three)",
-)
-@click.option("--year", type=int, default=None, help="Reference year (default: the latest year)")
-@click.option("--all-years", is_flag=True, help="Return every year instead of one")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["table", "csv", "json"], case_sensitive=False),
-    default="table",
-    help="Output format (default: table)",
-)
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_annual_business_inquiry_cmd(level, measure, year, all_years, output_format, save):
-    """NI Annual Business Inquiry (ABI) - turnover, purchases and approximate GVA by industry.
-
-    A sample survey of the financial performance of Northern Ireland businesses, with a 95%
-    confidence interval and coefficient of variation for each estimate. Money is in pounds
-    sterling, millions, as published (no inflation adjustment is applied). Suppressed estimates
-    are blank.
-
-    Examples:
-        Latest year by industry section::
-
-            bolster nisra annual-business-inquiry
-
-        Latest year by two-digit SIC division, GVA only::
-
-            bolster nisra annual-business-inquiry --level sic2 --measure gva
-
-        A specific year::
-
-            bolster nisra annual-business-inquiry --year 2019
-
-        Every year, saved to file::
-
-            bolster nisra annual-business-inquiry --all-years --save abi.csv
-
-    Data Notes:
-        - Source: NISRA PxStat matrices ABI01 (sector) and ABI02 (sic2)
-        - Reference years: 2008-present
-        - Join on the code columns (sector_code, sic2_code), not the labels
-
-    Source:
-        https://www.nisra.gov.uk/statistics/business-statistics/annual-business-inquiry
-    """
-    if all_years and year is not None:
-        raise click.UsageError("--year and --all-years cannot be used together")
-
-    console = Console()
-    level = level.lower()
-    measure = measure.lower() if measure else None
-
-    try:
-        with console.status("[bold green]Downloading Annual Business Inquiry data..."):
-            if all_years or year is not None:
-                getters = {
-                    "sector": nisra_annual_business_inquiry.get_by_sector,
-                    "sic2": nisra_annual_business_inquiry.get_by_sic2,
-                }
-                data = getters[level](year=year, measure=measure)
-            else:
-                data = nisra_annual_business_inquiry.get_latest_data(level=level)
-                if measure:
-                    data = data[data["measure"] == measure].reset_index(drop=True)
-
-        if data.empty:
-            console.print("[yellow]No data found[/yellow]")
-            return
-
-        years = sorted(data["year"].unique())
-        console.print("[green]Annual Business Inquiry data retrieved successfully[/green]")
-        console.print(f"[cyan]Rows: {len(data)}[/cyan]")
-        console.print(f"[dim]Reference year: {years[0]}" + (f" to {years[-1]}[/dim]" if len(years) > 1 else "[/dim]"))
-
-        if save:
-            try:
-                if output_format == "json" or save.endswith(".json"):
-                    data.to_json(save, orient="records", indent=2)
-                else:
-                    data.to_csv(save, index=False)
-                console.print(f"[green]Saved to: {save}[/green]")
-                return
-            except PermissionError:
-                console.print(f"[red]Error: Permission denied writing to {save}[/red]")
-                return
-            except Exception as e:
-                console.print(f"[red]Error saving file: {e}[/red]")
-                return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        elif output_format == "csv":
-            click.echo(data.to_csv(index=False), nl=False)
-        else:
-            from rich.table import Table
-
-            rich_table = Table(title=f"NI Annual Business Inquiry — {level}")
-            for col in data.columns:
-                rich_table.add_column(col, style="white")
-            for _, row in data.head(20).iterrows():
-                rich_table.add_row(
-                    *["" if pd.isna(v) else (f"{v:,.1f}" if isinstance(v, float) else str(v)) for v in row]
-                )
-            console.print(rich_table)
-            if len(data) > 20:
-                console.print(f"[dim]... and {len(data) - 20} more rows (use --format csv to see all)[/dim]")
-
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
-        console.print("\n[yellow]Troubleshooting:[/yellow]")
-        console.print("   - Check your internet connection")
-        console.print("   - The data comes from the NISRA PxStat API (ws-data.nisra.gov.uk)")
-        raise click.Abort() from e
 
 
 @nisra.command(name="marriages")
@@ -5775,58 +5644,6 @@ def nisra_planning_statistics_cmd(dimension, financial_year, output_format, forc
     emit(data, output_format, export)
 
 
-@nisra.command(name="housing-stock")
-@click.option(
-    "--geo",
-    type=click.Choice(["lgd", "ward", "soa"], case_sensitive=False),
-    default="lgd",
-    help="Geography level: 'lgd' (default), 'ward', or 'soa'.",
-)
-@click.option("--year", "year_filter", type=int, default=None, help="Filter to a specific reference year")
-@output_options
-@refresh_option
-@allow_fallback_option
-def nisra_housing_stock_cmd(geo, year_filter, output_format, force_refresh, export, allow_fallback):  # pragma: no cover
-    """NI Housing Stock Statistics (Department of Finance / Land and Property Services).
-
-    Annual dwelling counts by property type (converted apartment, purpose built
-    apartment, detached, semi-detached, terrace) at LGD, Ward, or SOA level.
-    Coverage: 2008–2026.
-
-    Examples:
-        LGD-level housing stock (default)::
-
-            bolster nisra housing-stock
-
-        Filter to a single year::
-
-            bolster nisra housing-stock --year 2024
-
-        Ward-level data::
-
-            bolster nisra housing-stock --geo ward
-
-        Save LGD data to CSV::
-
-            bolster nisra housing-stock --export housing_stock.csv
-
-    Source:
-        https://www.finance-ni.gov.uk/topics/housing-stock-statistics
-    """
-    data = nisra_housing_stock.get_latest_housing_stock(
-        geo=geo, force_refresh=force_refresh, allow_fallback=allow_fallback
-    )
-
-    if year_filter is not None:
-        if "year" in data.columns:
-            data = data[data["year"] == year_filter]
-        if data.empty:
-            note(f"[yellow]No data found for year {year_filter}[/yellow]")
-            return
-
-    emit(data, output_format, export)
-
-
 @nisra.command(name="new-dwellings")
 @click.option(
     "--measure",
@@ -6179,57 +5996,6 @@ def nisra_baby_names_cmd(year, sex, top_n, output_format, force_refresh, export)
     emit(data, output_format, export)
 
 
-@nisra.command(name="work-quality")
-@click.option("--indicator", default=None, help="Filter by indicator name (e.g. 'job_satisfaction')")
-@click.option("--year", type=int, default=None, help="Filter by year")
-@output_options
-@refresh_option
-@allow_fallback_option
-def nisra_work_quality_cmd(indicator, year, output_format, force_refresh, export, allow_fallback):
-    r"""NISRA Work Quality Statistics for Northern Ireland.
-
-    \b
-    Seventeen indicators of job quality for employees aged 18 and over,
-    drawn from the Labour Force Survey (LFS) and Annual Survey of Hours
-    and Earnings (ASHE). Covers 2020 to present with breakdowns by sex,
-    age group, deprivation quintile, and skill level.
-
-    Examples:
-        All work quality indicators::
-
-            bolster nisra work-quality
-
-        Filter to job satisfaction indicator::
-
-            bolster nisra work-quality --indicator job_satisfaction
-
-        Data for 2023 saved as JSON::
-
-            bolster nisra work-quality --year 2023 --format json --export wq2023.json
-
-    Source:
-        https://www.nisra.gov.uk/statistics/labour-market-and-social-welfare/work-quality
-    """
-    data = nisra_work_quality.get_latest_work_quality(force_refresh=force_refresh, allow_fallback=allow_fallback)
-
-    if indicator is not None:
-        data = data[data["indicator"] == indicator]
-        if data.empty:
-            note(f"[yellow]No data found for indicator '{indicator}'[/yellow]")
-            all_data = nisra_work_quality.get_latest_work_quality(force_refresh=False, allow_fallback=allow_fallback)
-            available = all_data["indicator"].unique()
-            note(f"[dim]Available indicators: {', '.join(sorted(available))}[/dim]")
-            return
-
-    if year is not None:
-        data = data[data["year"] == year]
-        if data.empty:
-            note(f"[yellow]No data found for year {year}[/yellow]")
-            return
-
-    emit(data, output_format, export)
-
-
 @nisra.command(name="neet")
 @click.option(
     "--table",
@@ -6417,63 +6183,6 @@ def nisra_racial_equality_cmd(indicator, list_indicators, year, output_format, f
         if data.empty:
             note(f"[yellow]No data found for year {year}[/yellow]")
             return
-
-    emit(data, output_format, export)
-
-
-@nisra.command(name="respect-index")
-@click.option(
-    "--table",
-    type=click.Choice(["index", "questions"], case_sensitive=False),
-    default="index",
-    help="Table to retrieve (default: index)",
-)
-@click.option(
-    "--group-type",
-    type=click.Choice(["all", "sex", "age", "religion", "disability"], case_sensitive=False),
-    default=None,
-    help="Only this kind of group (index table only)",
-)
-@click.option("--year", type=int, default=None, help="Only this survey year")
-@output_options
-@refresh_option
-def nisra_respect_index_cmd(table, group_type, year, output_format, force_refresh, export):
-    r"""A Respect Index for Northern Ireland (Everyday Discrimination Scale).
-
-    \b
-    The share of adults who feel respected, from the Northern Ireland Life and
-    Times survey. Someone counts as respected only if they answered "Never" to all
-    nine Everyday Discrimination Scale questions. Output is one row per survey
-    year and group.
-
-    Examples:
-        The whole series for all adults::
-
-            bolster nisra respect-index --group-type all
-
-        By age in the latest year::
-
-            bolster nisra respect-index --group-type age --year 2025
-
-        Answers to each of the nine questions::
-
-            bolster nisra respect-index --table questions
-
-    Source:
-        The Executive Office: https://www.executiveoffice-ni.gov.uk/topics/respect-index
-    """
-    data = nisra_respect_index.get_latest_data(table, force_refresh=force_refresh)
-
-    if group_type is not None:
-        if table != "index":
-            note("[yellow]--group-type applies to the index table only[/yellow]")
-            return
-        data = data[data["group_type"] == group_type]
-    if year is not None:
-        data = data[data["year"] == year]
-    if data.empty:
-        note("[yellow]No data found for those options[/yellow]")
-        return
 
     emit(data, output_format, export)
 
