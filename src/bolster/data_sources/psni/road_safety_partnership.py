@@ -50,12 +50,13 @@ import re
 
 import pandas as pd
 
-from bolster.utils.web import session
+from bolster.utils import ckan
 
 from ._base import (
     PSNIDataNotFoundError,
     PSNIValidationError,
     download_file,
+    fetch_json,
     get_lgd_code,
     get_nuts3_code,
 )
@@ -225,22 +226,12 @@ def _get_available_datasets() -> list[dict]:
         True
     """
     try:
-        resp = session.get(
-            f"{OPENDATANI_API}/package_search",
-            params={"q": DATASET_QUERY, "rows": 50},
-            headers={"User-Agent": "bolster/1.0"},
-            timeout=30,
-        )
-        resp.raise_for_status()
-        data = resp.json()
+        results = ckan.search_packages(DATASET_QUERY, fetch_json=fetch_json, error_cls=PSNIDataNotFoundError)
     except Exception as e:
         raise PSNIDataNotFoundError(f"Failed to fetch RSP dataset list: {e}") from e
 
-    if not data.get("success"):
-        raise PSNIDataNotFoundError("OpenDataNI API returned unsuccessful response")
-
     datasets = []
-    for pkg in data["result"]["results"]:
+    for pkg in results:
         title = pkg.get("title", "")
         if "road safety partnership" not in title.lower():
             continue

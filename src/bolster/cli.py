@@ -17887,6 +17887,9 @@ _SOURCE_CATEGORIES: tuple[tuple[str, tuple[str, ...]], ...] = (
             "ons-private-rents",
             "uk-house-price-index",
             "hmrc-property-transactions",
+            "cso-property-market",
+            "eurostat-housing",
+            "invest-ni",
         ),
     ),
     (

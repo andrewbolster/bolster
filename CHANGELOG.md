@@ -1,5 +1,16 @@
 # Changelog
 
+## \[0.15.2\] - 2027-01-02
+
+- refactor: share the OpenDataNI (CKAN) lookups and the filter-to-one-value-or-raise block (#2570)
+- fix: align the versioning docs with minor-for-breaking and categorise the three new commands (#2569)
+- fix: an empty Translink vehicle feed or departures list keeps its documented columns (#2579)
+
+## \[0.15.1\] - 2027-01-02
+
+- fix: align the versioning docs with minor-for-breaking and categorise the three new commands (#2569)
+- fix: an empty Translink vehicle feed or departures list keeps its documented columns (#2579)
+
 ## \[0.15.0\] - 2026-12-23
 
 - feat!: nisra.births.get_latest_births() returns the registration DataFrame by default (#2561)

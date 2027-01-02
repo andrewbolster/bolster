@@ -463,6 +463,18 @@ class TestListSources:
         assert "Throwaway summary." in result.output
 
 
+class TestEveryCommandIsCategorised:
+    def test_no_real_command_falls_through_to_other(self):
+        """list-sources groups commands by _SOURCE_CATEGORIES; a new command must be added there."""
+        result = CliRunner().invoke(cli, ["list-sources"])
+
+        assert result.exit_code == 0
+        uncategorised = (
+            result.output.split("\nOTHER\n", 1)[1].split("\n\n", 1)[0] if "\nOTHER\n" in result.output else ""
+        )
+        assert not uncategorised, f"Add these commands to _SOURCE_CATEGORIES in cli.py:\n{uncategorised}"
+
+
 class TestNisraCommandsMatchTheirModules:
     """CLI commands call functions and offer options that their modules actually provide."""
 

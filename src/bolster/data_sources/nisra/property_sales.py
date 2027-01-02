@@ -70,6 +70,7 @@ import pandas as pd
 
 from bolster.data_sources.nisra._base import NISRADataNotFoundError, NISRAValidationError
 from bolster.data_sources.nisra.pxstat import read_dataset
+from bolster.utils.frames import require_value
 from bolster.utils.geography import with_lgd_code
 
 logger = logging.getLogger(__name__)
@@ -96,10 +97,7 @@ _TOTAL_CODE = "All"
 
 def _require(df: pd.DataFrame, column: str, value, matrix: str) -> pd.DataFrame:
     """Keep rows where ``column == value`` or raise listing what the matrix holds."""
-    available = sorted(df[column].unique().tolist())
-    if value not in available:
-        raise NISRADataNotFoundError(f"{matrix} has no data for {value!r}; published: {available}")
-    return df[df[column] == value].reset_index(drop=True)
+    return require_value(df, column, value, what=matrix, error_cls=NISRADataNotFoundError)
 
 
 def _verified_sales(
