@@ -2866,16 +2866,11 @@ def nisra_school_leavers_cmd(dimension, geography, output_format, force_refresh,
     help="Pupil numbers or percentages (equality dataset only)",
 )
 @click.option("--academic-year", help="Keep one school year such as 2024/25; an unpublished year is an error")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download of the bulletin page (provisional dataset)")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_school_enrolments_cmd(dataset, sector, geography, measure, academic_year, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def nisra_school_enrolments_cmd(
+    dataset, sector, geography, measure, academic_year, output_format, force_refresh, export
+):
     r"""Annual enrolments at grant-aided schools (NI school census).
 
     \b
@@ -2916,18 +2911,7 @@ def nisra_school_enrolments_cmd(dataset, sector, geography, measure, academic_ye
         console.print("[green]School enrolments retrieved successfully[/green]")
         console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
 
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
+        emit(data, output_format, export)
 
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
@@ -2969,16 +2953,9 @@ _SCHOOL_LEVEL_DATASETS = {
     ),
     help="History measure (repeatable; default total_enrolment)",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_school_level_enrolments_cmd(dataset, year, school_refs, measures, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def nisra_school_level_enrolments_cmd(dataset, year, school_refs, measures, output_format, force_refresh, export):
     r"""Primary school enrolments, school by school (Department of Education school census).
 
     \b
@@ -3026,16 +3003,7 @@ def nisra_school_level_enrolments_cmd(dataset, year, school_refs, measures, outp
                 wanted = year[0] if year else sl.list_editions(force_refresh=force_refresh)[-1]["year_start"]
                 data = getattr(sl, _SCHOOL_LEVEL_DATASETS[dataset])(wanted, force_refresh=force_refresh)
 
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved {len(data)} rows to: {save}[/green]")
-        elif output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
+        emit(data, output_format, export)
 
     except click.UsageError:
         raise
@@ -6596,16 +6564,9 @@ def nisra_elective_waiting_times_cmd(waiting_type, trust, year, output_format, f
     "activity by Treatment Function Code. independent: independent-sector activity. "
     "theatres: operating theatre case throughput.",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_hospital_activity_cmd(dataset, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def nisra_hospital_activity_cmd(dataset, output_format, force_refresh, export):
     r"""Inpatient and Day Case Activity in Northern Ireland.
 
     \b
@@ -6627,7 +6588,7 @@ def nisra_hospital_activity_cmd(dataset, output_format, force_refresh, save):
 
         Operating theatre throughput, saved as JSON::
 
-            bolster nisra hospital-activity --dataset theatres --format json --save theatres.json
+            bolster nisra hospital-activity --dataset theatres --format json --export theatres.json
 
     Source:
         https://www.health-ni.gov.uk/articles/inpatient-and-day-case-activity
@@ -6650,18 +6611,7 @@ def nisra_hospital_activity_cmd(dataset, output_format, force_refresh, save):
         console.print("[green]Hospital activity data retrieved successfully[/green]")
         console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
 
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", date_format="iso", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
+        emit(data, output_format, export)
 
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
@@ -6686,16 +6636,9 @@ def nisra_hospital_activity_cmd(dataset, output_format, force_refresh, save):
     default=None,
     help="Year the financial year starts (2025 for 2025/26); outcomes and quarterly only. Default: newest release.",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_health_visiting_reviews_cmd(dataset, year, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def nisra_health_visiting_reviews_cmd(dataset, year, output_format, force_refresh, export):
     r"""Pre-school health visitor reviews in Northern Ireland.
 
     \b
@@ -6716,7 +6659,7 @@ def nisra_health_visiting_reviews_cmd(dataset, year, output_format, force_refres
 
         Quarterly on-time proportions since 2017/18, saved as JSON::
 
-            bolster nisra health-visiting-reviews --dataset quarterly-series --format json --save quarterly.json
+            bolster nisra health-visiting-reviews --dataset quarterly-series --format json --export quarterly.json
 
     Source:
         https://www.health-ni.gov.uk/articles/health-review-statistics-pre-school-children
@@ -6742,18 +6685,7 @@ def nisra_health_visiting_reviews_cmd(dataset, year, output_format, force_refres
         console.print("[green]Health visiting review data retrieved successfully[/green]")
         console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
 
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", date_format="iso", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
+        emit(data, output_format, export)
 
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
@@ -6849,16 +6781,9 @@ def nisra_direct_payments_cmd(dataset, output_format, export, force_refresh):
     "bulletin-*: tables of the 2025/26 Excel bulletin, read separately from PxStat (national series 2011/12-2025/26; "
     "2025/26 outcomes by Trust; 2024/25 52 week outcomes by Trust / quintile).",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--save", help="Save data to file (specify filename)")
-@click.option("--force-refresh", is_flag=True, help="Bypass the page and download caches (bulletin-* datasets only)")
-def nisra_smoking_cessation_cmd(dataset, output_format, save, force_refresh):
+@output_options
+@refresh_option
+def nisra_smoking_cessation_cmd(dataset, output_format, export, force_refresh):
     r"""Stop smoking service statistics from NISRA PxStat.
 
     \b
@@ -6916,18 +6841,7 @@ def nisra_smoking_cessation_cmd(dataset, output_format, save, force_refresh):
         console.print("[green]Stop smoking service data retrieved successfully[/green]")
         console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
 
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", date_format="iso", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
+        emit(data, output_format, export)
 
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
@@ -7094,16 +7008,9 @@ def nisra_ypbas_substance_use_cmd(theme, tables, list_only, survey_year, output_
     "history: median pay by grade and year. gender-gap / community-gap: pay gap by grade. "
     "uk-comparison: NI median pay against England, Scotland and Wales.",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_nics_pay_cmd(dataset, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def nisra_nics_pay_cmd(dataset, output_format, force_refresh, export):
     r"""NI Civil Service pay statistics.
 
     \b
@@ -7118,7 +7025,7 @@ def nisra_nics_pay_cmd(dataset, output_format, force_refresh, save):
 
         Gender pay gap by grade, saved as JSON::
 
-            bolster nisra nics-pay --dataset gender-gap --format json --save gender_gap.json
+            bolster nisra nics-pay --dataset gender-gap --format json --export gender_gap.json
 
     Source:
         https://www.nisra.gov.uk/statistics/ni-civil-service-human-resources/pay-statistics
@@ -7143,18 +7050,7 @@ def nisra_nics_pay_cmd(dataset, output_format, force_refresh, save):
         console.print("[green]NICS pay data retrieved successfully[/green]")
         console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
 
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", date_format="iso", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
+        emit(data, output_format, export)
 
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
@@ -7187,16 +7083,9 @@ def nisra_nics_pay_cmd(dataset, output_format, force_refresh, save):
     "(latest year / every year). sickness-*: average days lost per teacher. substitution-costs / substitution-days / "
     "retired-cover: substitute cover cost, share of teaching days, share from retired teachers.",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_teacher_vacancies_absence_cmd(dataset, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def nisra_teacher_vacancies_absence_cmd(dataset, output_format, force_refresh, export):
     r"""Teacher vacancies, sickness absence and substitution costs.
 
     \b
@@ -7240,18 +7129,7 @@ def nisra_teacher_vacancies_absence_cmd(dataset, output_format, force_refresh, s
         console.print("[green]Teacher statistics retrieved successfully[/green]")
         console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
 
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", date_format="iso", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
+        emit(data, output_format, export)
 
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
@@ -8959,17 +8837,10 @@ def nisra_planning_statistics_cmd(dimension, financial_year, output_format, forc
     help="Geography level: 'lgd' (default), 'ward', or 'soa'.",
 )
 @click.option("--year", "year_filter", type=int, default=None, help="Filter to a specific reference year")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
+@output_options
+@refresh_option
 @allow_fallback_option
-def nisra_housing_stock_cmd(geo, year_filter, output_format, force_refresh, save, allow_fallback):  # pragma: no cover
+def nisra_housing_stock_cmd(geo, year_filter, output_format, force_refresh, export, allow_fallback):  # pragma: no cover
     """NI Housing Stock Statistics (Department of Finance / Land and Property Services).
 
     Annual dwelling counts by property type (converted apartment, purpose built
@@ -8991,7 +8862,7 @@ def nisra_housing_stock_cmd(geo, year_filter, output_format, force_refresh, save
 
         Save LGD data to CSV::
 
-            bolster nisra housing-stock --save housing_stock.csv
+            bolster nisra housing-stock --export housing_stock.csv
 
     Source:
         https://www.finance-ni.gov.uk/topics/housing-stock-statistics
@@ -9016,18 +8887,7 @@ def nisra_housing_stock_cmd(geo, year_filter, output_format, force_refresh, save
         if not data.empty and "year" in data.columns:
             console.print(f"[dim]Years: {int(data['year'].min())}–{int(data['year'].max())}[/dim]")
 
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
+        emit(data, output_format, export)
 
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
@@ -9060,17 +8920,10 @@ def nisra_housing_stock_cmd(geo, year_filter, output_format, force_refresh, save
     help="Development type filter (only with --by lgd)",
 )
 @click.option("--period", help="Quarter such as 2025Q3; an unpublished quarter is an error")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
+@output_options
+@refresh_option
 def nisra_new_dwellings_cmd(
-    measure, breakdown, development_type, period, output_format, force_refresh, save
+    measure, breakdown, development_type, period, output_format, force_refresh, export
 ):  # pragma: no cover
     r"""New dwelling starts and completions (LPS via OpenDataNI), quarterly.
 
@@ -9115,18 +8968,7 @@ def nisra_new_dwellings_cmd(
 
         console.print(f"[green]Retrieved {measure} by {breakdown}: {len(data)} rows[/green]")
 
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
+        emit(data, output_format, export)
 
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}", style="red")
@@ -9243,16 +9085,9 @@ def nisra_census_tenure_cmd(dataset, year, output_format, force_refresh, save): 
 )
 @click.option("--period", help="Quarter such as 2025Q4 (sales datasets); an unpublished quarter is an error")
 @click.option("--year", type=int, help="Calendar year (prices datasets); an unpublished year is an error")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_property_sales_cmd(dataset, period, year, output_format, force_refresh, save):  # pragma: no cover
+@output_options
+@refresh_option
+def nisra_property_sales_cmd(dataset, period, year, output_format, force_refresh, export):  # pragma: no cover
     r"""Sub-regional residential property sales and sale-price statistics (LPS).
 
     \b
@@ -9294,18 +9129,7 @@ def nisra_property_sales_cmd(dataset, period, year, output_format, force_refresh
 
         console.print(f"[green]Retrieved {dataset}: {len(data)} rows[/green]")
 
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
+        emit(data, output_format, export)
 
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}", style="red")
@@ -9438,17 +9262,10 @@ def nisra_mortgage_cases_cmd(dataset, year, output_format, force_refresh, save):
     help="Households section (presentations, acceptances, all), or an individuals table as individuals:<table> "
     "(default: presentations)",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
+@output_options
+@refresh_option
 @allow_fallback_option
-def nisra_homelessness_cmd(section, output_format, force_refresh, save, allow_fallback):  # pragma: no cover
+def nisra_homelessness_cmd(section, output_format, force_refresh, export, allow_fallback):  # pragma: no cover
     """NI Homelessness Bulletin Statistics (DfC / NIHE).
 
     Biannual homelessness presentations and acceptances by Local Government
@@ -9476,7 +9293,7 @@ def nisra_homelessness_cmd(section, output_format, force_refresh, save, allow_fa
 
         Save to JSON::
 
-            bolster nisra homelessness --section all --format json --save homelessness.json
+            bolster nisra homelessness --section all --format json --export homelessness.json
 
     Source:
         https://www.communities-ni.gov.uk/articles/northern-ireland-homelessness-bulletin
@@ -9502,18 +9319,7 @@ def nisra_homelessness_cmd(section, output_format, force_refresh, save, allow_fa
         if not data.empty and "year" in data.columns:
             console.print(f"[dim]Years: {data['year'].min()}–{data['year'].max()}[/dim]")
 
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
+        emit(data, output_format, export)
 
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
@@ -11941,16 +11747,9 @@ def nisra_claimant_count_cmd(breakdown, output_format, force_refresh, save):
     type=click.Choice(["NI", "LGD", "HSCT"], case_sensitive=False),
     help="Filter to a single geography level (default: all levels available for the table)",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_armed_forces_veterans_cmd(table, list_tables, geography, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def nisra_armed_forces_veterans_cmd(table, list_tables, geography, output_format, force_refresh, export):
     r"""Census 2021: UK Armed Forces Veterans for Northern Ireland.
 
     \b
@@ -11978,7 +11777,7 @@ def nisra_armed_forces_veterans_cmd(table, list_tables, geography, output_format
 
         Save as JSON::
 
-            bolster nisra armed-forces-veterans --table AFV001 --format json --save afv001.json
+            bolster nisra armed-forces-veterans --table AFV001 --format json --export afv001.json
 
     Source:
         https://www.nisra.gov.uk/publications/census-2021-uk-armed-forces-veterans-for-northern-ireland
@@ -12005,18 +11804,7 @@ def nisra_armed_forces_veterans_cmd(table, list_tables, geography, output_format
         console.print("[green]Armed Forces Veterans data retrieved successfully[/green]")
         console.print(f"[cyan]Table: {table} | Rows: {len(data)}[/cyan]")
 
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
+        emit(data, output_format, export)
 
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
@@ -12124,16 +11912,9 @@ def nisra_census_health_cmd(level, by_age_sex, measure, output_format, save):
     help="Geography level (workbook-area supports hsct and lgd only).",
 )
 @click.option("--period", default=None, help="PxStat only: a window such as 2022-24 (error if the cube lacks it).")
-@click.option("--force-refresh", is_flag=True, help="Workbook sources: bypass caches.")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_life_expectancy_cmd(source, measure, level, period, force_refresh, output_format, save):
+@refresh_option
+@output_options
+def nisra_life_expectancy_cmd(source, measure, level, period, force_refresh, output_format, export):
     r"""Period life expectancy (rolling three-year windows) for Northern Ireland.
 
     \b
@@ -12173,18 +11954,7 @@ def nisra_life_expectancy_cmd(source, measure, level, period, force_refresh, out
 
         console.print(f"[cyan]Source: {source} | Rows: {len(data)}[/cyan]")
 
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
+        emit(data, output_format, export)
 
     except Exception as e:
         console.print(f"[red]Error: {e}[/red]")
@@ -12316,16 +12086,9 @@ def nisra_pxstat_describe_cmd(matrix, output_format):
     help="For --topic level-2-3: one of LEVEL_2_3_BREAKDOWNS (NI, Male, Female, age bands, Disabled, "
     "Not_disabled, Deprivation).",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def nisra_highest_qualification_cmd(topic, breakdown, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def nisra_highest_qualification_cmd(topic, breakdown, output_format, force_refresh, export):
     r"""Highest qualification level held and participation in education/training (LFS).
 
     \b
@@ -12350,7 +12113,7 @@ def nisra_highest_qualification_cmd(topic, breakdown, output_format, force_refre
 
         Level 2+/3+ attainment for males, saved as JSON::
 
-            bolster nisra highest-qualification --topic level-2-3 --breakdown Male --format json --save male.json
+            bolster nisra highest-qualification --topic level-2-3 --breakdown Male --format json --export male.json
 
     Source:
         https://www.nisra.gov.uk/statistics/work-pay-and-benefits/labour-force-survey
@@ -12371,18 +12134,7 @@ def nisra_highest_qualification_cmd(topic, breakdown, output_format, force_refre
         console.print("[green]Highest qualification data retrieved successfully[/green]")
         console.print(f"[cyan]Topic: {topic} | Rows: {len(data)}[/cyan]")
 
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
+        emit(data, output_format, export)
 
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
@@ -12451,16 +12203,9 @@ def psni_crime_cmd(output_format, save):
 @click.option(
     "--all", "all_areas", is_flag=True, help="Fetch every area (36 pages of about 5 MB each; slow on a cold cache)."
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def dfc_neighbourhood_renewal_cmd(area, list_only, all_areas, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def dfc_neighbourhood_renewal_cmd(area, list_only, all_areas, output_format, force_refresh, export):
     r"""Neighbourhood Renewal Area profiles.
 
     \b
@@ -12480,7 +12225,7 @@ def dfc_neighbourhood_renewal_cmd(area, list_only, all_areas, output_format, for
 
         Every area, saved to file::
 
-            bolster dfc neighbourhood-renewal --all --save nra_profiles.csv
+            bolster dfc neighbourhood-renewal --all --export nra_profiles.csv
 
     Source:
         https://www.communities-ni.gov.uk/articles/neighbourhood-renewal-area-profiles-2026
@@ -12505,18 +12250,7 @@ def dfc_neighbourhood_renewal_cmd(area, list_only, all_areas, output_format, for
 
         console.print(f"[cyan]Rows: {len(data)}[/cyan]")
 
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", date_format="iso", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
+        emit(data, output_format, export)
 
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
@@ -13293,16 +13027,9 @@ def dfc_young_people_cmd(
 )
 @click.option("--release", help="Release as YYYY-MM, such as 2026-08 (default: latest)")
 @click.option("--list", "list_only", is_flag=True, help="List the benefits and their tables, then exit")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def dfc_benefit_durations_cmd(benefit, dataset, release, list_only, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def dfc_benefit_durations_cmd(benefit, dataset, release, list_only, output_format, force_refresh, export):
     """How long benefit claimants have been claiming, and claimants by extract date.
 
     Reads the Department for Communities Benefit Statistics Summary workbooks (duration
@@ -13360,17 +13087,7 @@ def dfc_benefit_durations_cmd(benefit, dataset, release, list_only, output_forma
                     by=dataset.removeprefix("esa-"), release=release, force_refresh=force_refresh
                 )
 
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                df.to_json(save, orient="records", indent=2, date_format="iso")
-            else:
-                df.to_csv(save, index=False)
-            console.print(f"[green]Saved {len(df)} rows to: {save}[/green]")
-        elif output_format == "json":
-            click.echo(df.to_json(orient="records", indent=2, date_format="iso"))
-        else:
-            # Not console.print: rich wraps at the terminal width, which corrupts piped CSV.
-            click.echo(df.to_csv(index=False), nl=False)
+        emit(df, output_format, export)
 
     except click.UsageError:
         raise
@@ -13717,16 +13434,9 @@ def education_suspensions_cmd(year, output_format, force_refresh, save, summary)
     "bulletin-*: tables from the latest Excel bulletin (starts by level or provider, quarterly participants, "
     "participants by district or constituency).",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Bypass the cache (bulletin-* datasets)")
-@click.option("--save", help="Save data to file (specify filename)")
-def dfe_apprenticeships_ni_cmd(dataset, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def dfe_apprenticeships_ni_cmd(dataset, output_format, force_refresh, export):
     r"""ApprenticeshipsNI statistics from NISRA PxStat and the DfE Excel bulletin.
 
     \b
@@ -13779,18 +13489,7 @@ def dfe_apprenticeships_ni_cmd(dataset, output_format, force_refresh, save):
         console.print("[green]ApprenticeshipsNI data retrieved successfully[/green]")
         console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
 
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", date_format="iso", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
+        emit(data, output_format, export)
 
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
@@ -13826,16 +13525,9 @@ def dfe_apprenticeships_ni_cmd(dataset, output_format, force_refresh, save):
     "performance: final year retention, achievement and success rates. tables: list the workbook's tables.",
 )
 @click.option("--year", help="Academic year to keep, e.g. 2025/26 (an unpublished year is an error)")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Bypass the page and download caches")
-@click.option("--save", help="Save data to file (specify filename)")
-def dfe_traineeships_ni_cmd(dataset, year, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def dfe_traineeships_ni_cmd(dataset, year, output_format, force_refresh, export):
     r"""Traineeships (Level 2) statistics from the DfE Excel tables.
 
     \b
@@ -13879,18 +13571,7 @@ def dfe_traineeships_ni_cmd(dataset, year, output_format, force_refresh, save):
         console.print("[green]Traineeships data retrieved successfully[/green]")
         console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
 
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", date_format="iso", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
+        emit(data, output_format, export)
 
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
@@ -13933,16 +13614,9 @@ def dfe_traineeships_ni_cmd(dataset, year, output_format, force_refresh, save):
         "college-level tables (college-*), which include 2025/26."
     ),
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Bypass the cache (college-* datasets)")
-@click.option("--save", help="Save data to file (specify filename)")
-def dfe_further_education_activity_cmd(dataset, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def dfe_further_education_activity_cmd(dataset, output_format, force_refresh, export):
     r"""Further Education sector activity from NISRA PxStat and the DfE Excel bulletin.
 
     \b
@@ -14004,18 +13678,7 @@ def dfe_further_education_activity_cmd(dataset, output_format, force_refresh, sa
         console.print("[green]FE sector activity data retrieved successfully[/green]")
         console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
 
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", date_format="iso", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
+        emit(data, output_format, export)
 
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
@@ -14033,16 +13696,9 @@ def dfe_further_education_activity_cmd(dataset, output_format, force_refresh, sa
     help="outcomes: what leavers did next. lgd: where employed leavers work. work-quality: permanent contract, "
     "guaranteed hours, Real Living Wage.",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def dfe_further_education_outcomes_cmd(dataset, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def dfe_further_education_outcomes_cmd(dataset, output_format, force_refresh, export):
     r"""Further Education Outcomes: what college leavers went on to do.
 
     \b
@@ -14079,18 +13735,7 @@ def dfe_further_education_outcomes_cmd(dataset, output_format, force_refresh, sa
         console.print("[green]FE outcomes retrieved successfully[/green]")
         console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
 
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", date_format="iso", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", date_format="iso", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
+        emit(data, output_format, export)
 
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
@@ -14166,16 +13811,9 @@ def dfe_enrolments_cmd(topic, output_format, force_refresh, export):
     help="ni-domiciled: NI-domiciled students gaining qualifications at any UK HEI. "
     "ni-heis: all qualifications gained at NI's own HEIs.",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def dfe_qualifications_cmd(topic, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def dfe_qualifications_cmd(topic, output_format, force_refresh, export):
     r"""Qualifications gained at UK Higher Education Institutions: NI Analysis.
 
     \b
@@ -14196,7 +13834,7 @@ def dfe_qualifications_cmd(topic, output_format, force_refresh, save):
 
         Save as JSON::
 
-            bolster dfe qualifications --topic ni-heis --format json --save ni_heis.json
+            bolster dfe qualifications --topic ni-heis --format json --export ni_heis.json
 
     Source:
         https://www.economy-ni.gov.uk/articles/higher-education-qualifications
@@ -14213,18 +13851,7 @@ def dfe_qualifications_cmd(topic, output_format, force_refresh, save):
         console.print("[green]Qualifications data retrieved successfully[/green]")
         console.print(f"[cyan]Topic: {topic} | Rows: {len(data)}[/cyan]")
 
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
+        emit(data, output_format, export)
 
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
@@ -14242,16 +13869,9 @@ def dfe_qualifications_cmd(topic, output_format, force_refresh, save):
     help="Table id to show, e.g. A2. Use --list-tables to see the catalogue.",
 )
 @click.option("--list-tables", is_flag=True, help="List the full table catalogue and exit")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def dfe_apprenticeships_cmd(table, list_tables, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def dfe_apprenticeships_cmd(table, list_tables, output_format, force_refresh, export):
     r"""Higher Level Apprenticeships (HLA) in Higher Education Institutions NI.
 
     \b
@@ -14277,7 +13897,7 @@ def dfe_apprenticeships_cmd(table, list_tables, output_format, force_refresh, sa
 
         Qualifiers, saved as JSON::
 
-            bolster dfe apprenticeships --table C1 --format json --save qualifiers.json
+            bolster dfe apprenticeships --table C1 --format json --export qualifiers.json
 
     Source:
         https://www.economy-ni.gov.uk/articles/higher-level-apprenticeships-northern-ireland-heis-statistical-fact-sheets
@@ -14303,18 +13923,7 @@ def dfe_apprenticeships_cmd(table, list_tables, output_format, force_refresh, sa
         console.print("[green]HLA data retrieved successfully[/green]")
         console.print(f"[cyan]Table: {table} | Rows: {len(data)}[/cyan]")
 
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
+        emit(data, output_format, export)
 
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
@@ -14485,16 +14094,9 @@ def dfi_school_travel_cmd(table, breakdown, question, list_questions, output_for
 )
 @click.option("--survey-year", help="Keep one survey year, e.g. 2025/26 (error if not published)")
 @click.option("--breakdown", help="Keep one breakdown: all, age, sex, settlement, lgd, deprivation, disability, year")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Bypass cached pages and downloads")
-@click.option("--save", help="Save data to file (specify filename)")
-def dfi_ev_attitudes_cmd(dataset, survey_year, breakdown, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def dfi_ev_attitudes_cmd(dataset, survey_year, breakdown, output_format, force_refresh, export):
     r"""Attitudes towards electric vehicles (Continuous Household Survey).
 
     \b
@@ -14534,18 +14136,7 @@ def dfi_ev_attitudes_cmd(dataset, survey_year, breakdown, output_format, force_r
         if breakdown:
             data = data[data["breakdown"] == breakdown.lower()]
 
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.astype(str).to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
+        emit(data, output_format, export)
 
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
@@ -14577,16 +14168,9 @@ def dfi_ev_attitudes_cmd(dataset, survey_year, breakdown, output_format, force_r
     default="vs-police",
     help="Which table to return (default: vs-police)",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Bypass the page and download caches")
-@click.option("--save", help="Save data to file (specify filename)")
-def dfi_mais3_cmd(table, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def dfi_mais3_cmd(table, output_format, force_refresh, export):
     r"""Clinically seriously injured (MAIS 3+) road casualties.
 
     \b
@@ -14633,18 +14217,7 @@ def dfi_mais3_cmd(table, output_format, force_refresh, save):
         with console.status("[bold green]Reading MAIS 3+ workbook..."):
             data = accessors[table.lower()](force_refresh=force_refresh)
 
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
+        emit(data, output_format, export)
 
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
@@ -14852,16 +14425,9 @@ def justice_first_time_entrants_cmd(
     help="Start of the financial year the edition closes, e.g. 2025 for March 2026 (default: latest)",
 )
 @click.option("--list-tables", is_flag=True, help="List the table titles in the bulletin workbooks and exit")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def justice_legal_aid_cmd(measure, year, list_tables, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def justice_legal_aid_cmd(measure, year, list_tables, output_format, force_refresh, export):
     r"""Legal aid statistics for Northern Ireland (applications granted and expenditure).
 
     \b
@@ -14913,18 +14479,7 @@ def justice_legal_aid_cmd(measure, year, list_tables, output_format, force_refre
 
         console.print(f"[cyan]Measure: {measure} | Rows: {len(data)} | Source: {data.attrs['publication_url']}[/cyan]")
 
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.astype(str).to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.astype(str).to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
+        emit(data, output_format, export)
 
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")
@@ -14959,16 +14514,9 @@ _YOUTH_ENGAGEMENT_DATASETS = {
     help="Which table to read; checks compares totals across tables and tables lists the workbook's worksheets",
 )
 @click.option("--year", type=int, help="Start of the edition's financial year, e.g. 2025 for 2025/26 (default: latest)")
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
-def justice_youth_engagement_cmd(dataset, year, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def justice_youth_engagement_cmd(dataset, year, output_format, force_refresh, export):
     r"""Youth Engagement statistics for Northern Ireland (Department of Justice).
 
     \b
@@ -15011,16 +14559,7 @@ def justice_youth_engagement_cmd(dataset, year, output_format, force_refresh, sa
         with console.status("[bold green]Downloading Youth Engagement statistics..."):
             data = loader(year=year, force_refresh=force_refresh, **extra)
 
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved {len(data)} rows to: {save}[/green]")
-        elif output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
+        emit(data, output_format, export)
 
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}", style="red")
@@ -15520,17 +15059,10 @@ def justice_pps_statistical_bulletin_cmd(
     default=5,
     help="Number of annual bulletins to combine when --historical is set (default: 5)",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Force re-download even if cached")
-@click.option("--save", help="Save data to file (specify filename)")
+@output_options
+@refresh_option
 def justice_pps_thematic_bulletins_cmd(
-    series, table, list_tables, trends, year, historical, max_publications, output_format, force_refresh, save
+    series, table, list_tables, trends, year, historical, max_publications, output_format, force_refresh, export
 ):
     r"""Public Prosecution Service thematic bulletins.
 
@@ -15597,18 +15129,7 @@ def justice_pps_thematic_bulletins_cmd(
 
         console.print(f"[cyan]{series} | Rows: {len(data)} | Tables: {data['table'].nunique()}[/cyan]")
 
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.astype(str).to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.astype(str).to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
+        emit(data, output_format, export)
 
     except click.UsageError:
         raise
@@ -15918,16 +15439,9 @@ def justice_yja_workload_cmd(dataset, year, list_tables, output_format, force_re
     "partnerships: confidence in police and partner agencies. justice-system: confidence in the criminal "
     "justice system.",
 )
-@click.option(
-    "--format",
-    "output_format",
-    type=click.Choice(["csv", "json"], case_sensitive=False),
-    default="csv",
-    help="Output format (default: csv)",
-)
-@click.option("--force-refresh", is_flag=True, help="Bypass cached pages and downloads")
-@click.option("--save", help="Save data to file (specify filename)")
-def justice_safe_community_survey_cmd(dataset, output_format, force_refresh, save):
+@output_options
+@refresh_option
+def justice_safe_community_survey_cmd(dataset, output_format, force_refresh, export):
     r"""Northern Ireland Safe Community Survey findings (Department of Justice).
 
     \b
@@ -15985,18 +15499,7 @@ def justice_safe_community_survey_cmd(dataset, output_format, force_refresh, sav
         console.print("[green]Safe Community Survey data retrieved successfully[/green]")
         console.print(f"[cyan]Dataset: {dataset} | Rows: {len(data)}[/cyan]")
 
-        if save:
-            if output_format == "json" or save.endswith(".json"):
-                data.astype(str).to_json(save, orient="records", indent=2)
-            else:
-                data.to_csv(save, index=False)
-            console.print(f"[green]Saved to: {save}[/green]")
-            return
-
-        if output_format == "json":
-            click.echo(data.to_json(orient="records", indent=2))
-        else:
-            click.echo(data.to_csv(index=False), nl=False)
+        emit(data, output_format, export)
 
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {str(e)}", style="red")

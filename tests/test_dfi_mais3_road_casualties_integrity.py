@@ -772,7 +772,9 @@ class TestDiscovery:
 class TestCli:
     def test_command_prints_table(self, build):
         with build():
-            result = CliRunner().invoke(cli, ["dfi", "mais3-road-casualties", "--table", "vs-police"])
+            result = CliRunner().invoke(
+                cli, ["dfi", "mais3-road-casualties", "--table", "vs-police", "--format", "csv"]
+            )
         assert result.exit_code == 0, result.output
         assert "2024,568.0,50.0,939.0" in result.output
 
