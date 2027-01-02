@@ -37,6 +37,9 @@ def workbook(tmp_path, monkeypatch):
         _table("HSC Trust", "Seen", 14, [[oct_25, "Northern Ireland", 5, 5, 10]]).to_excel(
             writer, sheet_name="Table 7", index=False
         )
+        pd.DataFrame([[oct_25, "Belfast"]], columns=["Month", "HSC Trust"]).to_excel(
+            writer, sheet_name="Table 8", index=False
+        )
     monkeypatch.setattr(cwt, "find_latest_xlsx", lambda *args, **kwargs: "https://example.invalid/cwt.xlsx")
     monkeypatch.setattr(cwt, "download_file", lambda *args, **kwargs: path)
 
@@ -79,3 +82,31 @@ def test_force_refresh_reaches_the_download(workbook, monkeypatch, force_refresh
     cwt.get_latest_cancer_waiting_times(target="14-day", force_refresh=force_refresh)
 
     assert seen == [force_refresh]
+
+
+def test_missing_column_raises(workbook):
+    with pytest.raises(cwt.NISRAValidationError, match="Missing columns"):
+        cwt.get_latest_breast_referrals()
+
+
+def test_31_day_tables_are_read(workbook, monkeypatch):
+    seen = []
+    monkeypatch.setattr(cwt, "_performance", lambda *args: seen.append(args[:4]))
+    cwt.get_latest_31_day_by_trust()
+    cwt.get_latest_31_day_by_tumour()
+
+    assert seen == [(["Table 2"], "Treated", 31, "trust"), (["Table 3"], "Treated", 31, "tumour_site")]
+
+
+@pytest.mark.parametrize(("dimension", "table"), [("trust", "Table 4"), ("tumour", "Table 5")])
+def test_62_day_dispatch_reads_the_right_table(monkeypatch, dimension, table):
+    seen = []
+
+    def performance(sheets, *args):
+        seen.extend(sheets)
+        return pd.DataFrame({"year": []})
+
+    monkeypatch.setattr(cwt, "_performance", performance)
+    cwt.get_latest_cancer_waiting_times(target="62-day", dimension=dimension)
+
+    assert seen == [table]
