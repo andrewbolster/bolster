@@ -40,7 +40,7 @@ The system uses multiple signals to determine version bump:
 
 #### 3. Content Analysis
 
-- Breaking changes detected in PR description
+- Breaking changes detected from commits (a `type!:` header or a `BREAKING CHANGE:` footer), not from the PR description
 - New features vs bug fixes
 - Documentation-only changes
 
@@ -96,13 +96,13 @@ graph TD
 ```bash
 feat(nisra): add population statistics module     # → minor
 fix(psni): correct date parsing in crime data     # → patch
-feat!: restructure API with breaking changes      # → major
+feat!: restructure API with breaking changes      # → minor (breaking changes bump the minor version)
 docs: update README with new examples            # → skip
 ```
 
 #### PR Labels for Override
 
-- Add `version:major` for breaking changes
+- Breaking changes are labelled `version:minor` automatically; add `version:major` only as a deliberate decision (it never auto-releases)
 - Add `version:minor` for new features
 - Add `version:patch` for bug fixes
 - Add `version:skip` for docs/maintenance only
@@ -206,8 +206,8 @@ improvements
 ### Version Strategy
 
 - **Patch** (1.0.0 → 1.0.1): Bug fixes, data corrections
-- **Minor** (1.0.0 → 1.1.0): New data sources, new features
-- **Major** (1.0.0 → 2.0.0): Breaking API changes
+- **Minor** (1.0.0 → 1.1.0): New data sources, new features, and changes that break previous behaviour or interfaces
+- **Major** (1.0.0 → 2.0.0): A deliberate decision only, never inferred from commits
 
 ## Troubleshooting
 
