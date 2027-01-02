@@ -15,9 +15,17 @@ updates:
       directory: "/"
       schedule:
           interval: weekly
-
-    # Documentation dependencies (separate from main project)
-    - package-ecosystem: pip
-      directory: "/docs"
-      schedule:
-          interval: weekly
+      # These ranges dropped Python 3.11, which the project still supports, so
+      # the update job cannot resolve them. Remove each when requires-python
+      # moves past 3.11 (atheris: when it ships a cp311 wheel again).
+      ignore:
+          - dependency-name: atheris
+            versions: [">=3.1"]
+          - dependency-name: numpy
+            versions: [">=2.5"]
+          - dependency-name: scipy
+            versions: [">=1.18"]
+          - dependency-name: sphinx
+            versions: [">=9.1"]
+          - dependency-name: sphinx-autodoc-typehints
+            versions: [">=3.6.2"]
