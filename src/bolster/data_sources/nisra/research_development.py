@@ -1,7 +1,7 @@
 """NISRA Northern Ireland Research and Development (R&D) Survey Data Source.
 
 Expenditure on research and development performed in Northern Ireland, and the people doing it,
-annually. Six PxStat matrices are read, one getter each:
+annually. Six PxStat matrices are read:
 
 - ``get_gerd`` (``GERDCASH``, 2011 onwards): GERD split into BERD, HERD and GovERD, current prices
 - ``get_berd_by_sector`` (``BERDSECTOR``, 2011 onwards): BERD by manufacturing, services and other subsections
@@ -9,6 +9,9 @@ annually. Six PxStat matrices are read, one getter each:
 - ``get_berd_employment`` (``BERDEMPLOYMENTFTE`` and ``BERDEMPLOYMENTHC``, 2022 onwards): business R&D staff,
   as full-time equivalents and as headcount
 - ``get_gerd_indicator`` (``INDRESDEVNI``, 2011 onwards): the Programme for Government indicator, total GERD
+
+``get_berd_breakdown`` reads BERD by company size, source of funding, ownership, capital and non-capital
+spend and type of research from the survey's Excel workbook, which covers the latest two years only.
 
 What the acronyms mean
 ----------------------
@@ -56,15 +59,19 @@ Example:
 """
 
 import logging
-from typing import Final
+import re
+from typing import Final, cast
+from urllib.parse import unquote
 
 import numpy as np
 import pandas as pd
 
 from bolster.data_sources.nisra.pxstat import read_dataset
+from bolster.utils.excel import ExcelFile, parse_sheet
 from bolster.utils.geography import LGDS
+from bolster.utils.web import fetch_soup, scrape_file_links
 
-from ._base import NISRADataNotFoundError, NISRAValidationError
+from ._base import NISRADataNotFoundError, NISRAValidationError, download_file
 
 logger = logging.getLogger(__name__)
 
@@ -403,6 +410,109 @@ def get_gerd_indicator(year: int | str | None = None, force_refresh: bool = Fals
     frame = _read(MATRICES["indicator"], _GBP_M_UNIT, force_refresh=force_refresh)
     frame = frame.drop(columns="statistic").rename(columns={"value": "value_gbp_m"})
     return _select_year(frame, year, MATRICES["indicator"])
+
+
+_HUB_URL: Final = "https://www.nisra.gov.uk/statistics/business-statistics/research-and-development"
+_PUBLICATION_RE: Final = re.compile(r"/publications/northern-ireland-research-development-survey-(\d{4})$")
+
+#: Breakdown name -> first header cell of its table in the workbook.
+BERD_BREAKDOWNS: Final[dict[str, str]] = {
+    "company_size": "Company size",
+    "funding": "Source of funds",
+    "ownership": "Ownership",
+    "expenditure_type": "In-house Spend Type",
+    "research_type": "Research Type",
+}
+
+
+def _workbook_url(force_refresh: bool = False) -> str:
+    """The Excel reference tables of the latest R&D survey publication.
+
+    Raises:
+        NISRADataNotFoundError: If no publication or no reference workbook can be found.
+    """
+    try:
+        soup = fetch_soup(_HUB_URL, force_refresh=force_refresh)
+        editions = {}
+        for link in soup.select("a[href]"):
+            href = str(link["href"])
+            if match := _PUBLICATION_RE.search(href.rstrip("/")):
+                editions[int(match.group(1))] = href
+        if not editions:
+            raise NISRADataNotFoundError(f"No R&D survey publication is linked from {_HUB_URL}")
+        year = max(editions)
+        page = editions[year]
+        page = page if page.startswith("http") else f"https://www.nisra.gov.uk{page}"
+        files = scrape_file_links(page, file_extension=".xlsx", force_refresh=force_refresh)
+    except NISRADataNotFoundError:
+        raise
+    except Exception as exc:
+        raise NISRADataNotFoundError(f"Could not find the R&D workbook: {exc}") from exc
+    for file in files:
+        # The page also offers a back series; the reference tables are named "R&D <year> Excel"
+        if f"r&d {year} excel" in unquote(file["url"]).lower():
+            return cast("str", file["url"])
+    raise NISRADataNotFoundError(f"No 'R&D {year} Excel' workbook on {page}")
+
+
+def _breakdown_rows(sheet: pd.DataFrame, header: int, where: str) -> list[dict]:
+    """Records from a table whose header row is preceded by a row of years, one column pair per year."""
+    years = {col: int(value) for col, value in sheet.iloc[header - 1].items() if pd.notna(value)}
+    records = []
+    for index in range(header + 1, len(sheet)):
+        label, first = sheet.iat[index, 0], sheet.iat[index, min(years, default=1)]
+        if pd.isna(label) or pd.isna(first):
+            break
+        for col, year in years.items():
+            value = pd.to_numeric(sheet.iat[index, col], errors="coerce")
+            share = pd.to_numeric(sheet.iat[index, col + 1], errors="coerce")
+            records.append(
+                {
+                    "year": year,
+                    "category": str(label).strip(),
+                    "is_total": str(label).strip().startswith("Total"),
+                    "value_gbp_m": float(value),
+                    "share_pct": float(share) * 100,
+                }
+            )
+    if not records:
+        raise NISRAValidationError(f"No data rows in {where}")
+    return records
+
+
+def get_berd_breakdown(by: str, year: int | str | None = None, force_refresh: bool = False) -> pd.DataFrame:
+    """In-house business R&D spend by one of the workbook-only breakdowns.
+
+    Args:
+        by: ``"company_size"``, ``"funding"``, ``"ownership"``, ``"expenditure_type"`` (capital and
+            non-capital) or ``"research_type"`` (a split of non-capital spend).
+        year: A year, ``"latest"`` for the newest year, or ``None`` for both published years.
+        force_refresh: Bypass the page and download caches.
+
+    Returns:
+        ``year``, ``category``, ``is_total`` (the published total and subtotal rows), ``value_gbp_m``
+        (current prices) and ``share_pct`` (the publisher's percentage of the table's total).
+
+    Raises:
+        ValueError: If ``by`` or ``year`` is not recognised.
+        NISRADataNotFoundError: If the workbook or table cannot be found, or ``year`` is not published.
+        NISRAValidationError: If the table has no data rows.
+    """
+    if by not in BERD_BREAKDOWNS:
+        raise ValueError(f"by must be one of {list(BERD_BREAKDOWNS)}, got {by!r}")
+    url = _workbook_url(force_refresh)
+    wanted = BERD_BREAKDOWNS[by]
+    with ExcelFile(download_file(url, force_refresh=force_refresh)) as workbook:
+        for name in workbook.sheet_names:
+            sheet = parse_sheet(workbook, name, header=None)
+            headers = [i for i in range(1, len(sheet)) if str(sheet.iat[i, 0]).strip() == wanted]
+            if headers:
+                records = _breakdown_rows(sheet, headers[0], f"{wanted!r} table in {url}")
+                break
+        else:
+            raise NISRADataNotFoundError(f"No table headed {wanted!r} in {url}")
+    frame = pd.DataFrame(records).sort_values("year", kind="stable", ignore_index=True)
+    return _select_year(frame, year, f"the {by} table")
 
 
 _GETTERS: Final = {

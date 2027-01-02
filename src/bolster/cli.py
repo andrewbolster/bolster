@@ -2593,7 +2593,21 @@ def nisra_economic_trade_statistics_cmd(table, year, flow, destination, transact
 @nisra.command(name="research-development")
 @click.option(
     "--table",
-    type=click.Choice(["gerd", "sector", "lgd", "employment", "indicator"], case_sensitive=False),
+    type=click.Choice(
+        [
+            "gerd",
+            "sector",
+            "lgd",
+            "employment",
+            "indicator",
+            "company-size",
+            "funding",
+            "ownership",
+            "expenditure-type",
+            "research-type",
+        ],
+        case_sensitive=False,
+    ),
     default="gerd",
     show_default=True,
     help="Which cut to retrieve (see below).",
@@ -2623,6 +2637,8 @@ def nisra_research_development_cmd(table, year, output_format, save):
         lgd         BERD by Local Government District (2022 onwards)
         employment  Business R&D staff, FTE and headcount (2022 onwards)
         indicator   Programme for Government GERD indicator (pre-revision before the latest year)
+        company-size, funding, ownership, expenditure-type, research-type
+                    BERD breakdowns from the survey workbook (latest two years)
 
     Examples:
         Latest year of R&D spend by sector::
@@ -2636,6 +2652,8 @@ def nisra_research_development_cmd(table, year, output_format, save):
     Source:
         https://www.nisra.gov.uk/statistics/business-statistics/research-and-development
     """
+    from functools import partial
+
     from rich.table import Table
 
     from bolster.data_sources.nisra import research_development as rd
@@ -2646,6 +2664,7 @@ def nisra_research_development_cmd(table, year, output_format, save):
         "lgd": rd.get_berd_by_lgd,
         "employment": rd.get_berd_employment,
         "indicator": rd.get_gerd_indicator,
+        **{name.replace("_", "-"): partial(rd.get_berd_breakdown, name) for name in rd.BERD_BREAKDOWNS},
     }
     year_arg: int | str | None
     if year.lower() == "latest":
